@@ -267,6 +267,30 @@ public class AscomMountTests
         Assert.True(await mount.StopAllAsync()); // refused stops, but the abort worked
     }
 
+    /// <summary>A parked mount refuses every stop; it counts as stopped only when it is at rest, and its tracking stays off.</summary>
+    [Fact]
+    public async Task ParkedMountIsStopped()
+    {
+        var device = new FakeAscomDevice();
+        AscomMount mount = await Connected(device);
+        await mount.SetTrackingAsync(true, None);
+        device.Fails("MoveAxis", AscomException.FromNumber(0x408, "parked"));
+        device.Fails("AbortSlew", AscomException.FromNumber(0x408, "parked"));
+        device.Has("AtPark", false);
+        Assert.False(await mount.StopAllAsync());
+
+        device.Has("AtPark", true);
+        device.Has("Tracking", false);
+        Assert.True(await mount.StopAllAsync());
+        Assert.DoesNotContain("Tracking = True", device.Sent);
+        device.Has("Slewing", true);
+        Assert.False(await mount.StopAllAsync());
+
+        device.Has("Slewing", false);
+        device.Has("AtPark", null);
+        Assert.False(await mount.StopAllAsync()); // nothing says that it is parked
+    }
+
     /// <summary>A move that is still being prepared when a stop or a disconnect comes is not sent after it.</summary>
     /// <param name="end">What comes in between.</param>
     [Theory]

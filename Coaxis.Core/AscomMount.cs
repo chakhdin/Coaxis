@@ -246,7 +246,8 @@ public sealed class AscomMount : IMountController
     /// <inheritdoc/>
     /// <remarks>
     /// Stops both axes and asks whether the mount moves. When a stop is refused or the mount goes on, it aborts all
-    /// movement, which also ends a slew started by another program.
+    /// movement, which also ends a slew started by another program. A parked mount refuses both, and counts as stopped
+    /// when it is at rest.
     /// </remarks>
     public async Task<bool> StopAllAsync()
     {
@@ -257,14 +258,15 @@ public sealed class AscomMount : IMountController
             Exception? pulses = await EndPulsesAsync(s, AllAxes).ConfigureAwait(false);
             // Both are asked for at once, so that nothing else gets in between.
             bool[] accepted = await Task.WhenAll(AllAxes.Where(CanMove).Select(axis => TryAsync(() => StopAxisAsync(s, axis, CancellationToken.None)))).ConfigureAwait(false);
-            bool stopped = accepted.All(a => a) && await IsAtRestAsync(s, RestTime / 2).ConfigureAwait(false);
+            bool parked = !accepted.All(a => a) && await TryReadAsync<bool>(s, "AtPark", CancellationToken.None).ConfigureAwait(false) == true;
+            bool stopped = (accepted.All(a => a) || parked) && await IsAtRestAsync(s, RestTime / 2).ConfigureAwait(false);
             if (!stopped)
             {
                 stopped = await TryAsync(() => CommandAsync(s, d => d.CallAsync, "AbortSlew", CancellationToken.None)).ConfigureAwait(false)
                     && await IsAtRestAsync(s, RestTime).ConfigureAwait(false);
-                if (stopped) lock (gate) s.Moving.Clear();
             }
-            if (stopped) await RestoreTrackingAsync(s).ConfigureAwait(false);
+            if (stopped) lock (gate) s.Moving.Clear();
+            if (stopped && !parked) await RestoreTrackingAsync(s).ConfigureAwait(false);
             return stopped && pulses is not MountException { Kind: MountErrorKind.Timeout or MountErrorKind.NotConnected };
         }
         catch (Exception e) when (e is not OutOfMemoryException)
