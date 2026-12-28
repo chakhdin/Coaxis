@@ -383,6 +383,50 @@ public class PanelTests
         Assert.Equal("0.50", vm.LensPositionText);
     });
 
+    /// <summary>Picking a camera: from ASCOM's dialog, from the Alpaca cameras found, and back to one plugged in.</summary>
+    [Fact]
+    public Task PickingACamera() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new CameraViewModel(s);
+        Assert.Equal("Camera: ZWO or USB, plugged into this PC", vm.ChosenCamera);
+        Assert.False(vm.UsePluggedInCommand.CanExecute(null));
+        f.PickCamera = () => Task.FromResult<string?>("Some.Camera");
+        await vm.PickAscomCommand.ExecuteAsync(null);
+        Assert.Equal(new CameraChoice(DriverKind.Ascom, "Some.Camera", 0, "Some.Camera"), s.CameraChoice);
+        Assert.Equal("Camera: Some.Camera", vm.ChosenCamera);
+        f.PickCamera = () => Task.FromResult<string?>(null); // cancelled
+        await vm.PickAscomCommand.ExecuteAsync(null);
+        Assert.NotNull(s.CameraChoice);
+        f.PickCamera = () => Task.FromException<string?>(new AscomException(AscomErrorKind.Unreachable, "no platform"));
+        await vm.PickAscomCommand.ExecuteAsync(null);
+        Assert.Equal("no platform", vm.ChoiceMessage);
+
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.StartsWith("No Alpaca camera found.", vm.ChoiceMessage);
+        CameraChoice a = new(DriverKind.Alpaca, "http://a:1", 0, "A"), b = a with { Number = 1, Name = "B" };
+        string? asked = null;
+        f.FindCameras = address =>
+        {
+            asked = address;
+            return Task.FromResult<IReadOnlyList<CameraChoice>>(new[] { a, b });
+        };
+        vm.AlpacaAddress = "a:1";
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.Equal(("a:1", null, null), (asked, vm.ChoiceMessage, vm.SelectedCamera));
+        vm.SelectedCamera = b;
+        Assert.Equal(b, s.CameraChoice);
+        f.FindCameras = _ => Task.FromResult<IReadOnlyList<CameraChoice>>(new[] { a });
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.Equal(a, s.CameraChoice);
+
+        vm.UsePluggedInCommand.Execute(null);
+        Assert.Null(s.CameraChoice);
+        s.SetUsesSimulatedStar(true);
+        Assert.False(vm.ShowsChoice);
+        Assert.False(vm.PickAscomCommand.CanExecute(null));
+    });
+
     /// <summary>A USB camera shows its gain, and zooms by exactly 1× or 2×.</summary>
     [Fact]
     public Task GainCameras() => Run(async f =>

@@ -48,13 +48,22 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
     public Func<IMountController> Mount { get; set; } = () => throw new InvalidOperationException("No mount in this test.");
 
     /// <summary>A mount for tests that do not care which.</summary>
-    public static MountChoice SomeMount { get; } = new(MountDriverKind.Ascom, "Some.Telescope", 0, "Some mount");
+    public static MountChoice SomeMount { get; } = new(DriverKind.Ascom, "Some.Telescope", 0, "Some mount");
 
     /// <summary>What ASCOM's dialog gives.</summary>
     public Func<Task<string?>> PickAscom { get; set; } = () => Task.FromResult<string?>(null);
 
     /// <summary>What a search for Alpaca mounts gives for an address.</summary>
     public Func<string?, Task<IReadOnlyList<MountChoice>>> FindAlpaca { get; set; } = _ => Task.FromResult<IReadOnlyList<MountChoice>>(Array.Empty<MountChoice>());
+
+    /// <summary>What ASCOM's dialog gives for a camera.</summary>
+    public Func<Task<string?>> PickCamera { get; set; } = () => Task.FromResult<string?>(null);
+
+    /// <summary>What a search for Alpaca cameras gives for an address.</summary>
+    public Func<string?, Task<IReadOnlyList<CameraChoice>>> FindCameras { get; set; } = _ => Task.FromResult<IReadOnlyList<CameraChoice>>(Array.Empty<CameraChoice>());
+
+    /// <summary>The cameras that sources were made for, in order.</summary>
+    public List<CameraChoice?> CamerasMade { get; } = new();
 
     /// <summary>Replaces the analysis.</summary>
     public Func<LumaImage, ImageOrientation, AnalysisMode, (LumaImage, AnalysisResult)>? Analyze { get; set; }
@@ -90,9 +99,18 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         return ScopeSession.CreateAsync(new SessionServices
         {
             Ui = Ui, Store = Store, HistoryDirectory = HistoryDirectory, RecordingsDirectory = RecordingsDirectory, AppVersion = "1.2",
-            CreateCamera = () => OtherCamera ?? Camera, CreateSimulatedStar = () => Star, SimulatedByDefault = simulated, Time = Time,
+            CreateCamera = MakeCamera, PickAscomCamera = _ => PickCamera(), FindAlpacaCameras = (address, _) => FindCameras(address), CreateSimulatedStar = () => Star, SimulatedByDefault = simulated, Time = Time,
             MountClock = MountClock, CreateMount = _ => Mount(), PickAscomMount = _ => PickAscom(), FindAlpacaMounts = (address, _) => FindAlpaca(address), Feedback = this, Jpeg = this, Location = this, Analyze = Analyze,
         });
+    }
+
+    /// <summary>Makes the source for a camera, and notes which one.</summary>
+    /// <param name="choice">The camera.</param>
+    /// <returns>The source.</returns>
+    private IFrameSource MakeCamera(CameraChoice? choice)
+    {
+        CamerasMade.Add(choice);
+        return OtherCamera ?? Camera;
     }
 
     /// <summary>Opens a session and starts its camera.</summary>

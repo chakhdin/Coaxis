@@ -1,11 +1,12 @@
 // Coaxis.Core/AlpacaDevice.cs
 // Purpose:
 //   An ASCOM device on the network, through the Alpaca device API: one HTTP request per property or method, with the
-//   answer and any error of the device in JSON.
+//   answer and any error of the device in JSON. Pictures come in binary when the server can do that.
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
 
 using System.Globalization;
+using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace Coaxis.Core;
@@ -41,6 +42,7 @@ public sealed class AlpacaDevice(HttpClient http, Uri server, string deviceType,
     {
         string query = string.Join('&', Fields(arguments).Select(f => $"{f.Key}={Uri.EscapeDataString(f.Value)}"));
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{Address(member)}?{query}");
+        if (typeof(T) == typeof(AscomImage)) return (T)(object)await GetImageAsync(request, cancellationToken).ConfigureAwait(false);
         JsonElement value = await SendAsync(http, request, cancellationToken).ConfigureAwait(false);
         try { return value.Deserialize<T>(Json) ?? throw Unclear(); }
         catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException) { throw Unclear(); }
@@ -66,19 +68,34 @@ public sealed class AlpacaDevice(HttpClient http, Uri server, string deviceType,
     /// <returns>The answer's value; undefined when it has none.</returns>
     /// <exception cref="AscomException">When the server cannot be reached, or the device reports an error.</exception>
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
-    internal static async Task<JsonElement> SendAsync(HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken)
+    internal static Task<JsonElement> SendAsync(HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken) =>
+        SendAsync(http, request, async response =>
+        {
+            using JsonDocument answer = await ParseAsync(response, cancellationToken).ConfigureAwait(false);
+            return ValueOf(answer) is { } value ? value.Clone() : default;
+        }, cancellationToken);
+
+    /// <summary>Sends a request to an Alpaca server.</summary>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <param name="http">Sends it.</param>
+    /// <param name="request">The request.</param>
+    /// <param name="read">Reads the answer of a server that took the request.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>What was read.</returns>
+    /// <exception cref="AscomException">When the server cannot be reached, or the device reports an error.</exception>
+    /// <exception cref="OperationCanceledException">When cancelled.</exception>
+    private static async Task<T> SendAsync<T>(HttpClient http, HttpRequestMessage request, Func<HttpResponseMessage, Task<T>> read, CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             // Any status but success means that the server did not take the request; the body says why, as plain text.
             if (!response.IsSuccessStatusCode)
+            {
+                string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 throw new AscomException(AscomErrorKind.Refused, Texts.Format("AlpacaStatus", (int)response.StatusCode, body.Length > 200 ? body[..200] : body));
-            using JsonDocument answer = JsonDocument.Parse(body);
-            int error = Field(answer.RootElement, "ErrorNumber") is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out int i) ? i : 0;
-            if (error != 0) throw AscomException.FromNumber(error, Field(answer.RootElement, "ErrorMessage") is { ValueKind: JsonValueKind.String } m ? m.GetString() : null);
-            return Field(answer.RootElement, "Value") is { } value ? value.Clone() : default;
+            }
+            return await read(response).ConfigureAwait(false);
         }
         catch (JsonException) { throw Unclear(); }
         catch (Exception e) when (e is HttpRequestException or IOException) { throw new AscomException(AscomErrorKind.Unreachable, e.Message); }
@@ -87,6 +104,46 @@ public sealed class AlpacaDevice(HttpClient http, Uri server, string deviceType,
             // The handler gave up connecting; nobody cancelled.
             throw new AscomException(AscomErrorKind.Unreachable, Texts.Get("AlpacaNoAnswer"));
         }
+    }
+
+    /// <summary>Gets a picture, asking for the binary form, which is many times faster than JSON.</summary>
+    /// <param name="request">The request for it.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The picture.</returns>
+    /// <exception cref="AscomException">When there is none.</exception>
+    private Task<AscomImage> GetImageAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(AscomImage.BytesMediaType));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json", 0.5));
+        return SendAsync(http, request, async response =>
+        {
+            if (string.Equals(response.Content.Headers.ContentType?.MediaType, AscomImage.BytesMediaType, StringComparison.OrdinalIgnoreCase))
+                return AscomImage.FromBytes(await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false)) ?? throw Unclear();
+            using JsonDocument answer = await ParseAsync(response, cancellationToken).ConfigureAwait(false);
+            try { return (ValueOf(answer) is { } value ? AscomImage.FromJson(value) : null) ?? throw Unclear(); }
+            catch (Exception e) when (e is InvalidOperationException or FormatException) { throw Unclear(); }
+        }, cancellationToken);
+    }
+
+    /// <summary>Reads an answer's body as JSON.</summary>
+    /// <param name="response">The answer.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The document, for the caller to dispose.</returns>
+    private static async Task<JsonDocument> ParseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        await using Stream body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        return await JsonDocument.ParseAsync(body, default, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The value in an answer.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <returns>The value, or null when there is none.</returns>
+    /// <exception cref="AscomException">When the device reports an error instead.</exception>
+    private static JsonElement? ValueOf(JsonDocument answer)
+    {
+        int error = Field(answer.RootElement, "ErrorNumber") is { ValueKind: JsonValueKind.Number } n && n.TryGetInt32(out int i) ? i : 0;
+        if (error != 0) throw AscomException.FromNumber(error, Field(answer.RootElement, "ErrorMessage") is { ValueKind: JsonValueKind.String } m ? m.GetString() : null);
+        return Field(answer.RootElement, "Value");
     }
 
     /// <summary>Finds a field of a JSON object, whatever the case of its name.</summary>

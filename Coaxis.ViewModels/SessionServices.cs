@@ -61,10 +61,23 @@ public sealed class SessionServices
     public required string AppVersion { get; init; }
 
     /// <summary>
-    /// Makes the source for real cameras. It chooses the camera each time it is started, and throws
-    /// <see cref="CameraMissingException"/> from its start when there is none.
+    /// Makes the source for the ASCOM or Alpaca camera the user picked, or, given null, for a ZWO or USB camera, which it
+    /// looks for each time it is started. It throws <see cref="CameraMissingException"/> from its start when there is none.
     /// </summary>
-    public required Func<IFrameSource> CreateCamera { get; init; }
+    public required Func<CameraChoice?, IFrameSource> CreateCamera { get; init; }
+
+    /// <summary>
+    /// Lets the user pick an ASCOM camera in ASCOM's own dialog. Given the ProgID picked before, or null; gives the new one,
+    /// or null when cancelled. Fails with <see cref="AscomException"/>.
+    /// </summary>
+    public Func<string?, Task<string?>> PickAscomCamera { get; init; } = static current => PickAscom("Camera", current);
+
+    /// <summary>
+    /// Lists the Alpaca cameras of a server, or of the whole network when the address is null or blank. Fails with
+    /// <see cref="AscomException"/>.
+    /// </summary>
+    public Func<string?, CancellationToken, Task<IReadOnlyList<CameraChoice>>> FindAlpacaCameras { get; init; } =
+        new AlpacaDiscovery(AlpacaDevice.SharedClient).FindCamerasAsync;
 
     /// <summary>Makes the simulated star.</summary>
     public Func<IFrameSource> CreateSimulatedStar { get; init; } = static () => new SyntheticFrameSource();
@@ -85,9 +98,7 @@ public sealed class SessionServices
     /// Lets the user pick an ASCOM mount in ASCOM's own dialog. Given the ProgID picked before, or null; gives the new one,
     /// or null when cancelled. Fails with <see cref="AscomException"/>.
     /// </summary>
-    public Func<string?, Task<string?>> PickAscomMount { get; init; } = static current => OperatingSystem.IsWindows()
-        ? ComDevice.ChooseAsync("Telescope", current)
-        : Task.FromException<string?>(new AscomException(AscomErrorKind.Unreachable, Texts.Get("AscomNeedsWindows")));
+    public Func<string?, Task<string?>> PickAscomMount { get; init; } = static current => PickAscom("Telescope", current);
 
     /// <summary>
     /// Lists the Alpaca mounts of a server, or of the whole network when the address is null or blank. Fails with
@@ -107,4 +118,12 @@ public sealed class SessionServices
 
     /// <summary>Turns and analyses a frame, off the UI thread; null means the real analysis. For tests.</summary>
     internal Func<LumaImage, ImageOrientation, AnalysisMode, (LumaImage Image, AnalysisResult Result)>? Analyze { get; init; }
+
+    /// <summary>Shows ASCOM's own dialog.</summary>
+    /// <param name="deviceType">ASCOM's name for the type of device.</param>
+    /// <param name="current">The ProgID picked before, or null.</param>
+    /// <returns>The ProgID picked, or null when cancelled.</returns>
+    private static Task<string?> PickAscom(string deviceType, string? current) => OperatingSystem.IsWindows()
+        ? ComDevice.ChooseAsync(deviceType, current)
+        : Task.FromException<string?>(new AscomException(AscomErrorKind.Unreachable, Texts.Get("AscomNeedsWindows")));
 }

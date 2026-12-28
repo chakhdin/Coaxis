@@ -33,8 +33,9 @@ internal static class AppServices
             HistoryDirectory = Path.Combine(Program.DataFolder, "History"),
             RecordingsDirectory = RecordingsFolder,
             AppVersion = Version,
-            CreateCamera = () => new PcCameraSource(
-                AsiDriver.HasCamera, new ZwoFrameSource(new AsiDriver()), new VideoFrameSource(new WindowsVideoDriver())),
+            CreateCamera = static choice => choice is null
+                ? new PcCameraSource(AsiDriver.HasCamera, new ZwoFrameSource(new AsiDriver()), new VideoFrameSource(new WindowsVideoDriver()))
+                : new AscomFrameSource(choice.OpenAsync),
             Feedback = new SoundFeedback(),
             Jpeg = new JpegEncoder(),
             Location = new WindowsLocation(),

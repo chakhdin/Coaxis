@@ -104,6 +104,12 @@ public sealed partial class ScopeSession
     /// <summary>What the camera can do; null until it has started.</summary>
     public CameraCapabilities? CameraCapabilities { get => cameraCapabilities; private set => SetProperty(ref cameraCapabilities, value); }
 
+    /// <summary>The ASCOM or Alpaca camera the user picked, or null for a ZWO or USB camera.</summary>
+    public CameraChoice? CameraChoice => preferences.Camera;
+
+    /// <summary>True when another camera may be picked: not with the simulated star, nor while the mount moves by what the camera sees.</summary>
+    public bool CanChooseCamera => !UsesSimulatedStar && MountIsIdle;
+
     /// <summary>The app sets the exposure itself in Coarse mode.</summary>
     public bool AutoExposure => preferences.AutoExposure;
 
@@ -174,25 +180,81 @@ public sealed partial class ScopeSession
         services.Ui.VerifyAccess();
         if (enabled == UsesSimulatedStar) return;
         if (Mount.Connection.Kind != MountConnectionKind.Disconnected) DisconnectMount(); // the mount kind follows the star
+        ReplaceSource(() =>
+        {
+            PersistCameraSettings(); // under the source being left
+            UsesSimulatedStar = enabled;
+            UpdatePreferences(p => p with { UsesSimulatedStar = enabled });
+            CameraSettings = enabled ? preferences.SimulatedCamera : profileStore.Active.CameraSettings;
+            _ = coordinator.RefreshCalibrationState(); // zoom and lens may differ
+            calibrationMonitor.DoubtAll(); // a calibration for the simulated star doesn't fit the real one
+        });
+    }
+
+    /// <summary>
+    /// Picks the camera to use. Another camera than before may show the star turned or at another scale, so it drops the
+    /// active telescope's mount calibration and puts the screw calibrations in doubt. Picking the same one starts it again.
+    /// Ignored while <see cref="CanChooseCamera"/> is false.
+    /// </summary>
+    /// <param name="choice">An ASCOM or Alpaca camera, or null for a ZWO or USB camera.</param>
+    public void ChooseCamera(CameraChoice? choice)
+    {
+        services.Ui.VerifyAccess();
+        if (IsClosing || !CanChooseCamera) return;
+        CameraChoice? before = CameraChoice;
+        ReplaceSource(() =>
+        {
+            UpdatePreferences(p => p with { Camera = choice });
+            if (choice is null ? before is null : choice.IsSameCamera(before)) return;
+            ClearMountCalibration();
+            calibrationMonitor.DoubtAll();
+            calibrator = null; // it has measured with the other camera
+        });
+        OnPropertyChanged(nameof(CameraChoice));
+    }
+
+    /// <summary>Lets the user pick a camera in ASCOM's own dialog.</summary>
+    /// <returns>What went wrong, or null. The task never faults.</returns>
+    public async Task<string?> PickAscomCameraAsync()
+    {
+        services.Ui.VerifyAccess();
+        try
+        {
+            string? picked = await services.PickAscomCamera(CameraChoice is { Kind: DriverKind.Ascom } c ? c.Address : null);
+            if (picked is not null) ChooseCamera(new CameraChoice(DriverKind.Ascom, picked, 0, picked));
+            return null;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return e.Message; }
+    }
+
+    /// <summary>Lists the Alpaca cameras of a server or of the network.</summary>
+    /// <param name="address">The server's address; null or blank for the whole network.</param>
+    /// <returns>The cameras, and what went wrong or null. The task never faults.</returns>
+    public async Task<(IReadOnlyList<CameraChoice> Found, string? Problem)> FindAlpacaCamerasAsync(string? address)
+    {
+        services.Ui.VerifyAccess();
+        try { return (await services.FindAlpacaCameras(address, starsCancel.Token), null); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (Array.Empty<CameraChoice>(), e.Message); }
+    }
+
+    /// <summary>Stops the source, makes the one for a new choice, and starts that when the old one was in use.</summary>
+    /// <param name="choose">Changes the choice, with the old source stopped.</param>
+    private void ReplaceSource(Action choose)
+    {
         bool wasRunning = runCancel is not null || retryCancel is not null;
         Stop();
         // A driver that hangs may keep the old source from ever stopping; the new one does not wait for that.
         sourceCalls = Task.WhenAny(sourceCalls, Task.Delay(TimeSpan.FromSeconds(SourceReleaseSeconds), services.Time));
-        PersistCameraSettings(); // under the source being left
-        UsesSimulatedStar = enabled;
-        UpdatePreferences(p => p with { UsesSimulatedStar = enabled });
-        CameraSettings = enabled ? preferences.SimulatedCamera : profileStore.Active.CameraSettings;
+        choose();
         CameraCapabilities = null;
-        _ = coordinator.RefreshCalibrationState(); // zoom and lens may differ
         source = MakeSource();
-        calibrationMonitor.DoubtAll(); // a calibration for the simulated star doesn't fit the real one
         RefreshGuidance();
         if (wasRunning) Start();
     }
 
     /// <summary>Makes the source for the current choice of star.</summary>
     /// <returns>A new source, not started.</returns>
-    private IFrameSource MakeSource() => usesSimulatedStar ? services.CreateSimulatedStar() : services.CreateCamera();
+    private IFrameSource MakeSource() => usesSimulatedStar ? services.CreateSimulatedStar() : services.CreateCamera(CameraChoice);
 
     /// <summary>One run of the camera, from its start to the end of its frames. Never faults.</summary>
     /// <param name="camera">The source.</param>
@@ -249,6 +311,7 @@ public sealed partial class ScopeSession
         if (UsesSimulatedStar) return;
         statusIsCameraProblem = true;
         ClearPicture(); // no frozen frame and stale rate under the message
+        ResetMeasurements(); // nor instructions from what the camera saw before
         if (!retry)
         {
             StatusMessage = Texts.Format("CameraTryAgain", message);
@@ -354,6 +417,7 @@ public sealed partial class ScopeSession
             catch (Exception e) when (e is not OutOfMemoryException)
             {
                 if (gen != generation) return;
+                if (!isOpen) continue; // the camera has failed, and the message says why
                 StatusMessage = e.Message;
                 statusIsSettingsProblem = true;
             }

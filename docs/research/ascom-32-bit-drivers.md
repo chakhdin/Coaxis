@@ -15,6 +15,10 @@ Checked on 28/12/2026 in ASCOM's own documentation. Not yet tried on a Windows P
 - When Windows cannot load a driver, the message says that it may be a 32-bit one and to choose ASCOM Device Hub instead, and then the driver in Device Hub's setup. The help says the same.
 - Coaxis stays a 64-bit app only. A 32-bit version would have the same problem with 64-bit DLL drivers.
 
+## Cameras
+
+- Device Hub serves telescopes, domes and focusers, not cameras. For a 32-bit camera driver the app therefore suggests ASCOM Remote (the inference above), and to find the camera as an Alpaca one.
+
 ## Sources
 
 - [DEV] ASCOM, developing for 32 and 64 bits: <https://www.ascom-standards.org/COMDeveloper/DevFor32And64Bits.htm>

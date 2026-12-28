@@ -10,7 +10,7 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="NoCamera" xml:space="preserve">
-    <value>No camera found. Plug in a ZWO or USB camera, or turn on Simulated Star in Settings.</value>
+    <value>No camera found. Plug in a ZWO or USB camera, choose an ASCOM or Alpaca camera in the Camera panel, or turn on Simulated Star in Settings.</value>
   </data>
   <data name="TwoProblems" xml:space="preserve">
     <value>{0} {1}</value>
@@ -40,5 +40,37 @@
   <data name="ZwoError" xml:space="preserve">
     <value>The ZWO camera reported error {0}.</value>
     <comment>{0} is an error number.</comment>
+  </data>
+  <data name="AscomCannotConnect" xml:space="preserve">
+    <value>Could not connect to the camera. {0}</value>
+    <comment>{0} is one or two whole sentences from the app or the driver.</comment>
+  </data>
+  <data name="AscomCameraNotFound" xml:space="preserve">
+    <value>The driver is not connected to the camera. Is it plugged in and switched on?</value>
+  </data>
+  <data name="AscomCameraLost" xml:space="preserve">
+    <value>The connection to the camera was lost. {0}</value>
+    <comment>{0} is one or two whole sentences from the app or the driver.</comment>
+  </data>
+  <data name="AscomNoAnswer" xml:space="preserve">
+    <value>The camera's driver did not answer in time.</value>
+  </data>
+  <data name="AscomPictureLate" xml:space="preserve">
+    <value>The camera did not finish its picture in time.</value>
+  </data>
+  <data name="AscomExposureFailed" xml:space="preserve">
+    <value>The camera reported an error during the exposure.</value>
+  </data>
+  <data name="AscomNoPictures" xml:space="preserve">
+    <value>The camera could not take a picture. {0}</value>
+    <comment>{0} is one or two whole sentences from the app or the driver.</comment>
+  </data>
+  <data name="AscomPictureSize" xml:space="preserve">
+    <value>The driver gave a picture of only {0} x {1} pixels.</value>
+    <comment>A width and a height.</comment>
+  </data>
+  <data name="AscomSensorSize" xml:space="preserve">
+    <value>The driver reports a sensor of {0} x {1} pixels, which is too small.</value>
+    <comment>A width and a height.</comment>
   </data>
 </root>

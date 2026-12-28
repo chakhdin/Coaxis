@@ -125,7 +125,7 @@ public class PanelMountTests
         await vm.FindAlpacaCommand.ExecuteAsync(null);
         Assert.StartsWith("No Alpaca mount found.", vm.ChoiceMessage);
 
-        MountChoice a = new(MountDriverKind.Alpaca, "http://a:1", 0, "A"), b = a with { Number = 1, Name = "B" };
+        MountChoice a = new(DriverKind.Alpaca, "http://a:1", 0, "A"), b = a with { Number = 1, Name = "B" };
         string? asked = null;
         f.FindAlpaca = address =>
         {

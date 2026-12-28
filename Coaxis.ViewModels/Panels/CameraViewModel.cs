@@ -1,11 +1,12 @@
 // Coaxis.ViewModels/Panels/CameraViewModel.cs
 // Purpose:
-//   The camera panel: exposure, gain or ISO, lens, zoom and focus.
+//   The camera panel: picking a camera, exposure, gain or ISO, lens, zoom and focus.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
 using System.Globalization;
 using Coaxis.Core;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Coaxis.ViewModels.Panels;
 
@@ -29,7 +30,47 @@ public sealed class CameraViewModel : PanelViewModel
     /// <summary>Creates the panel.</summary>
     /// <param name="session">The session.</param>
     public CameraViewModel(ScopeSession session)
-        : base(session, nameof(ScopeSession.CameraSettings), nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AutoExposure)) { }
+        : base(session, nameof(ScopeSession.CameraSettings), nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AutoExposure),
+            nameof(ScopeSession.CameraChoice), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Mount))
+    {
+        PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
+        FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));
+        UsePluggedInCommand = Command(() => session.ChooseCamera(null), () => CanChoose && session.CameraChoice is not null);
+    }
+
+    /// <summary>Whether to show how a camera is picked: not with the simulated star.</summary>
+    public bool ShowsChoice => !Session.UsesSimulatedStar;
+
+    /// <summary>Whether a camera can be picked now: not while the mount moves either.</summary>
+    public bool CanChoose => Session.CanChooseCamera;
+
+    /// <summary>The camera in use.</summary>
+    public string ChosenCamera => Session.CameraChoice is { } c ? Texts.Format("CameraChosen", c.Name) : Texts.Get("CameraPluggedIn");
+
+    /// <summary>The Alpaca server's address as typed; blank searches the network.</summary>
+    public string AlpacaAddress { get; set; } = "";
+
+    /// <summary>The Alpaca cameras found last.</summary>
+    public IReadOnlyList<CameraChoice> FoundCameras { get; private set; } = Array.Empty<CameraChoice>();
+
+    /// <summary>How picking a camera went, or null.</summary>
+    public string? ChoiceMessage { get; private set; }
+
+    /// <summary>The found camera that is picked, or null; setting it picks one.</summary>
+    public CameraChoice? SelectedCamera
+    {
+        get => FoundCameras.FirstOrDefault(c => c.IsSameCamera(Session.CameraChoice));
+        set { if (value is not null && !value.IsSameCamera(Session.CameraChoice)) Session.ChooseCamera(value); }
+    }
+
+    /// <summary>Picks a camera in ASCOM's own dialog.</summary>
+    public IAsyncRelayCommand PickAscomCommand { get; }
+
+    /// <summary>Looks for Alpaca cameras.</summary>
+    public IAsyncRelayCommand FindAlpacaCommand { get; }
+
+    /// <summary>Goes back to a ZWO or USB camera without an ASCOM driver.</summary>
+    public IRelayCommand UsePluggedInCommand { get; }
 
     /// <summary>Whether auto exposure can be turned on and off.</summary>
     public bool ShowsAutoExposure => Capabilities?.ManualExposure != false;
@@ -152,6 +193,28 @@ public sealed class CameraViewModel : PanelViewModel
 
     /// <summary>Whether the camera has gain rather than ISO.</summary>
     private bool UsesGain => Capabilities?.Sensitivity == Core.Sensitivity.Gain;
+
+    /// <summary>Picks a camera in ASCOM's own dialog.</summary>
+    /// <returns>A task that completes when the dialog has closed; it never faults.</returns>
+    private async Task PickAscomAsync()
+    {
+        ChoiceMessage = await Session.PickAscomCameraAsync();
+        Refresh();
+    }
+
+    /// <summary>Looks for Alpaca cameras, and picks the only one found.</summary>
+    /// <returns>A task that completes when the search has ended; it never faults.</returns>
+    private async Task FindAlpacaAsync()
+    {
+        ChoiceMessage = Texts.Get("CameraSearching");
+        Refresh();
+        (IReadOnlyList<CameraChoice> found, string? problem) = await Session.FindAlpacaCamerasAsync(AlpacaAddress);
+        if (IsDisposed) return;
+        FoundCameras = found;
+        ChoiceMessage = problem ?? (found.Count == 0 ? Texts.Get("CameraNoneFound") : null);
+        if (found.Count == 1) SelectedCamera = found[0];
+        Refresh();
+    }
 
     /// <summary>A slider position for a value.</summary>
     /// <param name="value">The value.</param>

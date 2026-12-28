@@ -125,8 +125,8 @@ public sealed partial class ScopeSession
         services.Ui.VerifyAccess();
         try
         {
-            string? picked = await services.PickAscomMount(MountChoice is { Kind: MountDriverKind.Ascom } m ? m.Address : null);
-            if (picked is not null) ChooseMount(new MountChoice(MountDriverKind.Ascom, picked, 0, picked));
+            string? picked = await services.PickAscomMount(MountChoice is { Kind: DriverKind.Ascom } m ? m.Address : null);
+            if (picked is not null) ChooseMount(new MountChoice(DriverKind.Ascom, picked, 0, picked));
             return null;
         }
         catch (Exception e) when (e is not OutOfMemoryException) { return e.Message; }
@@ -428,7 +428,9 @@ public sealed partial class ScopeSession
         var waiter = (From: framesDequeued + FreshFrames, Done: new TaskCompletionSource<StarFix?>(TaskCreationOptions.RunContinuationsAsynchronously));
         starWaiters.Add(waiter);
         using var limit = new CancellationTokenSource();
-        Task timeout = Task.Delay(TimeSpan.FromSeconds(3 + 4 * CameraSettings.ExposureDuration), services.Time, limit.Token);
+        // A camera that needs seconds for a picture gets the time for the new frames, with one to spare.
+        double frames = FramesPerSecond > 0 ? (FreshFrames + 1) / FramesPerSecond : 0;
+        Task timeout = Task.Delay(TimeSpan.FromSeconds(Math.Max(3 + 4 * CameraSettings.ExposureDuration, frames)), services.Time, limit.Token);
         Task first = await Task.WhenAny(waiter.Done.Task, timeout);
         limit.Cancel();
         starWaiters.Remove(waiter);

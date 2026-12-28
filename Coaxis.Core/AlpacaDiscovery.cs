@@ -1,6 +1,6 @@
 // Coaxis.Core/AlpacaDiscovery.cs
 // Purpose:
-//   Finds the telescopes of Alpaca servers: asks the local network who is there (Alpaca's discovery protocol, IPv4), or
+//   Finds the telescopes and cameras of Alpaca servers: asks the local network who is there (Alpaca's discovery protocol, IPv4), or
 //   one server by its address, and then asks each server for its devices.
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
@@ -13,7 +13,7 @@ using System.Text.Json;
 
 namespace Coaxis.Core;
 
-/// <summary>Finds Alpaca mounts.</summary>
+/// <summary>Finds Alpaca mounts and cameras.</summary>
 /// <param name="http">Sends the requests to the servers; not disposed.</param>
 /// <param name="search">Finds servers on the network; null for the real search.</param>
 public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Task<IReadOnlyList<Uri>>>? search = null)
@@ -40,21 +40,49 @@ public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Tas
     /// <returns>The telescopes, possibly none.</returns>
     /// <exception cref="AscomException">When the address makes no sense or that server fails, or the network cannot be searched.</exception>
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
-    public async Task<IReadOnlyList<MountChoice>> FindMountsAsync(string? address, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<MountChoice>> FindMountsAsync(string? address, CancellationToken cancellationToken) =>
+        (await FindAsync("Telescope", address, cancellationToken).ConfigureAwait(false))
+            .Select(d => new MountChoice(DriverKind.Alpaca, d.Root, d.Number, d.Name)).ToArray();
+
+    /// <summary>Lists the cameras of one server, or of every server that answers on the network.</summary>
+    /// <param name="address">A host name or IP address, with or without a port; null or blank searches the network.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The cameras, possibly none.</returns>
+    /// <exception cref="AscomException">When the address makes no sense or that server fails, or the network cannot be searched.</exception>
+    /// <exception cref="OperationCanceledException">When cancelled.</exception>
+    public async Task<IReadOnlyList<CameraChoice>> FindCamerasAsync(string? address, CancellationToken cancellationToken) =>
+        (await FindAsync("Camera", address, cancellationToken).ConfigureAwait(false))
+            .Select(d => new CameraChoice(DriverKind.Alpaca, d.Root, d.Number, d.Name)).ToArray();
+
+    /// <summary>A device of a server.</summary>
+    /// <param name="Id">An identifier that is the same at every address of the server.</param>
+    /// <param name="Root">The server's root.</param>
+    /// <param name="Number">The device's number on it.</param>
+    /// <param name="Name">What the user sees.</param>
+    private sealed record Device(string Id, string Root, int Number, string Name);
+
+    /// <summary>Lists the devices of one type of one server, or of every server that answers on the network.</summary>
+    /// <param name="type">Alpaca's name for the type.</param>
+    /// <param name="address">The server's address; null or blank searches the network.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The devices, possibly none.</returns>
+    /// <exception cref="AscomException">When the address makes no sense or that server fails, or the network cannot be searched.</exception>
+    /// <exception cref="OperationCanceledException">When cancelled.</exception>
+    private async Task<IReadOnlyList<Device>> FindAsync(string type, string? address, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(address))
         {
             Uri server = ServerOf(address) ?? throw new AscomException(AscomErrorKind.Unreachable, Texts.Get("AlpacaBadAddress"));
-            return (await MountsOfAsync(server, cancellationToken).ConfigureAwait(false)).Select(m => m.Mount).ToArray();
+            return await DevicesOfAsync(server, type, cancellationToken).ConfigureAwait(false);
         }
         IReadOnlyList<Uri> servers = await search(cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<(string Id, MountChoice Mount)>[] found = await Task.WhenAll(servers.Distinct().Select(async server =>
+        IReadOnlyList<Device>[] found = await Task.WhenAll(servers.Distinct().Select(async server =>
         {
-            try { return await MountsOfAsync(server, cancellationToken).ConfigureAwait(false); }
-            catch (AscomException) { return Array.Empty<(string, MountChoice)>(); } // one broken server must not hide the others
+            try { return await DevicesOfAsync(server, type, cancellationToken).ConfigureAwait(false); }
+            catch (AscomException) { return Array.Empty<Device>(); } // one broken server must not hide the others
         })).ConfigureAwait(false);
         // A server on this PC answers at each of the PC's addresses.
-        return found.SelectMany(m => m).DistinctBy(m => m.Id).Select(m => m.Mount).ToArray();
+        return found.SelectMany(d => d).DistinctBy(d => d.Id).ToArray();
     }
 
     /// <summary>Reads an address typed by the user.</summary>
@@ -159,12 +187,13 @@ public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Tas
         return targets;
     }
 
-    /// <summary>Asks a server for its telescopes.</summary>
+    /// <summary>Asks a server for its devices of one type.</summary>
     /// <param name="server">The server's root.</param>
+    /// <param name="wanted">Alpaca's name for the type.</param>
     /// <param name="cancellationToken">Cancels it.</param>
-    /// <returns>The telescopes, each with an identifier that is the same at every address of the server.</returns>
+    /// <returns>The devices.</returns>
     /// <exception cref="AscomException">When the server cannot be reached in time or fails.</exception>
-    private async Task<IReadOnlyList<(string Id, MountChoice Mount)>> MountsOfAsync(Uri server, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Device>> DevicesOfAsync(Uri server, string wanted, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(ServerTime);
@@ -172,20 +201,19 @@ public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Tas
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(server, "/management/v1/configureddevices"));
             JsonElement devices = await AlpacaDevice.SendAsync(http, request, limit.Token).ConfigureAwait(false);
-            if (devices.ValueKind != JsonValueKind.Array) return Array.Empty<(string, MountChoice)>();
-            var mounts = new List<(string, MountChoice)>();
+            if (devices.ValueKind != JsonValueKind.Array) return Array.Empty<Device>();
+            var found = new List<Device>();
             foreach (JsonElement d in devices.EnumerateArray())
             {
                 if (AlpacaDevice.Field(d, "DeviceType") is not { ValueKind: JsonValueKind.String } type
-                    || !string.Equals(type.GetString(), "Telescope", StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(type.GetString(), wanted, StringComparison.OrdinalIgnoreCase)
                     || AlpacaDevice.Field(d, "DeviceNumber") is not { ValueKind: JsonValueKind.Number } n || !n.TryGetInt32(out int number)) continue;
                 string? name = AlpacaDevice.Field(d, "DeviceName") is { ValueKind: JsonValueKind.String } s ? s.GetString() : null;
                 string root = server.GetLeftPart(UriPartial.Authority);
                 string? id = AlpacaDevice.Field(d, "UniqueID") is { ValueKind: JsonValueKind.String } u ? u.GetString() : null;
-                mounts.Add((string.IsNullOrWhiteSpace(id) ? $"{root}/{number}" : id,
-                    new MountChoice(MountDriverKind.Alpaca, root, number, string.IsNullOrWhiteSpace(name) ? root : name)));
+                found.Add(new Device(string.IsNullOrWhiteSpace(id) ? $"{root}/{number}" : id, root, number, string.IsNullOrWhiteSpace(name) ? root : name));
             }
-            return mounts;
+            return found;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

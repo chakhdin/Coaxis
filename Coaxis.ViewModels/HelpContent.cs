@@ -25,6 +25,8 @@ public static class HelpContent
             Texts.Get("HelpGettingStarted4"),
             Texts.Get("HelpGettingStarted5"),
             Texts.Get("HelpGettingStarted6"),
+            Texts.Get("HelpGettingStartedAscom"),
+            Texts.Get("HelpGettingStartedAscom2"),
         }),
         new(Texts.Get("HelpCoarseAndFine"), new[]
         {

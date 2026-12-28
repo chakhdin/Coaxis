@@ -783,7 +783,7 @@
     <comment>{0} is a hexadecimal number. Shown when a driver gives no message.</comment>
   </data>
   <data name="AscomMissing" xml:space="preserve">
-    <value>The ASCOM Platform is not installed on this PC. Get it from ascom-standards.org, or use an Alpaca mount.</value>
+    <value>The ASCOM Platform is not installed on this PC. Get it from ascom-standards.org, or use an Alpaca device.</value>
   </data>
   <data name="AscomNoDriver" xml:space="preserve">
     <value>There is no ASCOM driver {0} on this PC.</value>
@@ -792,6 +792,10 @@
   <data name="AscomDriver32" xml:space="preserve">
     <value>Windows could not load the driver {0}. It may be an older 32-bit driver, which this 64-bit app cannot use directly: choose ASCOM Device Hub instead, and select the driver there.</value>
     <comment>{0} is the driver's identifier, such as EQMOD.Telescope.</comment>
+  </data>
+  <data name="AscomCameraDriver32" xml:space="preserve">
+    <value>Windows could not load the driver {0}. It may be an older 32-bit driver, which this 64-bit app cannot use directly: offer the camera through ASCOM Remote instead, and find it as an Alpaca camera.</value>
+    <comment>{0} is the driver's identifier, such as ASCOM.Simulator.Camera.</comment>
   </data>
   <data name="AlpacaStatus" xml:space="preserve">
     <value>The Alpaca server answered with status {0}. {1}</value>

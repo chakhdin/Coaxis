@@ -1,6 +1,6 @@
 <!-- Coaxis.App/Views/CameraView.xaml -->
 <!-- Purpose: -->
-<!--   The exposure and the optics. -->
+<!--   Picking the camera, the exposure and the optics. -->
 <!-- Copyright (c) 2026 David Mercer -->
 <!-- SPDX-License-Identifier: MIT -->
 <UserControl
@@ -12,6 +12,21 @@
     IsTabStop="False">
     <ScrollViewer Padding="16,12" HorizontalScrollMode="Disabled">
         <StackPanel Spacing="8">
+            <StackPanel Spacing="8" Margin="0,0,0,8" Visibility="{x:Bind Camera.ShowsChoice, Mode=OneWay}">
+                <TextBlock Text="{local:ResourceText Key=CameraSource}" Style="{StaticResource SectionTitle}" />
+                <StackPanel Style="{StaticResource Card}">
+                    <TextBlock Text="{x:Bind Camera.ChosenCamera, Mode=OneWay}" Style="{StaticResource BodyText}" AutomationProperties.LiveSetting="Polite" />
+                    <Button Content="{local:ResourceText Key=CameraChooseAscom}" Style="{StaticResource WideButton}" Command="{x:Bind Camera.PickAscomCommand}" />
+                    <TextBox Header="{local:ResourceText Key=CameraAlpacaAddress}" MaxLength="200"
+                             Text="{x:Bind Camera.AlpacaAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Content="{local:ResourceText Key=CameraFindAlpaca}" Style="{StaticResource WideButton}" Command="{x:Bind Camera.FindAlpacaCommand}" />
+                    <TextBlock local:Show.Text="{x:Bind Camera.ChoiceMessage, Mode=OneWay}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+                    <ComboBox x:Name="Found" Header="{local:ResourceText Key=CameraFound}" HorizontalAlignment="Stretch" DisplayMemberPath="Name"
+                              IsEnabled="{x:Bind Camera.CanChoose, Mode=OneWay}" SelectionChanged="OnFound" />
+                    <Button Content="{local:ResourceText Key=CameraUsePluggedIn}" Style="{StaticResource WideButton}" Command="{x:Bind Camera.UsePluggedInCommand}" />
+                </StackPanel>
+            </StackPanel>
+
             <TextBlock Text="{local:ResourceText Key=CameraExposure}" Style="{StaticResource SectionTitle}" />
             <StackPanel Style="{StaticResource Card}">
                 <TextBlock Text="{x:Bind panels:CameraViewModel.AutoOnlyText}" Style="{StaticResource SecondaryText}"

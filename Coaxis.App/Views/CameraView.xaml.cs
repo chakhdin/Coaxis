@@ -1,9 +1,10 @@
 // Coaxis.App/Views/CameraView.xaml.cs
 // Purpose:
-//   The exposure and the optics.
+//   Picking the camera, the exposure and the optics.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
+using Coaxis.Core;
 using Coaxis.ViewModels;
 using Coaxis.ViewModels.Panels;
 using Microsoft.UI.Xaml;
@@ -61,6 +62,9 @@ public sealed partial class CameraView : UserControl
             Set(FocusSlider, 0, 1, Camera.LensPosition, true, true);
             Zoom1.IsChecked = Camera.Zoom < 1.5;
             Zoom2.IsChecked = Camera.Zoom >= 1.5;
+            if (Found.ItemsSource != Camera.FoundCameras) Found.ItemsSource = Camera.FoundCameras;
+            Found.SelectedItem = Camera.SelectedCamera;
+            Found.Visibility = Show.If(Camera.FoundCameras.Count > 0);
             if (Lens.ItemsSource != Camera.Lenses) Lens.ItemsSource = Camera.Lenses;
             Lens.SelectedItem = Camera.Lens;
         }
@@ -83,6 +87,14 @@ public sealed partial class CameraView : UserControl
         slider.Minimum = minimum;
         slider.Maximum = maximum;
         slider.Value = value;
+    }
+
+    /// <summary>The user chose one of the cameras found.</summary>
+    /// <param name="sender">The list.</param>
+    /// <param name="e">Unused.</param>
+    private void OnFound(object sender, SelectionChangedEventArgs e)
+    {
+        if (!isUpdating) Camera.SelectedCamera = Found.SelectedItem as CameraChoice;
     }
 
     /// <summary>The user chose a lens.</summary>

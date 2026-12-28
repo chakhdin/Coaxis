@@ -437,4 +437,22 @@
     <value>Esc</value>
     <comment>The name of the key that stops the mount, as printed on the keyboard.</comment>
   </data>
+  <data name="CameraSource" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="CameraChooseAscom" xml:space="preserve">
+    <value>Choose ASCOM Camera…</value>
+  </data>
+  <data name="CameraFindAlpaca" xml:space="preserve">
+    <value>Find Alpaca Cameras</value>
+  </data>
+  <data name="CameraAlpacaAddress" xml:space="preserve">
+    <value>Alpaca server address, if the search does not find it (like 192.168.1.20:11111)</value>
+  </data>
+  <data name="CameraFound" xml:space="preserve">
+    <value>Cameras found</value>
+  </data>
+  <data name="CameraUsePluggedIn" xml:space="preserve">
+    <value>Use ZWO or USB Camera</value>
+  </data>
 </root>

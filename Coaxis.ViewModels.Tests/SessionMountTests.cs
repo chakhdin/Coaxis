@@ -382,7 +382,7 @@ public class SessionMountTests
         Assert.True(s.CanConnectMount);
         s.SetPulseGuiding(true);
         Assert.Null(await s.PickAscomMountAsync());
-        Assert.Equal(new MountChoice(MountDriverKind.Ascom, "EQMOD.Telescope", 0, "EQMOD.Telescope", UsesPulseGuiding: true), s.MountChoice);
+        Assert.Equal(new MountChoice(DriverKind.Ascom, "EQMOD.Telescope", 0, "EQMOD.Telescope", UsesPulseGuiding: true), s.MountChoice);
         Assert.NotNull(s.ProfileMountCalibration);
         await s.FlushAsync();
         s = await f.CreateAsync();

@@ -782,4 +782,23 @@
   <data name="GuidanceHintPaused" xml:space="preserve">
     <value>Don't turn a screw now. Guidance goes on when the mount has stopped.</value>
   </data>
+  <data name="CameraChosen" xml:space="preserve">
+    <value>Camera: {0}</value>
+    <comment>{0} is the name of the camera or of its driver.</comment>
+  </data>
+  <data name="CameraPluggedIn" xml:space="preserve">
+    <value>Camera: ZWO or USB, plugged into this PC</value>
+  </data>
+  <data name="CameraSearching" xml:space="preserve">
+    <value>Looking for Alpaca cameras…</value>
+  </data>
+  <data name="CameraNoneFound" xml:space="preserve">
+    <value>No Alpaca camera found. Check that its server is running, or type the server's address.</value>
+  </data>
+  <data name="HelpGettingStartedAscom" xml:space="preserve">
+    <value>Other cameras work through ASCOM or Alpaca. For ASCOM, install the ASCOM Platform and your camera's driver, then tap **Choose ASCOM Camera…** in the Camera panel. For Alpaca, tap **Find Alpaca Cameras**; if the search finds nothing, type the server's address first. The app remembers the camera, and connects again by itself when the connection was lost. Coaxis takes one picture after the other, so the live view can be slower than with a ZWO camera used directly. After changing the camera, calibrate the screws and the mount again. To go back, tap **Use ZWO or USB Camera**.</value>
+  </data>
+  <data name="HelpGettingStartedAscom2" xml:space="preserve">
+    <value>The gain shown is the driver's own number. If the driver has no gain the app can set, set it in the driver's own window; the app then only changes the exposure. An older 32-bit ASCOM driver may not load; the message then says how to use the camera all the same.</value>
+  </data>
 </root>

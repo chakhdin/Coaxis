@@ -210,6 +210,90 @@ public class SessionCameraTests
         await WaitFor(() => f.Camera.Starts == 2);
     });
 
+    /// <summary>Once the camera is gone, neither instructions nor the measurement behind them stay on screen.</summary>
+    /// <param name="retried">Whether the session tries again by itself.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task OldGuidanceDisappearsWithTheCamera(bool retried) => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await f.Feed(s, 12, new Point2(12, 0));
+        Assert.NotEmpty(s.Guidance.Instructions);
+        f.Camera.End(retried ? new CameraMissingException("Gone.") : new IOException("Gone."));
+        await WaitFor(() => s.StatusMessage?.StartsWith("Gone.") == true);
+        Assert.Empty(s.Guidance.Instructions);
+        Assert.False(s.Guidance.IsCollimated);
+        Assert.Null(s.Estimate);
+        Assert.Null(s.Seeing);
+    });
+
+    /// <summary>A change of settings that fails because the camera went does not hide why it went.</summary>
+    [Fact]
+    public Task TheReasonOfALossStays() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        f.Camera.ApplyGate = new TaskCompletionSource();
+        s.SetCameraSettings(s.CameraSettings with { Iso = 100 });
+        await WaitFor(() => f.Camera.Calls.Contains("apply 100"));
+        f.Camera.End(new CameraMissingException("Gone."));
+        await WaitFor(() => s.StatusMessage == "Gone.");
+        f.Camera.ApplyGate.SetException(new CameraMissingException("The camera is not running."));
+        for (int i = 0; i < 20; i++) await Task.Delay(1);
+        Assert.Equal("Gone.", s.StatusMessage);
+    });
+
+    /// <summary>Another camera is started in place of the old one, is remembered, and puts the calibrations in doubt.</summary>
+    [Fact]
+    public Task ChoosingACamera() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        Assert.Null(s.CameraChoice);
+        ScriptedFrameSource old = f.Camera;
+        f.Camera = new ScriptedFrameSource();
+        CameraChoice choice = new(DriverKind.Alpaca, "http://a:1", 0, "Cam");
+        s.ChooseCamera(choice);
+        await WaitFor(() => f.Camera.IsRunning && s.CameraCapabilities is not null);
+        Assert.False(old.IsRunning);
+        Assert.Equal(new[] { null, choice }, f.CamerasMade);
+        Assert.Equal(CalibrationDoubt.MayHaveMoved, s.Guidance.CalibrationDoubt);
+        s.KeepScrewCalibration();
+        s.ChooseCamera(choice with { Name = "Same" }); // starts it again, for a camera that had failed
+        await WaitFor(() => f.Camera.Starts == 2);
+        Assert.Null(s.Guidance.CalibrationDoubt);
+        await s.FlushAsync();
+        Assert.Equal("Same", SessionPreferences.Load(f.Store).Camera!.Name);
+        s.SetUsesSimulatedStar(true);
+        Assert.False(s.CanChooseCamera);
+        s.ChooseCamera(null);
+        Assert.NotNull(s.CameraChoice);
+    });
+
+    /// <summary>A mount calibration was made with the old camera, so another camera drops it.</summary>
+    [Fact]
+    public Task AnotherCameraDropsTheMountCalibration() => Run(async f =>
+    {
+        SessionMountTests.Prepare(f, p => p with { MountCalibration = SessionMountTests.Calibration });
+        (ScopeSession s, _) = await SessionMountTests.Connect(f);
+        Assert.NotNull(s.ProfileMountCalibration);
+        s.ChooseCamera(new CameraChoice(DriverKind.Ascom, "Some.Camera", 0, "Some camera"));
+        Assert.Null(s.ProfileMountCalibration);
+        await WaitFor(() => !s.Mount.IsCalibrated);
+    });
+
+    /// <summary>A camera that sends a picture every few seconds has the time to show where the star is.</summary>
+    [Fact]
+    public Task SlowCamerasFindTheStar() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        await f.Feed(s, 3, interval: 3);
+        Task<StarFix?> fix = s.MeasureStarAsync();
+        await f.Feed(s, 3, interval: 3);
+        Assert.NotNull(await fix.WaitAsync(TimeSpan.FromSeconds(10)));
+    });
+
     /// <summary>Any other failure waits for the user.</summary>
     /// <param name="reported">Whether the camera says why it stopped.</param>
     [Theory]

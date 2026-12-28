@@ -1,7 +1,7 @@
 // Coaxis.Core.Tests/AlpacaTests.cs
 // Purpose:
 //   Tests for AlpacaDevice and AlpacaDiscovery with made-up servers: the requests they send, how they read answers and
-//   errors, and the search of the network on this machine's own loopback address. Also the mount the user picked.
+//   errors, and the search of the network on this machine's own loopback address. Also the mount and the camera the user picked.
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
 
@@ -122,10 +122,21 @@ public class AlpacaTests
         Uri[] servers = { new("http://broken:1"), new("http://one:2"), new("http://127.0.0.1:2") };
         var discovery = new AlpacaDiscovery(new HttpClient(server), _ => Task.FromResult<IReadOnlyList<Uri>>(servers));
         MountChoice found = Assert.Single(await discovery.FindMountsAsync(null, CancellationToken.None));
-        Assert.Equal(new MountChoice(MountDriverKind.Alpaca, "http://one:2", 1, "Sky"), found);
+        Assert.Equal(new MountChoice(DriverKind.Alpaca, "http://one:2", 1, "Sky"), found);
         Assert.Equal("http://two:11111", Assert.Single(await discovery.FindMountsAsync("two", CancellationToken.None)).Address);
         await Assert.ThrowsAsync<AscomException>(() => discovery.FindMountsAsync("broken", CancellationToken.None));
         await Assert.ThrowsAsync<AscomException>(() => discovery.FindMountsAsync("ftp://x", CancellationToken.None));
+    }
+
+    /// <summary>The same search lists the cameras.</summary>
+    [Fact]
+    public async Task ListsCameras()
+    {
+        FakeServer server = Always("""
+            {"Value":[{"DeviceName":"Sky","DeviceType":"Telescope","DeviceNumber":1},{"DeviceName":"Cam","DeviceType":"camera","DeviceNumber":3}]}
+            """);
+        var discovery = new AlpacaDiscovery(new HttpClient(server), _ => Task.FromResult<IReadOnlyList<Uri>>(new Uri[] { new("http://one:2") }));
+        Assert.Equal(new CameraChoice(DriverKind.Alpaca, "http://one:2", 3, "Cam"), Assert.Single(await discovery.FindCamerasAsync(null, CancellationToken.None)));
     }
 
     /// <summary>The question goes out over UDP, and the port in the answer gives the server.</summary>
@@ -175,11 +186,22 @@ public class AlpacaTests
     [Fact]
     public void ChoiceIsSaved()
     {
-        var choice = new MountChoice(MountDriverKind.Ascom, "EQMOD.Telescope", 0, "EQMOD", UsesPulseGuiding: true);
+        var choice = new MountChoice(DriverKind.Ascom, "EQMOD.Telescope", 0, "EQMOD", UsesPulseGuiding: true);
         Assert.Equal(choice, JsonSerializer.Deserialize<MountChoice>(JsonSerializer.Serialize(choice)));
         Assert.True(choice.IsSameMount(choice with { Address = "eqmod.telescope", Name = "x", UsesPulseGuiding = false }));
-        Assert.False(choice.IsSameMount(choice with { Kind = MountDriverKind.Alpaca }));
+        Assert.False(choice.IsSameMount(choice with { Kind = DriverKind.Alpaca }));
         Assert.False(choice.IsSameMount(null));
+    }
+
+    /// <summary>A camera survives being saved, and stays the same camera whatever its name.</summary>
+    [Fact]
+    public void CameraChoiceIsSaved()
+    {
+        var choice = new CameraChoice(DriverKind.Alpaca, "http://one:2", 3, "Cam");
+        Assert.Equal(choice, JsonSerializer.Deserialize<CameraChoice>(JsonSerializer.Serialize(choice)));
+        Assert.True(choice.IsSameCamera(choice with { Address = "HTTP://one:2", Name = "x" }));
+        Assert.False(choice.IsSameCamera(choice with { Number = 0 }));
+        Assert.False(choice.IsSameCamera(null));
     }
 
     /// <summary>On Windows, a driver that does not exist is reported by its name.</summary>
@@ -187,7 +209,7 @@ public class AlpacaTests
     public async Task MissingComDriverIsReported()
     {
         if (!OperatingSystem.IsWindows()) return;
-        var choice = new MountChoice(MountDriverKind.Ascom, "Coaxis.NoSuchDriver", 0, "None");
+        var choice = new MountChoice(DriverKind.Ascom, "Coaxis.NoSuchDriver", 0, "None");
         MountException e = await Assert.ThrowsAsync<MountException>(() => choice.CreateController().ConnectAsync(CancellationToken.None));
         Assert.Contains("Coaxis.NoSuchDriver", e.Message);
     }

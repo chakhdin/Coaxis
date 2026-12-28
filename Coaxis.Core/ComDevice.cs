@@ -1,7 +1,7 @@
 // Coaxis.Core/ComDevice.cs
 // Purpose:
 //   An ASCOM device through Windows' COM, by its ProgID, and ASCOM's own dialog for choosing one. Holds only what needs
-//   Windows; what the app does with a device is in AscomMount.
+//   Windows; what the app does with a device is elsewhere.
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
 
@@ -122,7 +122,8 @@ public sealed class ComDevice : IAscomDevice
         try { return Activator.CreateInstance(type) ?? throw new AscomException(AscomErrorKind.Unreachable, Texts.Format("AscomNoDriver", progId)); }
         catch (Exception e) when (e is BadImageFormatException or COMException { HResult: ClassNotRegistered })
         {
-            throw new AscomException(AscomErrorKind.Unreachable, Texts.Format("AscomDriver32", progId));
+            throw new AscomException(AscomErrorKind.Unreachable,
+                progId.EndsWith(".Camera", StringComparison.OrdinalIgnoreCase) ? Texts.Format("AscomCameraDriver32", progId) : Texts.Format("AscomDriver32", progId));
         }
         catch (Exception e) when (e is not (AscomException or OutOfMemoryException)) { throw ErrorOf(e); }
     }
@@ -161,6 +162,9 @@ public sealed class ComDevice : IAscomDevice
     {
         try
         {
+            if (typeof(T) == typeof(AscomImage)) return (T)(object)AscomImage.FromArray(value as Array ?? throw new InvalidCastException());
+            if (typeof(T) == typeof(string[]))
+                return (T)(object)(value as IEnumerable ?? throw new InvalidCastException()).Cast<object?>().Select(v => v?.ToString() ?? "").ToArray();
             if (typeof(T) != typeof(AxisRate[])) return (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture)!;
             if (value is not IEnumerable rates) throw new InvalidCastException();
             var list = new List<AxisRate>();

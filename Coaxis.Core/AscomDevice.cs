@@ -64,7 +64,7 @@ public readonly record struct AxisRate(double Minimum, double Maximum);
 public interface IAscomDevice : IDisposable
 {
     /// <summary>Reads a property, or calls a method that gives a value.</summary>
-    /// <typeparam name="T">bool, int, double, string, or an array of <see cref="AxisRate"/>.</typeparam>
+    /// <typeparam name="T">bool, int, double, string, an array of strings or of <see cref="AxisRate"/>, or an <see cref="AscomImage"/>.</typeparam>
     /// <param name="member">The member's name.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <param name="arguments">The parameters' names and values, in the order of the interface.</param>
