@@ -4,6 +4,7 @@
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
+using CommunityToolkit.Mvvm.Input;
 using Coaxis.Core;
 using Coaxis.ViewModels;
 using Coaxis.ViewModels.Panels;
@@ -114,6 +115,52 @@ public class PanelMountTests
         Assert.Equal($"{s.MountLog.Count} messages", vm.LogTitle);
     });
 
+    /// <summary>
+    /// ASCOM's dialog does not block the app's window, so while one is open no other device can be picked and no mount
+    /// connected, however it closes.
+    /// </summary>
+    /// <param name="camera">Whether it is the camera's dialog.</param>
+    /// <param name="end">How it closes.</param>
+    [Theory]
+    [InlineData(false, "picked")]
+    [InlineData(false, "cancelled")]
+    [InlineData(true, "picked")]
+    [InlineData(true, "failed")]
+    public Task NothingElseIsPickedWhileTheChooserIsOpen(bool camera, string end) => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        s.ChooseMount(SessionFixture.SomeMount);
+        using var mount = new MountViewModel(s);
+        using var view = new CameraViewModel(s);
+        var dialog = new TaskCompletionSource<string?>();
+        int opened = 0;
+        f.PickAscom = f.PickCamera = () =>
+        {
+            opened++;
+            return dialog.Task;
+        };
+        IRelayCommand[] blocked = { mount.ConnectCommand, mount.PickAscomCommand, mount.FindAlpacaCommand, view.PickAscomCommand, view.FindAlpacaCommand };
+        Assert.All(blocked, c => Assert.True(c.CanExecute(null)));
+
+        Task open = (camera ? view.PickAscomCommand : mount.PickAscomCommand).ExecuteAsync(null);
+        Assert.All(blocked, c => Assert.False(c.CanExecute(null)));
+        Assert.True(mount.ShowsChoice);
+        Assert.False(mount.CanChoose);
+        Assert.False(view.CanChoose);
+        s.ConnectMount();
+        Assert.Equal(MountConnectionKind.Disconnected, s.Mount.Connection.Kind);
+        Assert.Null(await s.PickAscomMountAsync());
+        Assert.Null(await s.PickAscomCameraAsync());
+        Assert.Equal(1, opened);
+
+        if (end == "failed") dialog.SetException(new AscomException(AscomErrorKind.Unreachable, "no platform"));
+        else dialog.SetResult(end == "picked" ? "Some.Driver" : null);
+        await open;
+        Assert.All(blocked, c => Assert.True(c.CanExecute(null)));
+        Assert.Equal(camera && end == "picked" ? "Some.Driver" : null, s.CameraChoice?.Address);
+        Assert.Equal(!camera && end == "picked" ? "Some.Driver" : SessionFixture.SomeMount.Address, s.MountChoice!.Address);
+    });
+
     /// <summary>Picking a mount: the search says how it went, a single mount found is picked, and a connected mount stays.</summary>
     [Fact]
     public Task PickingAMount() => Run(async f =>
@@ -150,6 +197,7 @@ public class PanelMountTests
         vm.ConnectCommand.Execute(null);
         await WaitFor(() => vm.IsConnected);
         Assert.False(vm.CanChoose);
+        Assert.False(vm.ShowsChoice);
         Assert.False(vm.PickAscomCommand.CanExecute(null));
         Assert.Equal("Fake mount", vm.ConnectionDetail);
         s.ChooseMount(b);

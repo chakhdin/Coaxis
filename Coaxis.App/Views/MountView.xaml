@@ -28,14 +28,15 @@
                     <Button x:Name="ConnectButton" Grid.Column="2" Content="{local:ResourceText Key=MountConnect}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Mount.ConnectCommand}" />
                     <Button x:Name="DisconnectButton" Grid.Column="2" Content="{x:Bind Mount.DisconnectTitle, Mode=OneWay}" Command="{x:Bind Mount.DisconnectCommand}" />
                 </Grid>
-                <StackPanel Spacing="8" Visibility="{x:Bind Mount.CanChoose, Mode=OneWay}">
+                <StackPanel Spacing="8" Visibility="{x:Bind Mount.ShowsChoice, Mode=OneWay}">
                     <TextBlock Text="{x:Bind Mount.ChosenMount, Mode=OneWay}" Style="{StaticResource BodyText}" />
                     <Button Content="{local:ResourceText Key=MountChooseAscom}" Style="{StaticResource WideButton}" Command="{x:Bind Mount.PickAscomCommand}" />
                     <TextBox Header="{local:ResourceText Key=MountAlpacaAddress}" MaxLength="200"
                              Text="{x:Bind Mount.AlpacaAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <Button Content="{local:ResourceText Key=MountFindAlpaca}" Style="{StaticResource WideButton}" Command="{x:Bind Mount.FindAlpacaCommand}" />
                     <TextBlock local:Show.Text="{x:Bind Mount.ChoiceMessage, Mode=OneWay}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
-                    <ComboBox x:Name="Found" Header="{local:ResourceText Key=MountFound}" HorizontalAlignment="Stretch" DisplayMemberPath="Name" SelectionChanged="OnFound" />
+                    <ComboBox x:Name="Found" Header="{local:ResourceText Key=MountFound}" HorizontalAlignment="Stretch" DisplayMemberPath="Name"
+                              IsEnabled="{x:Bind Mount.CanChoose, Mode=OneWay}" SelectionChanged="OnFound" />
                 </StackPanel>
                 <TextBlock local:Show.Text="{x:Bind Mount.Problem, Mode=OneWay}" Style="{StaticResource WarningText}" AutomationProperties.LiveSetting="Polite" />
                 <CheckBox Content="{local:ResourceText Key=MountUsePulseGuiding}" IsChecked="{x:Bind Mount.UsesPulseGuiding, Mode=TwoWay}"

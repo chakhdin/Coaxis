@@ -107,8 +107,11 @@ public sealed partial class ScopeSession
     /// <summary>The ASCOM or Alpaca camera the user picked, or null for a ZWO or USB camera.</summary>
     public CameraChoice? CameraChoice => preferences.Camera;
 
-    /// <summary>True when another camera may be picked: not with the simulated star, nor while the mount moves by what the camera sees.</summary>
-    public bool CanChooseCamera => !UsesSimulatedStar && MountIsIdle;
+    /// <summary>
+    /// True when another camera may be picked: not with the simulated star, nor while the mount moves by what the camera
+    /// sees or ASCOM's dialog is open.
+    /// </summary>
+    public bool CanChooseCamera => !IsPickingDevice && !UsesSimulatedStar && MountIsIdle;
 
     /// <summary>The app sets the exposure itself in Coarse mode.</summary>
     public bool AutoExposure => preferences.AutoExposure;
@@ -213,19 +216,11 @@ public sealed partial class ScopeSession
         OnPropertyChanged(nameof(CameraChoice));
     }
 
-    /// <summary>Lets the user pick a camera in ASCOM's own dialog.</summary>
+    /// <summary>Lets the user pick a camera in ASCOM's own dialog. Does nothing while such a dialog is open.</summary>
     /// <returns>What went wrong, or null. The task never faults.</returns>
-    public async Task<string?> PickAscomCameraAsync()
-    {
-        services.Ui.VerifyAccess();
-        try
-        {
-            string? picked = await services.PickAscomCamera(CameraChoice is { Kind: DriverKind.Ascom } c ? c.Address : null);
-            if (picked is not null) ChooseCamera(new CameraChoice(DriverKind.Ascom, picked, 0, picked));
-            return null;
-        }
-        catch (Exception e) when (e is not OutOfMemoryException) { return e.Message; }
-    }
+    public Task<string?> PickAscomCameraAsync() => PickAscomAsync(
+        () => services.PickAscomCamera(CameraChoice is { Kind: DriverKind.Ascom } c ? c.Address : null),
+        picked => ChooseCamera(new CameraChoice(DriverKind.Ascom, picked, 0, picked)));
 
     /// <summary>Lists the Alpaca cameras of a server or of the network.</summary>
     /// <param name="address">The server's address; null or blank for the whole network.</param>

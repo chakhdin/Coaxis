@@ -62,6 +62,9 @@ public sealed partial class ScopeSession
     /// <summary>Backs <see cref="Mount"/>.</summary>
     private MountState mount = new();
 
+    /// <summary>Backs <see cref="IsPickingDevice"/>.</summary>
+    private bool isPickingDevice;
+
     /// <summary>Backs <see cref="MountLog"/>.</summary>
     private IReadOnlyList<MountLogEntry> mountLog = Array.Empty<MountLogEntry>();
 
@@ -77,8 +80,11 @@ public sealed partial class ScopeSession
     /// <summary>True when there is a mount to connect to and none is connected.</summary>
     public bool CanConnectMount => (UsesSimulatedStar || MountChoice is not null) && CanChooseMount;
 
-    /// <summary>True when the mount may be changed: none is connected or being connected.</summary>
-    public bool CanChooseMount => Mount.Connection.Kind is MountConnectionKind.Disconnected or MountConnectionKind.Failed;
+    /// <summary>True when the mount may be changed: none is connected or being connected, and ASCOM's dialog is not open.</summary>
+    public bool CanChooseMount => !IsPickingDevice && Mount.Connection.Kind is MountConnectionKind.Disconnected or MountConnectionKind.Failed;
+
+    /// <summary>True while ASCOM's own dialog for picking a mount or a camera is open; it does not block the app's window.</summary>
+    public bool IsPickingDevice { get => isPickingDevice; private set => SetProperty(ref isPickingDevice, value); }
 
     /// <summary>Night sky, or an artificial star by day.</summary>
     public ObservingMode ObservingMode => preferences.ObservingMode;
@@ -118,15 +124,27 @@ public sealed partial class ScopeSession
         SaveMountChoice(choice);
     }
 
-    /// <summary>Lets the user pick a mount in ASCOM's own dialog.</summary>
+    /// <summary>Lets the user pick a mount in ASCOM's own dialog. Does nothing while such a dialog is open.</summary>
     /// <returns>What went wrong, or null. The task never faults.</returns>
-    public async Task<string?> PickAscomMountAsync()
+    public Task<string?> PickAscomMountAsync() => PickAscomAsync(
+        () => services.PickAscomMount(MountChoice is { Kind: DriverKind.Ascom } m ? m.Address : null),
+        picked => ChooseMount(new MountChoice(DriverKind.Ascom, picked, 0, picked)));
+
+    /// <summary>Shows one of ASCOM's own dialogs; until it closes, no device can be chosen and no mount connected.</summary>
+    /// <param name="pick">Shows the dialog; gives the ProgID, or null when the user cancelled.</param>
+    /// <param name="choose">Takes the ProgID.</param>
+    /// <returns>What went wrong, or null. The task never faults.</returns>
+    private async Task<string?> PickAscomAsync(Func<Task<string?>> pick, Action<string> choose)
     {
         services.Ui.VerifyAccess();
+        if (IsPickingDevice) return null;
         try
         {
-            string? picked = await services.PickAscomMount(MountChoice is { Kind: DriverKind.Ascom } m ? m.Address : null);
-            if (picked is not null) ChooseMount(new MountChoice(DriverKind.Ascom, picked, 0, picked));
+            IsPickingDevice = true;
+            string? picked;
+            try { picked = await pick(); }
+            finally { IsPickingDevice = false; }
+            if (picked is not null) choose(picked);
             return null;
         }
         catch (Exception e) when (e is not OutOfMemoryException) { return e.Message; }
@@ -163,7 +181,7 @@ public sealed partial class ScopeSession
     public void ConnectMount()
     {
         services.Ui.VerifyAccess();
-        if (IsClosing || !(UsesSimulatedStar || MountChoice is not null)) return;
+        if (IsClosing || IsPickingDevice || !(UsesSimulatedStar || MountChoice is not null)) return;
         ForgetStarSyncs();
         IMountController controller = UsesSimulatedStar && source is SyntheticFrameSource star
             ? new SimulatedMount(delta =>

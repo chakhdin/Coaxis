@@ -33,7 +33,8 @@ public sealed class MountViewModel : PanelViewModel
     /// <summary>Creates the panel.</summary>
     /// <param name="session">The session.</param>
     public MountViewModel(ScopeSession session)
-        : base(session, nameof(ScopeSession.Mount), nameof(ScopeSession.MountChoice), nameof(ScopeSession.MountLog), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AutoRecenter))
+        : base(session, nameof(ScopeSession.Mount), nameof(ScopeSession.MountChoice), nameof(ScopeSession.MountLog), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AutoRecenter),
+            nameof(ScopeSession.IsPickingDevice))
     {
         Jogging = session.Jog;
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
@@ -59,6 +60,9 @@ public sealed class MountViewModel : PanelViewModel
     public string ChosenMount => Session.MountChoice is { } m ? Texts.Format("MountChosen", m.Name) : Texts.Get("MountNoneChosen");
 
     /// <summary>Whether to show how a mount is picked: not for the simulated one, nor while connected.</summary>
+    public bool ShowsChoice => !Session.UsesSimulatedStar && Mount.Connection.Kind is (MountConnectionKind.Disconnected or MountConnectionKind.Failed);
+
+    /// <summary>Whether a mount can be picked now: not while ASCOM's dialog is open either.</summary>
     public bool CanChoose => !Session.UsesSimulatedStar && Session.CanChooseMount;
 
     /// <summary>The Alpaca server's address as typed; blank searches the network.</summary>

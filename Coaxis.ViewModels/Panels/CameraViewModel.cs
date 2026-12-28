@@ -31,7 +31,8 @@ public sealed class CameraViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public CameraViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.CameraSettings), nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AutoExposure),
-            nameof(ScopeSession.CameraChoice), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Mount))
+            nameof(ScopeSession.CameraChoice), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Mount),
+            nameof(ScopeSession.IsPickingDevice))
     {
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
         FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));
@@ -41,7 +42,7 @@ public sealed class CameraViewModel : PanelViewModel
     /// <summary>Whether to show how a camera is picked: not with the simulated star.</summary>
     public bool ShowsChoice => !Session.UsesSimulatedStar;
 
-    /// <summary>Whether a camera can be picked now: not while the mount moves either.</summary>
+    /// <summary>Whether a camera can be picked now: not while the mount moves or ASCOM's dialog is open either.</summary>
     public bool CanChoose => Session.CanChooseCamera;
 
     /// <summary>The camera in use.</summary>
