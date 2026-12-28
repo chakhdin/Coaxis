@@ -446,6 +446,19 @@ public class PanelTests
         Assert.Equal(2, s.CameraSettings.Zoom);
     });
 
+    /// <summary>A camera with ISO that zooms by cropping offers 1× and 2×, not zooms in between that it does not have.</summary>
+    [Fact]
+    public Task IsoCamerasThatCrop() => Run(async f =>
+    {
+        f.Camera.Capabilities = new CameraCapabilities(new[] { CameraLens.Wide }, new ClosedRange(0.001, 1), new ClosedRange(100, 800),
+            new ClosedRange(1, 2), supportsFocusLock: false, Sensitivity.Iso, isoSteps: new double[] { 100, 800 }, onlyWholeZoom: true);
+        ScopeSession s = await f.StartAsync();
+        using var vm = new CameraViewModel(s);
+        Assert.Equal("ISO", vm.SensitivityTitle);
+        Assert.True(vm.ShowsZoomChoice);
+        Assert.False(vm.ShowsZoomSlider);
+    });
+
     /// <summary>A camera that exposes by itself has no exposure controls, only an explanation.</summary>
     [Fact]
     public Task AutoOnlyCameras() => Run(async f =>

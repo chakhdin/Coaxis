@@ -149,12 +149,13 @@ public sealed class CameraViewModel : PanelViewModel
     }
 
     /// <summary>
-    /// Whether zoom is a choice of 1× and 2×: a camera with gain zooms by cropping, and only those keep the star's scale exact.
+    /// Whether zoom is a choice of 1× and 2×: a camera with gain, or one that says so, zooms by cropping, and only those keep
+    /// the star's scale exact.
     /// </summary>
-    public bool ShowsZoomChoice => UsesGain && ZoomMaximum >= 2;
+    public bool ShowsZoomChoice => ZoomsByCropping && ZoomMaximum >= 2;
 
     /// <summary>Whether zoom is a slider.</summary>
-    public bool ShowsZoomSlider => ShowsOptics && !UsesGain;
+    public bool ShowsZoomSlider => ShowsOptics && !ZoomsByCropping;
 
     /// <summary>The smallest zoom.</summary>
     public double ZoomMinimum => Capabilities?.ZoomRange.Lower ?? 1;
@@ -193,6 +194,9 @@ public sealed class CameraViewModel : PanelViewModel
 
     /// <summary>Whether the camera has gain rather than ISO.</summary>
     private bool UsesGain => Capabilities?.Sensitivity == Core.Sensitivity.Gain;
+
+    /// <summary>Whether the camera zooms by cropping.</summary>
+    private bool ZoomsByCropping => UsesGain || Capabilities?.OnlyWholeZoom == true;
 
     /// <summary>Picks a camera in ASCOM's own dialog.</summary>
     /// <returns>A task that completes when the dialog has closed; it never faults.</returns>

@@ -140,6 +140,25 @@ internal sealed partial class AscomCamera
         return isos is null ? s : s with { Iso = isos[NearestIso(s.Iso)] };
     }
 
+    /// <summary>
+    /// Sets the gain for the first picture. A driver that refuses it counts as one without gain control, so that the camera
+    /// still works, with the gain it has.
+    /// </summary>
+    /// <param name="wanted">The settings asked for.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The nearest settings that the camera has.</returns>
+    public async Task<CameraSettings> PrepareAsync(CameraSettings wanted, CancellationToken cancellationToken)
+    {
+        try { await UseGainAsync(Fit(wanted), cancellationToken).ConfigureAwait(false); }
+        catch (AscomException e) when (!IsLoss(e))
+        {
+            gains = null;
+            isos = null;
+            Offer(Capabilities.ExposureRange);
+        }
+        return Fit(wanted);
+    }
+
     /// <summary>Sets the gain, unless the camera has it already or has none to set.</summary>
     /// <param name="settings">Settings from <see cref="Fit"/>.</param>
     /// <param name="cancellationToken">Cancels it.</param>
@@ -163,14 +182,15 @@ internal sealed partial class AscomCamera
     public async Task<CapturedFrame> TakeAsync(CameraSettings settings, CancellationToken cancellationToken)
     {
         ZwoRegion wanted = sensor.Region(settings.Zoom);
-        try { await ExposeAsync(readsParts ? wanted : sensor.Region(1), settings.ExposureDuration, cancellationToken).ConfigureAwait(false); }
+        double start;
+        try { start = await ExposeAsync(readsParts ? wanted : sensor.Region(1), settings.ExposureDuration, cancellationToken).ConfigureAwait(false); }
         catch (AscomException e) when (!IsLoss(e) && readsParts && wanted.Width < sensor.Width)
         {
             readsParts = false; // some drivers only read the whole sensor; the middle is then cut out below
-            await ExposeAsync(sensor.Region(1), settings.ExposureDuration, cancellationToken).ConfigureAwait(false);
+            start = await ExposeAsync(sensor.Region(1), settings.ExposureDuration, cancellationToken).ConfigureAwait(false);
         }
-        double end = clock.Now + settings.ExposureDuration;
-        await clock.SleepAsync(settings.ExposureDuration, cancellationToken).ConfigureAwait(false);
+        double end = start + settings.ExposureDuration;
+        await clock.SleepAsync(end - clock.Now, cancellationToken).ConfigureAwait(false);
         while (!await GetAsync<bool>("ImageReady", cancellationToken).ConfigureAwait(false))
         {
             if (await OptionalAsync<int>("CameraState", cancellationToken).ConfigureAwait(false) == ErrorState)
@@ -231,11 +251,18 @@ internal sealed partial class AscomCamera
 
         double longest = await OptionalAsync<double>("ExposureMax", cancellationToken).ConfigureAwait(false) is > 0 and { } max ? Math.Min(max, LongestExposure) : LongestExposure;
         double shortest = await OptionalAsync<double>("ExposureMin", cancellationToken).ConfigureAwait(false) is > 0 and { } min ? min : UsualShortestExposure;
+        Offer(new ClosedRange(Math.Min(shortest, longest), longest));
+    }
+
+    /// <summary>Works out <see cref="Capabilities"/> from the gain and the sensor.</summary>
+    /// <param name="exposures">The exposures, seconds.</param>
+    private void Offer(ClosedRange exposures)
+    {
         ClosedRange sensitivity = isos is not null ? new ClosedRange(isos.Min(), isos.Max())
             : gains is { } g ? new ClosedRange(ZWOGain.IsoEquivalent(g.Lowest), ZWOGain.IsoEquivalent(g.Highest))
             : new ClosedRange(FixedIso, FixedIso);
-        Capabilities = new CameraCapabilities(new[] { CameraLens.Wide }, new ClosedRange(Math.Min(shortest, longest), longest), sensitivity,
-            sensor.ZoomRange, supportsFocusLock: false, isos is not null ? Sensitivity.Iso : Sensitivity.Gain);
+        Capabilities = new CameraCapabilities(new[] { CameraLens.Wide }, exposures, sensitivity, sensor.ZoomRange, supportsFocusLock: false,
+            isos is not null ? Sensitivity.Iso : Sensitivity.Gain, isoSteps: isos?.Order().ToArray(), onlyWholeZoom: true);
     }
 
     /// <summary>
@@ -269,8 +296,8 @@ internal sealed partial class AscomCamera
     /// <param name="region">The part.</param>
     /// <param name="seconds">The exposure.</param>
     /// <param name="cancellationToken">Cancels it.</param>
-    /// <returns>A task that completes when the exposure has started.</returns>
-    private async Task ExposeAsync(ZwoRegion region, double seconds, CancellationToken cancellationToken)
+    /// <returns>When the exposure was asked for. Some drivers answer only when it is over.</returns>
+    private async Task<double> ExposeAsync(ZwoRegion region, double seconds, CancellationToken cancellationToken)
     {
         if (region != regionInUse)
         {
@@ -285,8 +312,9 @@ internal sealed partial class AscomCamera
             regionInUse = region;
         }
         isExposing = true; // also when the request is cancelled: it may have been carried out
-        // Some drivers answer only when the exposure is over.
+        double start = clock.Now;
         await InTimeAsync(token => device.CallAsync("StartExposure", token, ("Duration", seconds), ("Light", true)), limits.Request + TimeSpan.FromSeconds(seconds), cancellationToken).ConfigureAwait(false);
+        return start;
     }
 
     /// <summary>Ends an exposure early, if there is one and the driver can.</summary>

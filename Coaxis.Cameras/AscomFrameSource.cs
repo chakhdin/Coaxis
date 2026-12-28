@@ -46,8 +46,7 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
             try
             {
                 camera = await AscomCamera.ConnectAsync(open, clock, limits, cancellationToken).ConfigureAwait(false);
-                CameraSettings used = camera.Fit(settings);
-                await camera.UseGainAsync(used, cancellationToken).ConfigureAwait(false);
+                CameraSettings used = await camera.PrepareAsync(settings, cancellationToken).ConfigureAwait(false);
                 var started = new Run(camera, clock, used);
                 run = started;
                 return new FrameStreamStart(started.Frames, camera.Capabilities, used);

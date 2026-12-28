@@ -38,6 +38,9 @@ internal sealed class FakeAscomCamera : IAscomDevice
     /// <summary>Told about each exposure before it starts; may throw.</summary>
     public Action<FakeAscomCamera>? OnExposure { get; set; }
 
+    /// <summary>Told about each property before it is set; may throw.</summary>
+    public Action<string>? OnSet { get; set; }
+
     /// <summary>Told about each download before the picture is given.</summary>
     public Func<Task>? OnDownload { get; set; }
 
@@ -103,6 +106,7 @@ internal sealed class FakeAscomCamera : IAscomDevice
     {
         lock (gate) sent.Add($"{property} = {value}");
         await FailAsync(property, cancellationToken);
+        OnSet?.Invoke(property);
         lock (gate) values[property] = value;
         return true;
     });

@@ -73,6 +73,34 @@ public class ExposureAssistantTests
         Assert.Null(ExposureAssistant.Suggest(cur, Caps, Result(0, AnalysisQuality.NoStar)));
     }
 
+    /// <summary>A camera with a few ISOs gets one of them, with an exposure that gives the brightness wanted.</summary>
+    /// <param name="exposure">The exposure in use.</param>
+    /// <param name="iso">The ISO in use.</param>
+    /// <param name="peak">The peak seen.</param>
+    /// <param name="nextExposure">The exposure expected.</param>
+    /// <param name="nextIso">The ISO expected.</param>
+    [Theory]
+    [InlineData(0.25, 400, 60, 0.125, 1600)] // twice as bright, over a wide step
+    [InlineData(0.1, 1600, 255, 0.06, 1600)] // darker, and 960 does not exist
+    [InlineData(0.0011, 1600, 255, 0.00264, 400)] // the same, where 1600 would need too short an exposure
+    [InlineData(0.1, 400, 60, 0.2, 400)] // the exposure is enough
+    public void ChoosesAnIsoThereIs(double exposure, double iso, double peak, double nextExposure, double nextIso)
+    {
+        var caps = new CameraCapabilities(new[] { CameraLens.Wide }, new ClosedRange(0.001, 1), new ClosedRange(200, 1600), new ClosedRange(1, 1),
+            false, isoSteps: new double[] { 200, 400, 1600 });
+        var s = ExposureAssistant.Suggest(CameraSettings.Default with { ExposureDuration = exposure, Iso = iso }, caps, Result(peak))!;
+        Assert.Equal((nextExposure, nextIso), (Math.Round(s.ExposureDuration, 9), s.Iso));
+    }
+
+    /// <summary>With the brightest settings there are, nothing more is suggested.</summary>
+    [Fact]
+    public void StopsAtTheHighestStep()
+    {
+        var caps = new CameraCapabilities(new[] { CameraLens.Wide }, new ClosedRange(0.001, 1), new ClosedRange(200, 1600), new ClosedRange(1, 1),
+            false, isoSteps: new double[] { 200, 1600 });
+        Assert.Null(ExposureAssistant.Suggest(CameraSettings.Default with { ExposureDuration = 0.25, Iso = 1600 }, caps, Result(0, AnalysisQuality.NoStar)));
+    }
+
     /// <summary>The default configuration matches Swift.</summary>
     [Fact]
     public void ConfigurationDefaults()

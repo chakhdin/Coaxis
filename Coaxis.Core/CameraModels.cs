@@ -101,10 +101,13 @@ public sealed class CameraCapabilities : IEquatable<CameraCapabilities>
     /// <param name="supportsFocusLock">Whether focus can be locked.</param>
     /// <param name="sensitivity">What the sensitivity control means. Default: ISO.</param>
     /// <param name="manualExposure">False when the camera sets its own exposure and the controls are hidden. Default true.</param>
+    /// <param name="isoSteps">The only sensitivities there are, lowest first; null when every one in the range can be set. Default null.</param>
+    /// <param name="onlyWholeZoom">Whether only whole zooms such as 1 and 2 exist. Default false.</param>
     [JsonConstructor]
     public CameraCapabilities(
         IReadOnlyList<CameraLens> lenses, ClosedRange exposureRange, ClosedRange isoRange, ClosedRange zoomRange,
-        bool supportsFocusLock, Sensitivity sensitivity = Sensitivity.Iso, bool manualExposure = true)
+        bool supportsFocusLock, Sensitivity sensitivity = Sensitivity.Iso, bool manualExposure = true,
+        IReadOnlyList<double>? isoSteps = null, bool onlyWholeZoom = false)
     {
         Lenses = lenses;
         ExposureRange = exposureRange;
@@ -113,6 +116,8 @@ public sealed class CameraCapabilities : IEquatable<CameraCapabilities>
         SupportsFocusLock = supportsFocusLock;
         Sensitivity = sensitivity;
         ManualExposure = manualExposure;
+        IsoSteps = isoSteps;
+        OnlyWholeZoom = onlyWholeZoom;
     }
 
     /// <summary>Available lenses.</summary>
@@ -136,6 +141,12 @@ public sealed class CameraCapabilities : IEquatable<CameraCapabilities>
     /// <summary>False when the camera sets its own exposure (a USB camera without UVC exposure control): exposure and ISO are fixed and the controls are hidden.</summary>
     public bool ManualExposure { get; }
 
+    /// <summary>The only sensitivities there are, as ISO equivalents, lowest first; null when every one in <see cref="IsoRange"/> can be set.</summary>
+    public IReadOnlyList<double>? IsoSteps { get; }
+
+    /// <summary>Whether only whole zooms such as 1 and 2 exist, because the camera zooms by cropping.</summary>
+    public bool OnlyWholeZoom { get; }
+
     /// <summary>Forces settings into what the camera supports.</summary>
     /// <param name="s">The requested settings.</param>
     /// <returns>Settings with an available lens (the first, when the requested one is missing) and every number inside its range; lens position is clamped to 0...1.</returns>
@@ -158,7 +169,8 @@ public sealed class CameraCapabilities : IEquatable<CameraCapabilities>
     public bool Equals(CameraCapabilities? other) =>
         other is not null && Lenses.SequenceEqual(other.Lenses) && ExposureRange == other.ExposureRange
         && IsoRange == other.IsoRange && ZoomRange == other.ZoomRange && SupportsFocusLock == other.SupportsFocusLock
-        && Sensitivity == other.Sensitivity && ManualExposure == other.ManualExposure;
+        && Sensitivity == other.Sensitivity && ManualExposure == other.ManualExposure && OnlyWholeZoom == other.OnlyWholeZoom
+        && (IsoSteps is null ? other.IsoSteps is null : other.IsoSteps is not null && IsoSteps.SequenceEqual(other.IsoSteps));
 
     /// <summary>Value equality against any object.</summary>
     /// <param name="obj">The object.</param>
@@ -171,7 +183,8 @@ public sealed class CameraCapabilities : IEquatable<CameraCapabilities>
     {
         var h = new HashCode();
         foreach (var l in Lenses) h.Add(l);
-        h.Add(ExposureRange); h.Add(IsoRange); h.Add(ZoomRange); h.Add(SupportsFocusLock); h.Add(Sensitivity); h.Add(ManualExposure);
+        h.Add(ExposureRange); h.Add(IsoRange); h.Add(ZoomRange); h.Add(SupportsFocusLock); h.Add(Sensitivity); h.Add(ManualExposure); h.Add(OnlyWholeZoom);
+        foreach (double iso in IsoSteps ?? Array.Empty<double>()) h.Add(iso);
         return h.ToHashCode();
     }
 }

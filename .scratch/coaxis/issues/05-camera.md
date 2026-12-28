@@ -54,3 +54,27 @@ Checked: `Coaxis.sln` builds without warnings, and all its tests except the Wind
 - An older 32-bit camera driver gives the ASCOM Remote message, and works that way.
 - Camera panel: the new section in both themes and in a narrow window; it is hidden with the simulated star; typing in the address box does not move the mount.
 - The help topic "Getting Started".
+
+28/12/2026, comment:
+28/12/2026, review:
+Checked against every criterion, stories 8 to 11 of the spec and the coding standards.
+
+Found and fixed, each with a test that fails without the fix:
+- A camera with a list of ISO values (such as a DSLR) could keep auto exposure from settling: it asked for an ISO between two entries, and the picture became too bright and too dark in turn, or a wide step was never taken. The app now picks an ISO that the camera has and adjusts the exposure to match.
+- Such a camera also got a zoom slider with zooms that do not exist. It now offers 1x and 2x, like the other cameras that zoom by cropping.
+- A driver that tells its gain but refuses to set it could never be used: the app reported a failed connection and tried again for ever. It now counts as a camera without gain control and gives a picture.
+- With a driver that answers only when the exposure is over, the app waited for the length of the exposure a second time. That halved the frame rate and gave frames a time that was too late.
+
+Checked: `Coaxis.sln` builds without warnings, and all its tests except the Windows-only ones pass (Core 892, Cameras 129, ViewModels 276). `Coaxis.App` was only read, not compiled.
+
+Not fixed:
+- If one step of a driver's gain is much more than 0.1 dB, auto exposure may keep changing on a faint star. In a rough simulation this happened only at 0.2 dB per step, for 4 of 50 brightnesses. The driver does not tell its unit. Auto exposure can be turned off.
+- After "Done" in the screw calibration, one frame that was exposed during the turn can still count among the ten samples, as noted above.
+- A camera that needs more than 1.5 seconds per picture gets no seeing rating, because frames that far apart are not compared.
+- The last criterion (live picture from both simulators) needs Windows.
+
+**Needs manual verification** (Windows), besides the list above:
+- Auto exposure settles on a faint star with a camera whose gain is not in 0.1 dB steps.
+- A camera with ISO values shows the 1x and 2x choice, and auto exposure settles.
+- Screw calibration with exposures of a second or more gives a usable result.
+- Guidance with a camera that needs more than 1.5 seconds per picture, without a seeing rating.

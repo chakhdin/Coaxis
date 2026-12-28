@@ -83,6 +83,21 @@ public class CameraModelsTests
         Assert.True(decoded.ManualExposure);
     }
 
+    /// <summary>The ISOs there are and the kind of zoom round-trip and count when comparing.</summary>
+    [Fact]
+    public void Capabilities_StepsRoundTrip()
+    {
+        CameraCapabilities Make(double[]? steps, bool whole) => new(new[] { CameraLens.Wide }, new ClosedRange(0.001, 1), new ClosedRange(100, 800),
+            new ClosedRange(1, 2), false, isoSteps: steps, onlyWholeZoom: whole);
+        CameraCapabilities caps = Make(new double[] { 100, 800 }, true);
+        Assert.Equal(caps, JsonSerializer.Deserialize<CameraCapabilities>(JsonSerializer.Serialize(caps, SwiftJson.Options), SwiftJson.Options));
+        Assert.Equal(caps.GetHashCode(), Make(new double[] { 100, 800 }, true).GetHashCode());
+        Assert.NotEqual(caps, Make(new double[] { 100, 400 }, true));
+        Assert.NotEqual(caps, Make(null, true));
+        Assert.NotEqual(Make(null, true), caps);
+        Assert.NotEqual(caps, Make(new double[] { 100, 800 }, false));
+    }
+
     /// <summary>Capabilities round-trip and compare by value.</summary>
     [Fact]
     public void Capabilities_SensitivityRoundTrips()

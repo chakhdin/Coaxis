@@ -72,6 +72,26 @@ public static class ExposureAssistant
             s = s with { Iso = iso, ExposureDuration = exp };
         }
         s = caps.Clamped(s);
+        if (caps.IsoSteps is { Count: > 0 } steps) s = OnStep(s, steps, new ClosedRange(Math.Min(caps.ExposureRange.Lower, maxExp), maxExp));
         return s == current ? null : s;
+    }
+
+    /// <summary>
+    /// Chooses an ISO that the camera has, and an exposure that gives the same brightness with it. Without that, steps that
+    /// are far apart would make the picture too bright and too dark in turn.
+    /// </summary>
+    /// <param name="wanted">The settings, with any ISO.</param>
+    /// <param name="steps">The camera's ISOs, lowest first; at least one.</param>
+    /// <param name="exposures">The exposures allowed, seconds.</param>
+    /// <returns>Settings with one of the ISOs.</returns>
+    private static CameraSettings OnStep(CameraSettings wanted, IReadOnlyList<double> steps, ClosedRange exposures)
+    {
+        if (steps.Contains(wanted.Iso)) return wanted;
+        double light = wanted.ExposureDuration * wanted.Iso;
+        // The next ISO up, because the exposure may already be the longest; a lower one when that needs too short an exposure.
+        int i = 0;
+        while (i < steps.Count - 1 && steps[i] < wanted.Iso) i++;
+        while (i > 0 && light / steps[i] < exposures.Lower) i--;
+        return wanted with { Iso = steps[i], ExposureDuration = exposures.Clamp(light / steps[i]) };
     }
 }

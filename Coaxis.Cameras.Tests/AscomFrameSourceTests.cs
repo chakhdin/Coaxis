@@ -33,7 +33,7 @@ public class AscomFrameSourceTests
         AscomFrameSource source = Source(camera);
         FrameStreamStart start = await source.StartAsync(CameraSettings.Default);
         Assert.Equal(new CameraCapabilities(new[] { CameraLens.Wide }, new ClosedRange(0.0001, 5),
-            new ClosedRange(100, ZWOGain.IsoEquivalent(300)), new ClosedRange(1, 2), false, Sensitivity.Gain), start.Capabilities);
+            new ClosedRange(100, ZWOGain.IsoEquivalent(300)), new ClosedRange(1, 2), false, Sensitivity.Gain, onlyWholeZoom: true), start.Capabilities);
         Assert.Equal(CameraSettings.Default, start.Settings);
         await using var frames = Read(start);
         CapturedFrame first = await Next(frames), second = await Next(frames);
@@ -98,9 +98,41 @@ public class AscomFrameSourceTests
         AscomFrameSource source = Source(camera);
         FrameStreamStart start = await source.StartAsync(CameraSettings.Default with { Iso = 1000 });
         Assert.Equal((Sensitivity.Iso, new ClosedRange(200, 1600)), (start.Capabilities.Sensitivity, start.Capabilities.IsoRange));
+        Assert.Equal(new double[] { 200, 400, 1600 }, start.Capabilities.IsoSteps);
         Assert.Equal((1600, 2), (start.Settings.Iso, (int)camera.ValueOf("Gain")));
         Assert.Equal(200, (await source.ApplyAsync(CameraSettings.Default with { Iso = 210 })).Settings.Iso);
         Assert.Equal(0, camera.ValueOf("Gain"));
+        await source.StopAsync();
+    }
+
+    /// <summary>A driver that tells its gain but refuses to set it still gives a picture, with the gain it has.</summary>
+    [Fact]
+    public async Task AGainThatCannotBeSet()
+    {
+        var camera = new FakeAscomCamera { OnSet = property => { if (property == "Gain") throw Refusal; } };
+        AscomFrameSource source = Source(camera);
+        FrameStreamStart start = await source.StartAsync(CameraSettings.Default);
+        Assert.Equal((new ClosedRange(100, 100), 100), (start.Capabilities.IsoRange, start.Settings.Iso));
+        await using (var frames = Read(start)) await Next(frames);
+        await source.ApplyAsync(CameraSettings.Default with { Iso = 3000 });
+        await source.StopAsync();
+        Assert.Equal(1, camera.Sent.Count(s => s.StartsWith("Gain")));
+    }
+
+    /// <summary>A driver that answers only when the exposure is over is not waited for a second time.</summary>
+    [Fact]
+    public async Task ADriverThatWaitsForTheExposure()
+    {
+        var clock = new VirtualMountClock();
+        int taken = 0;
+        var camera = new FakeAscomCamera
+        {
+            OnExposure = _ => clock.Advance(1),
+            OnDownload = () => ++taken == 1 ? Task.CompletedTask : Task.Delay(Timeout.Infinite), // only the first picture comes
+        };
+        var source = new AscomFrameSource(_ => Task.FromResult<IAscomDevice>(camera), clock);
+        await using var frames = Read(await source.StartAsync(CameraSettings.Default with { ExposureDuration = 1 }));
+        Assert.Equal(1, (await Next(frames)).Timestamp, 6);
         await source.StopAsync();
     }
 
@@ -382,13 +414,25 @@ public class AscomFrameSourceTests
     /// driver's exposure and gain, as with a native ZWO camera.
     /// </summary>
     /// <param name="light">How bright the star is.</param>
+    /// <param name="hasList">Whether the driver has a list of ISO values instead of a range of gains.</param>
     [Theory]
-    [InlineData(1000)]
-    [InlineData(20_000)]
-    [InlineData(2_000_000)]
-    public async Task AutoExposureConverges(double light)
+    [InlineData(1000, false)]
+    [InlineData(20_000, false)]
+    [InlineData(2_000_000, false)]
+    [InlineData(1000, true)]
+    [InlineData(4200, true)]
+    [InlineData(20_000, true)]
+    [InlineData(2_000_000, true)]
+    public async Task AutoExposureConverges(double light, bool hasList)
     {
+        double[] isos = { 100, 200, 400, 1600, 6400 };
         var camera = new FakeAscomCamera();
+        if (hasList)
+        {
+            foreach (string member in new[] { "GainMin", "GainMax" }) camera.Has(member, null);
+            camera.Has("Gains", isos.Select(i => $"ISO {i}").ToArray());
+            camera.Has("Gain", 0);
+        }
         camera.Has("CameraXSize", 640);
         camera.Has("CameraYSize", 480);
         LumaImage star = StarRenderer.Render(new StarRenderer.Defocused
@@ -399,7 +443,7 @@ public class AscomFrameSourceTests
         camera.OnExposure = c => seconds = double.Parse(c.Sent[^1].Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
         camera.Picture = (w, h, gain) =>
         {
-            double scale = light * seconds * Math.Pow(10, gain / 200.0) / peak;
+            double scale = light * seconds * (hasList ? isos[gain] / 100 : Math.Pow(10, gain / 200.0)) / peak;
             var pixels = new int[w * h];
             for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) pixels[x * h + y] = (int)Math.Min(4000, 100 + star[x, y] * scale);
             return new AscomImage(w, h, 1, pixels);
