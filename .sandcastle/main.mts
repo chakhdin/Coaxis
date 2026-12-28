@@ -97,11 +97,13 @@ function windowsGate(branch: string): boolean {
   const clone = run("wslpath", ["-w", process.cwd()]).replace(/^\\\\wsl\.localhost\\/i, "\\\\wsl$\\");
   const gate = `${windowsRepo}\\.sandcastle\\worktrees\\gate`;
   const gateLinux = run("wslpath", ["-u", gate]);
+  // Not FETCH_HEAD: another fetch in the Windows repo can overwrite it before the checkout.
+  const commit = git("rev-parse", branch);
   spawnSync("git.exe", ["-C", windowsRepo, "worktree", "remove", "--force", gate]);
   try {
     return (
       step("fetch", "git.exe", ["-C", windowsRepo, "fetch", "--quiet", clone, branch], process.cwd(), 120_000) &&
-      step("checkout", "git.exe", ["-C", windowsRepo, "worktree", "add", "--quiet", "--detach", gate, "FETCH_HEAD"], process.cwd(), 120_000) &&
+      step("checkout", "git.exe", ["-C", windowsRepo, "worktree", "add", "--quiet", "--detach", gate, commit], process.cwd(), 120_000) &&
       GATE_STEPS.every((s) => step(s.label, s.command, s.args, gateLinux, s.timeoutMs))
     );
   } finally {
