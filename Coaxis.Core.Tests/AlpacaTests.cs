@@ -149,6 +149,28 @@ public class AlpacaTests
         }
     }
 
+    /// <summary>
+    /// The search asks this PC and every network it is on, at the broadcast address. The system's own routing, asked
+    /// through a socket, names an address that must be among them.
+    /// </summary>
+    [Fact]
+    public void AsksEveryNetworkOfThisPc()
+    {
+        IReadOnlyList<(IPAddress From, IPEndPoint To)> targets = AlpacaDiscovery.BroadcastTargets();
+        Assert.Contains((IPAddress.Loopback, new IPEndPoint(IPAddress.Loopback, 32227)), targets);
+        Assert.All(targets, t => Assert.Equal((AddressFamily.InterNetwork, 32227), (t.From.AddressFamily, t.To.Port)));
+
+        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+        try { probe.Connect(new IPEndPoint(IPAddress.Parse("192.0.2.1"), 9)); } // sends nothing, only picks the route
+        catch (SocketException) { return; } // a PC without a network has no route to compare with
+        IPAddress own = ((IPEndPoint)probe.LocalEndPoint!).Address;
+        IPAddress to = Assert.Single(targets, t => t.From.Equals(own)).To.Address;
+        byte[] from = own.GetAddressBytes(), all = to.GetAddressBytes();
+        int host = 0; // the bits after the network's part, which are all 1 in the broadcast address
+        while (host < 32 && (all[3 - host / 8] >> (host % 8) & 1) == 1) host++;
+        Assert.All(Enumerable.Range(host, 32 - host), bit => Assert.Equal(from[3 - bit / 8] >> (bit % 8) & 1, all[3 - bit / 8] >> (bit % 8) & 1));
+    }
+
     /// <summary>A choice survives being saved, and stays the same mount whatever its name.</summary>
     [Fact]
     public void ChoiceIsSaved()

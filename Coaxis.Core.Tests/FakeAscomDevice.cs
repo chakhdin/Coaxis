@@ -26,6 +26,9 @@ internal sealed class FakeAscomDevice : IAscomDevice
     /// <summary>The members that fail, and how; one that maps to null never answers.</summary>
     private readonly Dictionary<string, Exception?> failures = new();
 
+    /// <summary>The members that answer only once a task has ended.</summary>
+    private readonly Dictionary<string, Task> holds = new();
+
     /// <summary>The speed of each axis, degrees per second.</summary>
     private readonly double[] speeds = new double[2];
 
@@ -80,6 +83,14 @@ internal sealed class FakeAscomDevice : IAscomDevice
         lock (gate) failures.Remove(member);
     }
 
+    /// <summary>Makes a member answer only once a task has ended, whatever the time limit.</summary>
+    /// <param name="member">Its name.</param>
+    /// <param name="until">The task.</param>
+    public void Holds(string member, Task until)
+    {
+        lock (gate) holds[member] = until;
+    }
+
     /// <inheritdoc/>
     public async Task<T> GetAsync<T>(string member, CancellationToken cancellationToken, params (string Name, object Value)[] arguments)
     {
@@ -119,7 +130,7 @@ internal sealed class FakeAscomDevice : IAscomDevice
     /// <inheritdoc/>
     public void Dispose() => IsDisposed = true;
 
-    /// <summary>Fails when the member was told to.</summary>
+    /// <summary>Waits or fails when the member was told to.</summary>
     /// <param name="member">Its name.</param>
     /// <param name="cancellationToken">Ends a request that is never answered.</param>
     /// <returns>A task.</returns>
@@ -127,7 +138,13 @@ internal sealed class FakeAscomDevice : IAscomDevice
     {
         bool fails;
         Exception? error;
-        lock (gate) fails = failures.TryGetValue(member, out error);
+        Task? until;
+        lock (gate)
+        {
+            fails = failures.TryGetValue(member, out error);
+            holds.TryGetValue(member, out until);
+        }
+        if (until is not null) await until;
         if (!fails) return;
         if (error is not null) throw error;
         await Task.Delay(Timeout.Infinite, cancellationToken);

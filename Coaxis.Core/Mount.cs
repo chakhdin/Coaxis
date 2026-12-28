@@ -890,7 +890,7 @@ public sealed record MountState
     /// <summary>Whether the mount keeps the star centered by itself.</summary>
     public bool KeepCentered { get; init; }
 
-    /// <summary>Hand-control rate used for jogging, 1 to 9. Default 3.</summary>
+    /// <summary>The rate used for jogging, 1 to 9. Default 3.</summary>
     public int JogRate { get; init; } = 3;
 
     /// <summary>A notice such as the last error or a tracking hint; null when none.</summary>

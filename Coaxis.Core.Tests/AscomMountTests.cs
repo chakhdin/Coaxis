@@ -267,6 +267,91 @@ public class AscomMountTests
         Assert.True(await mount.StopAllAsync()); // refused stops, but the abort worked
     }
 
+    /// <summary>A move that is still being prepared when a stop or a disconnect comes is not sent after it.</summary>
+    /// <param name="end">What comes in between.</param>
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("stop all")]
+    [InlineData("disconnect")]
+    public async Task NoMoveAfterAStop(string end)
+    {
+        var device = new FakeAscomDevice();
+        AscomMount mount = await Connected(device);
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        device.Holds("Tracking", answer.Task);
+        Task move = mount.MoveAsync(MountAxis.Azimuth, MoveDirection.Positive, 3, None);
+        await End(mount, end);
+        answer.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => move);
+        Assert.False(device.IsMoving);
+        Assert.DoesNotContain("MoveAxis 0 0.0333", device.Sent);
+    }
+
+    /// <summary>When a stop or a disconnect comes during the first guide pulse of a move, no other pulse follows.</summary>
+    /// <param name="end">What comes in between.</param>
+    [Theory]
+    [InlineData("stop")]
+    [InlineData("stop all")]
+    [InlineData("disconnect")]
+    public async Task NoPulsesAfterAStop(string end)
+    {
+        var device = new FakeAscomDevice();
+        device.Has("CanMoveAxis", false);
+        device.Has("CanPulseGuide", true);
+        AscomMount mount = await Connected(device);
+        mount.UsesPulseGuiding = true;
+        var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        device.Holds("PulseGuide", answer.Task);
+        Task move = mount.MoveAsync(MountAxis.Azimuth, MoveDirection.Positive, 3, None);
+        await End(mount, end);
+        answer.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => move);
+        Assert.Single(device.Sent, s => s.StartsWith("PulseGuide", StringComparison.Ordinal));
+    }
+
+    /// <summary>An arrow let go before its move was sent moves nothing, and is not shown as an error.</summary>
+    [Fact]
+    public async Task StopBeforeTheArrowsMoveIsNoError()
+    {
+        var device = new FakeAscomDevice();
+        MountCoordinator coordinator = Coordinator();
+        await coordinator.ConnectAsync(Mount(device), false, stopTracking: false);
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        device.Holds("Tracking", asked.Task);
+        await coordinator.Jog(JogDirection.Up);
+        Task stop = coordinator.Stop();
+        await MountCoordinatorTests.WaitFor("the stops", () => device.Sent.Count(s => s.EndsWith(" 0", StringComparison.Ordinal)) >= 2);
+        asked.SetResult();
+        await stop;
+        await coordinator.DisconnectAsync();
+        Assert.DoesNotContain(device.Sent, s => s.StartsWith("MoveAxis", StringComparison.Ordinal) && !s.EndsWith(" 0", StringComparison.Ordinal));
+        Assert.Null(coordinator.State.Message);
+    }
+
+    /// <summary>While the mount does not track, a drifting star does not start one failing recenter after the other.</summary>
+    [Fact]
+    public async Task NoAutomaticRecenterWithoutTracking()
+    {
+        var device = new FakeAscomDevice();
+        device.Has("Tracking", false);
+        device.Has("CanSetTracking", false);
+        var clock = new VirtualMountClock();
+        var responses = new Dictionary<MountAxis, Point2> { [MountAxis.Azimuth] = new(100, 0), [MountAxis.Altitude] = new(0, 100) };
+        var calibration = new MountCalibration(responses, 3, 1, CameraLens.Wide) { Pointing = new(20, MountPierSide.East) };
+        var coordinator = new MountCoordinator(calibration, () => Task.FromResult<StarFix?>(null), () => (1, CameraLens.Wide), clock);
+        coordinator.Tuning = coordinator.Tuning with { Heartbeat = null };
+        await coordinator.ConnectAsync(Mount(device), false, stopTracking: false);
+        Assert.True(coordinator.State is { IsTrackingLost: true, IsCalibrated: true });
+        string? message = coordinator.State.Message;
+        var fix = new StarFix(new Point2(200, 0), 1000, 1000);
+        await coordinator.Observe(fix, recenterBeyond: 0.06);
+        clock.Advance(5);
+        await coordinator.Observe(fix, recenterBeyond: 0.06);
+        Assert.False(coordinator.IsAutomating);
+        Assert.Equal(message, coordinator.State.Message);
+        await coordinator.DisconnectAsync();
+    }
+
     /// <summary>The tracking goes on after a move, also with a driver that drops it, but is not turned on by a move.</summary>
     [Fact]
     public async Task KeepsTrackingAfterAMove()
@@ -364,6 +449,17 @@ public class AscomMountTests
         Assert.StartsWith("Could not turn sidereal tracking on", coordinator.State.Message);
         await coordinator.DisconnectAsync();
     }
+
+    /// <summary>Ends what a mount does.</summary>
+    /// <param name="mount">The mount.</param>
+    /// <param name="how">"stop", "stop all" or "disconnect".</param>
+    /// <returns>A task that completes when done.</returns>
+    private static Task End(AscomMount mount, string how) => how switch
+    {
+        "stop" => mount.StopAsync(MountAxis.Azimuth, None),
+        "stop all" => mount.StopAllAsync(),
+        _ => mount.DisconnectAsync(),
+    };
 
     /// <summary>A coordinator without a star and without heartbeats.</summary>
     /// <returns>The coordinator.</returns>

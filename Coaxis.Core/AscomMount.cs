@@ -190,6 +190,7 @@ public sealed class AscomMount : IMountController
             connecting = null;
             old = session;
             session = null;
+            if (old is not null) NoteStop(old, AllAxes);
         }
         try { attempt?.Cancel(); }
         catch (ObjectDisposedException) { } // it has just ended by itself
@@ -200,15 +201,18 @@ public sealed class AscomMount : IMountController
     }
 
     /// <inheritdoc/>
+    /// <exception cref="OperationCanceledException">Also when the axis was stopped or the mount disconnected before the move was sent.</exception>
     public async Task MoveAsync(MountAxis axis, MoveDirection direction, int rate, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         Session s = Current();
         double speed = Speed(axis, rate);
         if (!(speed > 0)) throw MountException.Unsupported(CannotMove(axis, rate));
+        int stops;
+        lock (gate) stops = s.Stops[(int)axis];
         if (UsesPulseGuiding)
         {
-            await StartPulsesAsync(s, axis, direction, cancellationToken).ConfigureAwait(false);
+            await StartPulsesAsync(s, axis, direction, stops, cancellationToken).ConfigureAwait(false);
             return;
         }
         // Some drivers end a move with the tracking off. Remember what it was before the first move.
@@ -219,8 +223,11 @@ public sealed class AscomMount : IMountController
             bool tracks = await ReadAsync<bool>(s, "Tracking", cancellationToken).ConfigureAwait(false);
             lock (gate) s.TracksAfterMove = tracks;
         }
-        lock (gate) s.Moving.Add(axis);
-        await CommandAsync(s, d => d.CallAsync, "MoveAxis", cancellationToken, ("Axis", (int)axis), ("Rate", speed / 3600 * (int)direction)).ConfigureAwait(false);
+        await CommandAsync(s, d => d.CallAsync, "MoveAxis", () =>
+        {
+            ThrowIfStopped(s, axis, stops);
+            s.Moving.Add(axis);
+        }, cancellationToken, ("Axis", (int)axis), ("Rate", speed / 3600 * (int)direction)).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
@@ -229,6 +236,7 @@ public sealed class AscomMount : IMountController
     public async Task StopAsync(MountAxis axis, CancellationToken cancellationToken)
     {
         Session s = Current();
+        lock (gate) NoteStop(s, axis);
         Exception? failure = await EndPulsesAsync(s, axis).ConfigureAwait(false);
         if (CanMove(axis)) await StopAxisAsync(s, axis, cancellationToken).ConfigureAwait(false);
         await RestoreTrackingAsync(s).ConfigureAwait(false);
@@ -245,6 +253,7 @@ public sealed class AscomMount : IMountController
         try
         {
             Session s = Current();
+            lock (gate) NoteStop(s, AllAxes);
             Exception? pulses = await EndPulsesAsync(s, AllAxes).ConfigureAwait(false);
             // Both are asked for at once, so that nothing else gets in between.
             bool[] accepted = await Task.WhenAll(AllAxes.Where(CanMove).Select(axis => TryAsync(() => StopAxisAsync(s, axis, CancellationToken.None)))).ConfigureAwait(false);
@@ -357,6 +366,24 @@ public sealed class AscomMount : IMountController
         }
     }
 
+    /// <summary>Notes that axes were asked to stop, so that a move asked for before is no longer sent. Call it with the lock held.</summary>
+    /// <param name="s">The connection.</param>
+    /// <param name="axes">The axes.</param>
+    private static void NoteStop(Session s, params MountAxis[] axes)
+    {
+        foreach (MountAxis axis in axes) s.Stops[(int)axis]++;
+    }
+
+    /// <summary>Ends a move that was overtaken by a stop. Call it with the lock held.</summary>
+    /// <param name="s">The connection.</param>
+    /// <param name="axis">The axis.</param>
+    /// <param name="stops">The axis's <see cref="Session.Stops"/> when the move was asked for.</param>
+    /// <exception cref="OperationCanceledException">When a stop or a disconnect was asked for since.</exception>
+    private static void ThrowIfStopped(Session s, MountAxis axis, int stops)
+    {
+        if (s.Stops[(int)axis] != stops) throw new OperationCanceledException();
+    }
+
     /// <summary>Sends the stop for an axis.</summary>
     /// <param name="s">The connection.</param>
     /// <param name="axis">The axis.</param>
@@ -403,21 +430,26 @@ public sealed class AscomMount : IMountController
     /// <param name="s">The connection.</param>
     /// <param name="axis">The axis.</param>
     /// <param name="direction">The direction.</param>
+    /// <param name="stops">The axis's <see cref="Session.Stops"/> when the move was asked for.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <returns>A task that completes when the driver accepted the first pulse.</returns>
-    private async Task StartPulsesAsync(Session s, MountAxis axis, MoveDirection direction, CancellationToken cancellationToken)
+    /// <exception cref="OperationCanceledException">When cancelled, or stopped before the chain was running; at most one pulse was sent.</exception>
+    private async Task StartPulsesAsync(Session s, MountAxis axis, MoveDirection direction, int stops, CancellationToken cancellationToken)
     {
         if (await EndPulsesAsync(s, axis).ConfigureAwait(false) is { } failure) throw failure;
         // ASCOM's guide directions: north 0, south 1, east 2, west 3.
         int guide = (axis == MountAxis.Azimuth ? 2 : 0) + (direction == MoveDirection.Positive ? 0 : 1);
         double start = clock.Now;
         await PulseAsync(cancellationToken).ConfigureAwait(false);
-        var stop = new CancellationTokenSource();
-        Task chain = RunAsync(stop.Token);
-        lock (gate) s.Pulses[axis] = (stop, chain);
+        lock (gate)
+        {
+            ThrowIfStopped(s, axis, stops); // that stop did not find the chain, so nothing would end it
+            var stop = new CancellationTokenSource();
+            s.Pulses[axis] = (stop, Task.Run(() => RunAsync(stop.Token), CancellationToken.None));
+        }
 
         Task PulseAsync(CancellationToken token) =>
-            CommandAsync(s, d => d.CallAsync, "PulseGuide", token, ("Direction", guide), ("Duration", (int)(PulseLength * 1000)));
+            CommandAsync(s, d => d.CallAsync, "PulseGuide", () => ThrowIfStopped(s, axis, stops), token, ("Direction", guide), ("Duration", (int)(PulseLength * 1000)));
 
         // Sends pulse after pulse. Ends when the pulse has ended during which it was cancelled.
         async Task RunAsync(CancellationToken token)
@@ -434,7 +466,8 @@ public sealed class AscomMount : IMountController
                 }
                 if (token.IsCancellationRequested) return;
                 start = clock.Now;
-                await PulseAsync(CancellationToken.None).ConfigureAwait(false);
+                try { await PulseAsync(CancellationToken.None).ConfigureAwait(false); }
+                catch (OperationCanceledException) { return; } // stopped just before it was sent
             }
         }
     }
@@ -475,19 +508,25 @@ public sealed class AscomMount : IMountController
         lock (gate) return session is { IsLost: false } s ? s : throw MountException.NotConnected();
     }
 
+    /// <inheritdoc cref="CommandAsync(Session, Func{IAscomDevice, Send}, string, Action?, CancellationToken, ValueTuple{string, object}[])"/>
+    private Task CommandAsync(Session s, Func<IAscomDevice, Send> how, string member, CancellationToken cancellationToken, params (string Name, object Value)[] arguments) =>
+        CommandAsync(s, how, member, null, cancellationToken, arguments);
+
     /// <summary>Sends a command after those before it.</summary>
     /// <param name="s">The connection.</param>
     /// <param name="how">Which method of the device sends it.</param>
     /// <param name="member">The member's name.</param>
+    /// <param name="onTurn">Called with the lock held when its turn has come, just before it is sent; it may throw to call it off. Null for nothing.</param>
     /// <param name="cancellationToken">Cancels it while it waits for its turn.</param>
     /// <param name="arguments">Its parameters.</param>
     /// <returns>A task that completes when the driver accepted it.</returns>
     /// <exception cref="MountException">When it did not.</exception>
-    private async Task CommandAsync(Session s, Func<IAscomDevice, Send> how, string member, CancellationToken cancellationToken, params (string Name, object Value)[] arguments)
+    private async Task CommandAsync(Session s, Func<IAscomDevice, Send> how, string member, Action? onTurn, CancellationToken cancellationToken, params (string Name, object Value)[] arguments)
     {
         await commands.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            lock (gate) onTurn?.Invoke();
             string values = string.Join(", ", arguments.Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Name} = {a.Value:0.######}")));
             Note(MountLogEntry.LineKind.Sent, $"{member} {values}".TrimEnd());
             await RequestAsync(s, member, async token =>
@@ -704,6 +743,9 @@ public sealed class AscomMount : IMountController
 
         /// <summary>The axes sent on a move and not stopped since.</summary>
         public HashSet<MountAxis> Moving { get; } = new();
+
+        /// <summary>For each axis how often it was asked to stop, a disconnect included.</summary>
+        public int[] Stops { get; } = new int[AllAxes.Length];
 
         /// <summary>The running guide pulses.</summary>
         public Dictionary<MountAxis, (CancellationTokenSource Stop, Task Chain)> Pulses { get; } = new();

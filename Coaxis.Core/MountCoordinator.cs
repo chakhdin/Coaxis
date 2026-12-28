@@ -349,13 +349,13 @@ public sealed partial class MountCoordinator
     /// <summary>Calibration or recentering is running (set as soon as it is asked for).</summary>
     public bool IsAutomating => activity is not null;
 
-    /// <summary>True when a recenter can start now: connected, calibrated and idle.</summary>
+    /// <summary>True when a recenter can start now and has a chance: connected, calibrated, tracking (unless it should not) and idle.</summary>
     public bool CanRecenter
     {
         get
         {
             MountState s = state;
-            return s.Connection.IsConnected && s.IsCalibrated && s.Activity.Kind == MountActivityKind.Idle;
+            return s.Connection.IsConnected && s.IsCalibrated && !s.IsTrackingLost && s.Activity.Kind == MountActivityKind.Idle;
         }
     }
 
@@ -854,7 +854,7 @@ public sealed partial class MountCoordinator
                         WarnIfLeftMoving();
                         controller = null;
                         StopConnectionTasks();
-                        await SafeDisconnectAsync(c); // deviation: the failed connect may have left the socket open
+                        await SafeDisconnectAsync(c); // deviation: the failed connect may have left the driver connected
                         return;
                     }
                     Mutate(s => s with { Connection = MountConnection.Reconnecting(Texts.Format("MountReconnectAttempt", reason, attempt + 1)) });
@@ -1090,6 +1090,10 @@ public sealed partial class MountCoordinator
                     await c.StopAsync(axis, CancellationToken.None);
                     NoteDrive(axis, null);
                 }
+            }
+            catch (OperationCanceledException) when (direction is not null)
+            {
+                ResetGears(); // a stop overtook the move, so there is nothing to report
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {

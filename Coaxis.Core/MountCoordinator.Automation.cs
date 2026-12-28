@@ -344,7 +344,7 @@ public sealed partial class MountCoordinator
 
     /// <summary>The measured backlash, for the user.</summary>
     /// <param name="backlash">Arcseconds for each axis that could be measured.</param>
-    /// <returns>A sentence such as "Backlash: azimuth 5.0 arcmin, altitude none."</returns>
+    /// <returns>A sentence such as "Backlash: RA/azimuth 5.0 arcmin, Dec/altitude none."</returns>
     internal static string BacklashText(IReadOnlyDictionary<MountAxis, double> backlash)
     {
         IEnumerable<string> parts = AllAxes.Select(axis => !backlash.TryGetValue(axis, out double arcsec)
@@ -749,7 +749,7 @@ public sealed partial class MountCoordinator
 
     /// <summary>The axis name used in messages.</summary>
     /// <param name="axis">The axis.</param>
-    /// <returns>"azimuth" or "altitude".</returns>
+    /// <returns>"RA/azimuth" or "Dec/altitude".</returns>
     private static string AxisName(MountAxis axis) => axis == MountAxis.Azimuth ? Texts.Get("AxisAzimuth") : Texts.Get("AxisAltitude");
 
     #endregion

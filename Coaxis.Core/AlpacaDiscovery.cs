@@ -140,7 +140,7 @@ public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Tas
 
     /// <summary>Everybody on each network of this PC, and this PC itself.</summary>
     /// <returns>The local addresses to ask from and the addresses to ask.</returns>
-    private static IReadOnlyList<(IPAddress From, IPEndPoint To)> BroadcastTargets()
+    internal static IReadOnlyList<(IPAddress From, IPEndPoint To)> BroadcastTargets()
     {
         var targets = new List<(IPAddress, IPEndPoint)> { (IPAddress.Loopback, new IPEndPoint(IPAddress.Loopback, DiscoveryPort)) };
         try

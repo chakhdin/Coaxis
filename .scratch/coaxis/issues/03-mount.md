@@ -52,3 +52,22 @@ Not checked: `Coaxis.App` was only read, not compiled. `ComDevice` has never run
 - A simulator without axis moves: pulse guiding is offered, and calibration works with it.
 - Mount panel: chosen mount, address box (typing R, Space and arrows there does not move the mount), list of found mounts, warning text and pulse guiding switch, in both themes.
 - Star guide: no Sync or Go, and the list, altitude limits and location still show. The help topic "Moving the Telescope" reads well.
+
+28/12/2026, comment:
+Review of 7ca718f against this issue, stories 22, 23, 24, 28, 29 and 30, and CODING_STANDARDS.md.
+
+Findings, all fixed:
+- Bug: a move could reach the mount after a stop. `AscomMount.MoveAsync` first reads `Tracking`; a Stop or disconnect during that read went out before the move, and the axis kept turning. A move overtaken by a stop is now never sent, and an arrow let go that early shows no error.
+- Bug: the same with pulse guiding. A stop during the first pulse did not find the chain of pulses, which then ran on. The chain no longer starts; at most the pulse already sent (0.25 s) ends by itself.
+- With Recenter While Collimating on and the tracking lost, a drifting star started one failing recenter after the other. The app now waits until the mount tracks. Recenter by hand still says why it cannot.
+- `AlpacaDiscovery.BroadcastTargets` reads this PC's network adapters but had no plausibility test. It is now compared with the address the system's own routing picks.
+- Help, "Moving the Telescope": it said that a calibration made with another mount never counts, but only the active profile's is dropped. It also left out that screw instructions come back when the app gives up reconnecting. Both now say what the app does.
+- Outdated comments: hand-control rate, socket, axis names in the backlash text.
+
+Left as it is:
+- Other telescope profiles keep a mount calibration made with an earlier mount. The app cannot notice this, because a calibration does not store its mount; the help tells the user to calibrate again.
+
+Checked here (Linux): `Coaxis.sln` builds without warnings; all tests except WindowsOnly pass (Core 847, ViewModels 244, Cameras 93). `Coaxis.App`, `ComDevice` and the WindowsOnly tests were only read.
+
+**Needs manual verification**: the list in the comment above still stands. In addition, with an Alpaca simulator:
+- Tap an arrow very briefly, many times, also with pulse guiding: the mount always stands still afterwards.
