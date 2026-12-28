@@ -18,7 +18,7 @@ namespace Coaxis.ViewModels;
 public sealed partial class ScopeSession : ObservableObject
 {
     /// <summary>Shown when changes could not be written.</summary>
-    private const string SaveProblem = "Your last changes could not be saved. The app will try again.";
+    private static string SaveProblem => Texts.Get("SaveFailed");
 
     /// <summary>What the app provides.</summary>
     private readonly SessionServices services;
@@ -145,15 +145,13 @@ public sealed partial class ScopeSession : ObservableObject
     /// <summary>Removes the last message, back to any standing notice.</summary>
     private void ClearStatus()
     {
-        string? unread = (canSaveProfiles, canSavePreferences) switch
+        StatusMessage = (canSaveProfiles, canSavePreferences) switch
         {
             (true, true) => null,
-            (false, true) => "telescope profiles",
-            (true, false) => "settings",
-            (false, false) => "telescope profiles and settings",
+            (false, true) => Texts.Get("UnreadProfiles"),
+            (true, false) => Texts.Get("UnreadSettings"),
+            (false, false) => Texts.Get("UnreadBoth"),
         };
-        StatusMessage = unread is null ? null
-            : $"Your {unread} could not be read, so changes will not be saved. Close other copies of the app and start it again.";
     }
 
     /// <summary>Tells the user that changes could not be written.</summary>

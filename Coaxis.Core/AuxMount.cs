@@ -33,10 +33,10 @@ namespace Coaxis.Core;
 public sealed class AuxMount : IMountController, IAsyncDisposable
 {
     /// <summary>The error text when the TCP connect times out (Swift says "this iPhone").</summary>
-    internal const string ConnectTimeoutText = "timed out. Is this PC joined to the SkyPortal WiFi?";
+    internal static string ConnectTimeoutText => Texts.Get("MountConnectTimeout");
 
     /// <summary>The reason <see cref="ConnectionLost"/> yields when the connection drops by itself.</summary>
-    internal const string LostText = "The SkyPortal connection closed.";
+    internal static string LostText => Texts.Get("MountConnectionClosed");
 
     /// <summary>Seconds a <see cref="PingAsync"/> waits for its reply (Swift's fixed 2 s).</summary>
     private const double PingTimeout = 2;
@@ -174,7 +174,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
             old = DetachCurrent();
         }
         if (old is not null) await CloseAsync(old).ConfigureAwait(false);
-        lock (gate) Note(MountLogEntry.LineKind.Info, $"Connecting to {host}:{port.ToString(CultureInfo.InvariantCulture)}…");
+        lock (gate) Note(MountLogEntry.LineKind.Info, Texts.Format("LogConnecting", host, port));
 
         Stream stream = await OpenStreamAsync(cancellationToken).ConfigureAwait(false);
         Connection conn;
@@ -185,7 +185,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
             {
                 DisposeQuietly(stream);
                 cancellationToken.ThrowIfCancellationRequested();
-                throw MountException.ConnectionFailed("cancelled");
+                throw MountException.ConnectionFailed(Texts.Get("MountConnectCancelled"));
             }
             // Defensive: the generation check means nothing else can have installed one, but never leak a socket.
             leftover = DetachCurrent();
@@ -194,7 +194,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
             staleReply = null; // a new connection has a new parser and no late replies
             conn.Reader = Task.Run(() => ReadLoopAsync(conn));
             ReaderTask = conn.Reader;
-            Note(MountLogEntry.LineKind.Info, "TCP connected");
+            Note(MountLogEntry.LineKind.Info, Texts.Get("LogTcpConnected"));
         }
         if (leftover is not null) await CloseAsync(leftover).ConfigureAwait(false);
 
@@ -202,8 +202,8 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
         {
             string azm = await VersionAsync(AuxDevice.AzimuthMotor, cancellationToken).ConfigureAwait(false);
             string alt = await VersionAsync(AuxDevice.AltitudeMotor, cancellationToken).ConfigureAwait(false);
-            string description = $"AZM {azm}, ALT {alt}";
-            lock (gate) Note(MountLogEntry.LineKind.Info, $"Motors: {description}");
+            string description = Texts.Format("MountMotorVersions", azm, alt);
+            lock (gate) Note(MountLogEntry.LineKind.Info, Texts.Format("LogMotors", description));
             return description;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -242,7 +242,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
         if (conn is null) return null;
         current = null;
         FailPending(MountException.NotConnected());
-        Note(MountLogEntry.LineKind.Info, "Disconnected");
+        Note(MountLogEntry.LineKind.Info, Texts.Get("LogDisconnected"));
         return conn;
     }
 
@@ -292,7 +292,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                lock (gate) Note(MountLogEntry.LineKind.Error, $"Stop {axis.ShortName()} failed: {ex.Message}");
+                lock (gate) Note(MountLogEntry.LineKind.Error, Texts.Format("LogStopFailed", axis.ShortName(), ex.Message));
                 return false;
             }
         }
@@ -413,7 +413,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
         try
         {
             Stream? stream = await connecting.WaitAsync(limit.Token).ConfigureAwait(false);
-            return stream ?? throw MountException.ConnectionFailed("the connector returned no stream");
+            return stream ?? throw MountException.ConnectionFailed(Texts.Get("MountConnectNoStream"));
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not MountException)
         {
@@ -596,7 +596,7 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
             if (pending != p) return;
             pending = null;
             if (!droppedStaleThisRequest) staleReply = (p.From, p.Command);
-            Note(MountLogEntry.LineKind.Error, $"Timeout: {p.What}");
+            Note(MountLogEntry.LineKind.Error, Texts.Format("LogTimeout", p.What));
             p.Reply.TrySetException(MountException.Timeout(p.What));
         }
     }
@@ -664,8 +664,8 @@ public sealed class AuxMount : IMountController, IAsyncDisposable
             if (current != conn) return; // DisconnectAsync or a newer connection
             current = null;
             FailPending(MountException.NotConnected());
-            if (unexpected is not null) Note(MountLogEntry.LineKind.Error, $"Connection error: {unexpected.Message}");
-            Note(MountLogEntry.LineKind.Error, "Connection lost");
+            if (unexpected is not null) Note(MountLogEntry.LineKind.Error, Texts.Format("LogConnectionError", unexpected.Message));
+            Note(MountLogEntry.LineKind.Error, Texts.Get("LogConnectionLost"));
             lost.Publish(LostText);
         }
         conn.Close();

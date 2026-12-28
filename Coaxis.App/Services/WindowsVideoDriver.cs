@@ -22,11 +22,10 @@ namespace Coaxis.App.Services;
 internal sealed class WindowsVideoDriver : IVideoDriver
 {
     /// <summary>Shown when Windows does not allow it.</summary>
-    private const string Refused =
-        "Windows does not let this app use your camera. Turn on camera access, also for desktop apps, in Windows Settings > Privacy & security > Camera.";
+    private static string Refused => Texts.Get("CameraRefused");
 
     /// <summary>Shown when the camera stops by itself.</summary>
-    private const string Gone = "The camera was unplugged, or another program is using it.";
+    private static string Gone => Texts.Get("CameraUnplugged");
 
     /// <summary>MF_MT_VIDEO_NOMINAL_RANGE: which values are black and white.</summary>
     private static readonly Guid NominalRange = new("C21B8EE5-B956-4071-8DAF-325EDF5CAB11");
@@ -66,8 +65,8 @@ internal sealed class WindowsVideoDriver : IVideoDriver
                 SharingMode = MediaCaptureSharingMode.ExclusiveControl, // needed to change the size and exposure
                 MemoryPreference = MediaCaptureMemoryPreference.Cpu,
             }).AsTask().ConfigureAwait(false);
-            MediaFrameSource source = SourceOf(capture) ?? throw new VideoException("This USB camera has no picture the app can use.");
-            MediaFrameFormat format = LargestOf(source) ?? throw new VideoException("This USB camera has no picture the app can use.");
+            MediaFrameSource source = SourceOf(capture) ?? throw new VideoException(Texts.Get("CameraNoPicture"));
+            MediaFrameFormat format = LargestOf(source) ?? throw new VideoException(Texts.Get("CameraNoPicture"));
             await source.SetFormatAsync(format).AsTask().ConfigureAwait(false);
             bool isGray = string.Equals(format.Subtype, MediaEncodingSubtypes.L8, StringComparison.OrdinalIgnoreCase);
             reader = await capture.CreateFrameReaderAsync(source, isGray ? MediaEncodingSubtypes.L8 : MediaEncodingSubtypes.Nv12)
@@ -75,7 +74,7 @@ internal sealed class WindowsVideoDriver : IVideoDriver
             reader.AcquisitionMode = MediaFrameReaderAcquisitionMode.Realtime;
             reader.FrameArrived += FrameArrived;
             MediaFrameReaderStartStatus status = await reader.StartAsync().AsTask().ConfigureAwait(false);
-            if (status != MediaFrameReaderStartStatus.Success) throw new CameraMissingException($"The USB camera did not start ({status}). Close other programs that use it.");
+            if (status != MediaFrameReaderStartStatus.Success) throw new CameraMissingException(Texts.Format("CameraDidNotStart", status));
             // Only now: some cameras say what they can do, and keep their settings, only while the video runs.
             VideoDeviceController controls = capture.VideoDeviceController;
             return new VideoCameraInfo(device.Name, (int)format.VideoFormat.Width, ManualExposure(controls), GainRange(controls));
@@ -87,7 +86,7 @@ internal sealed class WindowsVideoDriver : IVideoDriver
             {
                 CameraMissingException or VideoException => e,
                 UnauthorizedAccessException => new CameraMissingException(Refused),
-                _ => new CameraMissingException($"The USB camera cannot be used now. Close other programs that use it, or plug it in again (0x{e.HResult:X8})."),
+                _ => new CameraMissingException(Texts.Format("CameraInUse", e.HResult)),
             };
         }
     }

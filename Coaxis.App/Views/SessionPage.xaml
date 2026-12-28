@@ -40,9 +40,9 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Border x:Name="NarrowMode" HorizontalAlignment="Left" />
-                    <Button Grid.Column="1" Content="Mount" Tag="0" Click="OnOpenPanel" />
-                    <Button Grid.Column="2" Content="Camera" Tag="1" Click="OnOpenPanel" />
-                    <Button Grid.Column="3" Content="Settings" Tag="2" Click="OnOpenPanel" />
+                    <Button Grid.Column="1" Content="{local:ResourceText Key=SessionMount}" Tag="0" Click="OnOpenPanel" />
+                    <Button Grid.Column="2" Content="{local:ResourceText Key=SessionCamera}" Tag="1" Click="OnOpenPanel" />
+                    <Button Grid.Column="3" Content="{local:ResourceText Key=SessionSettings}" Tag="2" Click="OnOpenPanel" />
                 </Grid>
             </StackPanel>
         </Grid>
@@ -58,9 +58,9 @@
                 </Grid.RowDefinitions>
                 <StackPanel x:Name="SideTop" Padding="16,12,16,0" Spacing="12">
                     <Border x:Name="WideMode">
-                        <StackPanel x:Name="Mode" Orientation="Horizontal" Spacing="8" AutomationProperties.Name="Mode">
-                            <RadioButton x:Name="Coarse" GroupName="Mode" Content="Coarse" MinWidth="0" Padding="8,6,12,0" Checked="OnMode" />
-                            <RadioButton x:Name="Fine" GroupName="Mode" Content="Fine" MinWidth="0" Padding="8,6,12,0" Checked="OnMode" />
+                        <StackPanel x:Name="Mode" Orientation="Horizontal" Spacing="8" AutomationProperties.Name="{local:ResourceText Key=SessionMode}">
+                            <RadioButton x:Name="Coarse" GroupName="Mode" Content="{local:ResourceText Key=SessionCoarse}" MinWidth="0" Padding="8,6,12,0" Checked="OnMode" />
+                            <RadioButton x:Name="Fine" GroupName="Mode" Content="{local:ResourceText Key=SessionFine}" MinWidth="0" Padding="8,6,12,0" Checked="OnMode" />
                             <Button x:Name="DayNight" Click="OnDayNight">
                                 <FontIcon x:Name="DayNightIcon" FontSize="16" />
                             </Button>
@@ -71,12 +71,12 @@
                     </Border>
                 </StackPanel>
                 <Grid Grid.Row="1" Padding="8,4,8,0">
-                    <SelectorBar x:Name="Tabs" SelectionChanged="OnTab" AutomationProperties.Name="Panel">
-                        <SelectorBarItem Text="Mount" IsSelected="True" />
-                        <SelectorBarItem Text="Camera" />
-                        <SelectorBarItem Text="Settings" />
+                    <SelectorBar x:Name="Tabs" SelectionChanged="OnTab" AutomationProperties.Name="{local:ResourceText Key=SessionPanel}">
+                        <SelectorBarItem Text="{local:ResourceText Key=SessionMount}" IsSelected="True" />
+                        <SelectorBarItem Text="{local:ResourceText Key=SessionCamera}" />
+                        <SelectorBarItem Text="{local:ResourceText Key=SessionSettings}" />
                     </SelectorBar>
-                    <Button x:Name="CloseSide" HorizontalAlignment="Right" Content="Done" Click="OnCloseSide" />
+                    <Button x:Name="CloseSide" HorizontalAlignment="Right" Content="{local:ResourceText Key=SessionDone}" Click="OnCloseSide" />
                 </Grid>
                 <Grid x:Name="Panels" Grid.Row="2" />
             </Grid>

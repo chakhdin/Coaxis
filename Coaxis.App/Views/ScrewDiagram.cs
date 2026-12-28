@@ -47,7 +47,7 @@ public sealed partial class ScrewDiagram : Canvas
     private void Draw()
     {
         Children.Clear();
-        AutomationProperties.SetName(this, screw is { } s ? $"Screw {s.Label()}" : "Secondary screws");
+        AutomationProperties.SetName(this, screw is { } s ? Texts.Format("DiagramScrew", s.Label()) : Texts.Get("DiagramScrews"));
         double r = Math.Min(Width, Height) / 2;
         if (!double.IsFinite(r)) return;
         Rgba white = new(255, 255, 255), turn = tighten ? new Rgba(255, 214, 10) : new Rgba(255, 159, 10);

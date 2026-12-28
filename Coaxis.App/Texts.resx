@@ -1,0 +1,428 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coaxis.App/Texts.resx -->
+<!-- Purpose: -->
+<!--   The texts the user sees that come from the windows, views and Windows services. -->
+<!-- Copyright (c) 2026 David Mercer -->
+<!-- SPDX-License-Identifier: MIT -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WindowOpening" xml:space="preserve">
+    <value>Opening</value>
+  </data>
+  <data name="CameraExposure" xml:space="preserve">
+    <value>Exposure</value>
+  </data>
+  <data name="CameraAutoExposure" xml:space="preserve">
+    <value>Auto exposure</value>
+  </data>
+  <data name="CameraOptics" xml:space="preserve">
+    <value>Optics</value>
+  </data>
+  <data name="CameraLens" xml:space="preserve">
+    <value>Lens</value>
+  </data>
+  <data name="CameraZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="Camera1x" xml:space="preserve">
+    <value>1×</value>
+  </data>
+  <data name="CameraZoom1x" xml:space="preserve">
+    <value>Zoom 1×</value>
+  </data>
+  <data name="Camera2x" xml:space="preserve">
+    <value>2×</value>
+  </data>
+  <data name="CameraZoom2x" xml:space="preserve">
+    <value>Zoom 2×</value>
+  </data>
+  <data name="CameraCameraFocus" xml:space="preserve">
+    <value>Camera focus</value>
+  </data>
+  <data name="GuidanceMeasuring" xml:space="preserve">
+    <value>Measuring</value>
+  </data>
+  <data name="GuidanceApply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="GuidanceDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="GuidanceSwitchToFine" xml:space="preserve">
+    <value>Switch to Fine</value>
+  </data>
+  <data name="GuidanceCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="HistoryZeroPercent" xml:space="preserve">
+    <value>0%</value>
+  </data>
+  <data name="HistoryErrorOnArrivalByDate" xml:space="preserve">
+    <value>Error on arrival, by date</value>
+  </data>
+  <data name="HistoryBefore" xml:space="preserve">
+    <value>Before</value>
+  </data>
+  <data name="HistoryPictureBefore" xml:space="preserve">
+    <value>Picture before</value>
+  </data>
+  <data name="HistoryAfter" xml:space="preserve">
+    <value>After</value>
+  </data>
+  <data name="HistoryPictureAfter" xml:space="preserve">
+    <value>Picture after</value>
+  </data>
+  <data name="HistoryDeleteAsk" xml:space="preserve">
+    <value>Delete…</value>
+  </data>
+  <data name="HistoryDeleteThisSession" xml:space="preserve">
+    <value>Delete this session?</value>
+  </data>
+  <data name="HistoryDelete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="JogPadStopMount" xml:space="preserve">
+    <value>Stop mount</value>
+  </data>
+  <data name="LivePictureCameraPicture" xml:space="preserve">
+    <value>Camera picture</value>
+  </data>
+  <data name="LivePictureStartingCamera" xml:space="preserve">
+    <value>Starting camera…</value>
+  </data>
+  <data name="MountScopeConnection" xml:space="preserve">
+    <value>Scope Connection</value>
+  </data>
+  <data name="MountConnecting" xml:space="preserve">
+    <value>Connecting</value>
+  </data>
+  <data name="MountConnect" xml:space="preserve">
+    <value>Connect</value>
+  </data>
+  <data name="MountStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="MountMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="MountSpeed" xml:space="preserve">
+    <value>Speed</value>
+  </data>
+  <data name="MountKeyboardNote" xml:space="preserve">
+    <value>With the keyboard: hold an arrow key to move, press Space to stop and R to recenter.</value>
+  </data>
+  <data name="MountFindAStarToCollimateOn" xml:space="preserve">
+    <value>Find a Star to Collimate On</value>
+  </data>
+  <data name="MountCentering" xml:space="preserve">
+    <value>Centering</value>
+  </data>
+  <data name="MountRecenterStar" xml:space="preserve">
+    <value>Recenter Star</value>
+  </data>
+  <data name="MountKeepCentered" xml:space="preserve">
+    <value>Keep Centered</value>
+  </data>
+  <data name="MountRecenterWhileCollimating" xml:space="preserve">
+    <value>Recenter While Collimating</value>
+  </data>
+  <data name="MountClearMountCalibration" xml:space="preserve">
+    <value>Clear Mount Calibration</value>
+  </data>
+  <data name="MountProtocolLog" xml:space="preserve">
+    <value>Protocol Log</value>
+  </data>
+  <data name="MountReadPositions" xml:space="preserve">
+    <value>Read Positions</value>
+  </data>
+  <data name="SessionMount" xml:space="preserve">
+    <value>Mount</value>
+  </data>
+  <data name="SessionCamera" xml:space="preserve">
+    <value>Camera</value>
+  </data>
+  <data name="SessionSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SessionMode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="SessionCoarse" xml:space="preserve">
+    <value>Coarse</value>
+  </data>
+  <data name="SessionFine" xml:space="preserve">
+    <value>Fine</value>
+  </data>
+  <data name="SessionPanel" xml:space="preserve">
+    <value>Panel</value>
+  </data>
+  <data name="SessionDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="SettingsTelescope" xml:space="preserve">
+    <value>Telescope</value>
+  </data>
+  <data name="SettingsProfile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="SettingsHistory" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="SettingsNewProfileAsk" xml:space="preserve">
+    <value>New Profile…</value>
+  </data>
+  <data name="SettingsDeleteProfileAsk" xml:space="preserve">
+    <value>Delete Profile…</value>
+  </data>
+  <data name="SettingsObserving" xml:space="preserve">
+    <value>Observing</value>
+  </data>
+  <data name="SettingsNight" xml:space="preserve">
+    <value>Night</value>
+  </data>
+  <data name="SettingsDay" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="SettingsTolerance" xml:space="preserve">
+    <value>Tolerance</value>
+  </data>
+  <data name="SettingsStrict" xml:space="preserve">
+    <value>Strict</value>
+  </data>
+  <data name="SettingsStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="SettingsRelaxed" xml:space="preserve">
+    <value>Relaxed</value>
+  </data>
+  <data name="SettingsClearScrewCalibration" xml:space="preserve">
+    <value>Clear Screw Calibration</value>
+  </data>
+  <data name="SettingsSoundWhenCollimated" xml:space="preserve">
+    <value>Sound When Collimated</value>
+  </data>
+  <data name="SettingsMount" xml:space="preserve">
+    <value>Mount</value>
+  </data>
+  <data name="SettingsCompensateForBacklash" xml:space="preserve">
+    <value>Compensate for Backlash</value>
+  </data>
+  <data name="SettingsRecording" xml:space="preserve">
+    <value>Recording</value>
+  </data>
+  <data name="SettingsRecordFrames" xml:space="preserve">
+    <value>Record Frames</value>
+  </data>
+  <data name="SettingsOpenRecordingsFolder" xml:space="preserve">
+    <value>Open Recordings Folder</value>
+  </data>
+  <data name="SettingsDisplay" xml:space="preserve">
+    <value>Display</value>
+  </data>
+  <data name="SettingsRotateImage90" xml:space="preserve">
+    <value>Rotate Image 90°</value>
+  </data>
+  <data name="SettingsFlipLeftToRight" xml:space="preserve">
+    <value>Flip Left to Right</value>
+  </data>
+  <data name="SettingsFlipTopToBottom" xml:space="preserve">
+    <value>Flip Top to Bottom</value>
+  </data>
+  <data name="SettingsZoomedStar" xml:space="preserve">
+    <value>Zoomed Star</value>
+  </data>
+  <data name="SettingsSimulatedStar" xml:space="preserve">
+    <value>Simulated Star</value>
+  </data>
+  <data name="SettingsHowToCollimate" xml:space="preserve">
+    <value>How to Collimate</value>
+  </data>
+  <data name="SettingsAboutCoaxis" xml:space="preserve">
+    <value>About Coaxis</value>
+  </data>
+  <data name="StarsStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="StarsStarsUpNow" xml:space="preserve">
+    <value>Stars Up Now</value>
+  </data>
+  <data name="StarsSync" xml:space="preserve">
+    <value>Sync</value>
+  </data>
+  <data name="StarsGo" xml:space="preserve">
+    <value>Go</value>
+  </data>
+  <data name="StarsForgetSyncs" xml:space="preserve">
+    <value>Forget Syncs</value>
+  </data>
+  <data name="StarsAltitude" xml:space="preserve">
+    <value>Altitude</value>
+  </data>
+  <data name="StarsLowest" xml:space="preserve">
+    <value>Lowest</value>
+  </data>
+  <data name="StarsDegrees" xml:space="preserve">
+    <value>{0}°</value>
+    <comment>{0} is a whole number.</comment>
+  </data>
+  <data name="StarsHighest" xml:space="preserve">
+    <value>Highest</value>
+  </data>
+  <data name="StarsLocationAndTime" xml:space="preserve">
+    <value>Location and Time</value>
+  </data>
+  <data name="StarsUpdateLocation" xml:space="preserve">
+    <value>Update Location</value>
+  </data>
+  <data name="StarInsetZoomedStar" xml:space="preserve">
+    <value>Zoomed star</value>
+  </data>
+  <data name="StatusSteadiness" xml:space="preserve">
+    <value>Steadiness</value>
+  </data>
+  <data name="StatusFocusStarSize" xml:space="preserve">
+    <value>Focus: star size</value>
+  </data>
+  <data name="StatusReset" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="StatusResetBestFocus" xml:space="preserve">
+    <value>Reset best focus</value>
+  </data>
+  <data name="StatusAtBestFocus" xml:space="preserve">
+    <value>At best focus</value>
+  </data>
+  <data name="StatusFocusNote" xml:space="preserve">
+    <value>Turn the focuser until the size is smallest.</value>
+  </data>
+  <data name="ClosingTitle" xml:space="preserve">
+    <value>Before You Go</value>
+  </data>
+  <data name="AppName" xml:space="preserve">
+    <value>Coaxis</value>
+  </data>
+  <data name="Crash" xml:space="preserve">
+    <value>Coaxis had a problem and has to close.</value>
+  </data>
+  <data name="CrashDetails" xml:space="preserve">
+    <value>Coaxis had a problem and has to close. The details are in {0}.</value>
+  </data>
+  <data name="ShutdownReason" xml:space="preserve">
+    <value>Stopping the telescope mount and saving.</value>
+  </data>
+  <data name="DialogDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="DialogClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="GuidanceApplyTo" xml:space="preserve">
+    <value>Apply to {0}</value>
+  </data>
+  <data name="LocationRefused" xml:space="preserve">
+    <value>Windows does not let this app use your location. Turn on Location services, and access for desktop apps, in Windows Settings &gt; Privacy &amp; security &gt; Location.</value>
+  </data>
+  <data name="LocationUnknown" xml:space="preserve">
+    <value>Windows could not find this PC's location. Check that Wi-Fi is on, then try again.</value>
+  </data>
+  <data name="CameraRefused" xml:space="preserve">
+    <value>Windows does not let this app use your camera. Turn on camera access, also for desktop apps, in Windows Settings &gt; Privacy &amp; security &gt; Camera.</value>
+  </data>
+  <data name="CameraUnplugged" xml:space="preserve">
+    <value>The camera was unplugged, or another program is using it.</value>
+  </data>
+  <data name="CameraNoPicture" xml:space="preserve">
+    <value>This USB camera has no picture the app can use.</value>
+  </data>
+  <data name="CameraDidNotStart" xml:space="preserve">
+    <value>The USB camera did not start ({0}). Close other programs that use it.</value>
+  </data>
+  <data name="CameraInUse" xml:space="preserve">
+    <value>The USB camera cannot be used now. Close other programs that use it, or plug it in again (0x{0:X8}).</value>
+  </data>
+  <data name="StarsSyncOn" xml:space="preserve">
+    <value>Sync on {0}</value>
+  </data>
+  <data name="StarsSlewTo" xml:space="preserve">
+    <value>Slew to {0}</value>
+  </data>
+  <data name="SessionStars" xml:space="preserve">
+    <value>Stars</value>
+  </data>
+  <data name="AboutSoftware" xml:space="preserve">
+    <value>Open Source and Other Software</value>
+  </data>
+  <data name="AboutStarData" xml:space="preserve">
+    <value>Star Data</value>
+  </data>
+  <data name="AboutWebsite" xml:space="preserve">
+    <value>Website</value>
+  </data>
+  <data name="AboutWebsiteOf" xml:space="preserve">
+    <value>{0} website</value>
+  </data>
+  <data name="AboutLicenseOf" xml:space="preserve">
+    <value>{0} license: {1}</value>
+  </data>
+  <data name="JogUp" xml:space="preserve">
+    <value>Move star up</value>
+  </data>
+  <data name="JogDown" xml:space="preserve">
+    <value>Move star down</value>
+  </data>
+  <data name="JogLeft" xml:space="preserve">
+    <value>Move star left</value>
+  </data>
+  <data name="JogRight" xml:space="preserve">
+    <value>Move star right</value>
+  </data>
+  <data name="StepperLower" xml:space="preserve">
+    <value>Lower {0}</value>
+  </data>
+  <data name="StepperRaise" xml:space="preserve">
+    <value>Raise {0}</value>
+  </data>
+  <data name="DiagramScrew" xml:space="preserve">
+    <value>Screw {0}</value>
+  </data>
+  <data name="DiagramScrews" xml:space="preserve">
+    <value>Secondary screws</value>
+  </data>
+  <data name="HistoryPercent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="HistoryPoint" xml:space="preserve">
+    <value>{0} · {1}</value>
+  </data>
+  <data name="HistoryRow" xml:space="preserve">
+    <value>{0}, {1}, {2}</value>
+  </data>
+  <data name="SettingsName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SettingsNewProfileTitle" xml:space="preserve">
+    <value>New Profile</value>
+  </data>
+  <data name="SettingsCreate" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="SettingsCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SettingsDelete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="SettingsRecordings" xml:space="preserve">
+    <value>Recordings</value>
+  </data>
+  <data name="SettingsFolderFailed" xml:space="preserve">
+    <value>The folder could not be opened. {0}</value>
+    <comment>{0} is a message from Windows.</comment>
+  </data>
+  <data name="SettingsAbout" xml:space="preserve">
+    <value>About</value>
+  </data>
+</root>

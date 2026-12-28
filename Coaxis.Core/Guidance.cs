@@ -83,9 +83,9 @@ public static class CollimationToleranceExtensions
     /// <returns>"Strict", "Standard" or "Relaxed".</returns>
     public static string Title(this CollimationTolerance tolerance) => tolerance switch
     {
-        CollimationTolerance.Strict => "Strict",
-        CollimationTolerance.Standard => "Standard",
-        _ => "Relaxed",
+        CollimationTolerance.Strict => Texts.Get("ToleranceStrict"),
+        CollimationTolerance.Standard => Texts.Get("ToleranceStandard"),
+        _ => Texts.Get("ToleranceRelaxed"),
     };
 }
 
@@ -283,13 +283,6 @@ public sealed class ScrewResponsesJsonConverter : JsonConverter<IReadOnlyDiction
 /// <param name="Turns">Full turns; positive tightens, negative loosens.</param>
 public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
 {
-    /// <summary>Spoken words for 0 to 15; larger numbers are spoken as digits.</summary>
-    private static readonly string[] Words =
-    {
-        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-        "eleven", "twelve", "thirteen", "fourteen", "fifteen",
-    };
-
     /// <summary>The identifier, which is the screw (one instruction per screw).</summary>
     [JsonIgnore]
     public ScrewID Id => Screw;
@@ -310,14 +303,14 @@ public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
     public static string FormatTurns(double t)
     {
         long sixteenths = Sixteenths(t);
-        if (sixteenths <= 0) return "a tiny amount";
+        if (sixteenths <= 0) return Texts.Get("TurnsTiny");
         long whole = sixteenths / 16;
         long frac = sixteenths % 16, den = 16;
         while (frac > 0 && frac % 2 == 0) { frac /= 2; den /= 2; }
         string fracText = frac > 0 ? $"{N(frac)}/{N(den)}" : "";
-        if (whole == 0) return $"{fracText} turn";
-        if (fracText.Length == 0) return whole == 1 ? "1 turn" : $"{N(whole)} turns";
-        return $"{N(whole)} {fracText} turns";
+        if (whole == 0) return Texts.Format("TurnsFraction", fracText);
+        if (fracText.Length == 0) return whole == 1 ? Texts.Get("TurnsOne") : Texts.Format("TurnsWhole", N(whole));
+        return Texts.Format("TurnsMixed", N(whole), fracText);
     }
 
     /// <summary>
@@ -329,25 +322,17 @@ public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
     public static string SpokenTurns(double t)
     {
         long sixteenths = Sixteenths(Math.Abs(t));
-        if (sixteenths <= 0) return "a tiny amount";
+        if (sixteenths <= 0) return Texts.Get("TurnsTiny");
         long whole = sixteenths / 16;
-        long num = sixteenths % 16, den = 16;
-        while (num > 0 && num % 2 == 0) { num /= 2; den /= 2; }
-        if (num == 0) return whole == 1 ? "one full turn" : $"{SpokenNumber(whole)} full turns";
-        var (one, many) = den switch
+        int rest = (int)(sixteenths % 16);
+        if (rest == 0) return whole == 1 ? Texts.Get("SpokenTurnsOne") : Texts.Format("SpokenTurnsWhole", SpokenNumber(whole));
+        string fraction = Texts.Get("SpokenSixteenths").Split('|')[rest - 1];
+        if (whole > 0) return Texts.Format("SpokenTurnsMixed", SpokenNumber(whole), fraction);
+        return rest switch
         {
-            2 => ("half", "halves"),
-            4 => ("quarter", "quarters"),
-            8 => ("eighth", "eighths"),
-            _ => ("sixteenth", "sixteenths"),
-        };
-        string fraction = num == 1 ? (den == 8 ? "an " : "a ") + one : $"{SpokenNumber(num)} {many}";
-        if (whole > 0) return $"{SpokenNumber(whole)} and {fraction} turns";
-        return (num, den) switch
-        {
-            (1, 2) => "half a turn",
-            (1, 4) => "a quarter turn",
-            _ => $"{fraction} of a turn",
+            8 => Texts.Get("SpokenTurnsHalf"),
+            4 => Texts.Get("SpokenTurnsQuarter"),
+            _ => Texts.Format("SpokenTurnsFraction", fraction),
         };
     }
 
@@ -365,10 +350,14 @@ public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
     /// <returns>The digits.</returns>
     private static string N(long n) => n.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>A number as a word for 0 to 15, otherwise as digits.</summary>
-    /// <param name="n">The number; 0 or more.</param>
+    /// <summary>A number as a word for 1 to 15, otherwise as digits.</summary>
+    /// <param name="n">The number; 1 or more.</param>
     /// <returns>The word or digits.</returns>
-    private static string SpokenNumber(long n) => n >= 0 && n < Words.Length ? Words[n] : N(n);
+    private static string SpokenNumber(long n)
+    {
+        string[] words = Texts.Get("SpokenNumbers").Split('|');
+        return n <= words.Length ? words[n - 1] : N(n);
+    }
 }
 
 // MARK: - Calibration
@@ -552,8 +541,7 @@ public sealed class ScrewCalibrator
                 var delta = v - before;
                 if (!(delta.Length >= MinimumChange))
                 {
-                    Phase = CalibrationPhase.Failed(
-                        $"Turning screw {s.Label()} made no measurable change. Make sure it was screw {s.Label()} and turn it a little more, then try again.");
+                    Phase = CalibrationPhase.Failed(Texts.Format("ScrewNoChange", s.Label()));
                     return;
                 }
                 responses[s] = delta / Step;
@@ -590,8 +578,7 @@ public sealed class ScrewCalibrator
         // All three moving the pattern along one line means two of them were not really turned.
         if (!(spread > 0.15 * longest * longest))
         {
-            Phase = CalibrationPhase.Failed(
-                "The three screws moved the pattern in the same direction. Check the screw order (A, B, C clockwise from the front) and try again.");
+            Phase = CalibrationPhase.Failed(Texts.Get("ScrewsSameDirection"));
             return;
         }
         Result = new ScrewCalibration(Mode, responses);

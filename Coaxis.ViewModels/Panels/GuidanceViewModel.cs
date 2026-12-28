@@ -52,10 +52,11 @@ public sealed class ScrewStep : ObservableObject
     }
 
     /// <summary>"Screw A".</summary>
-    public string Title => $"Screw {Instruction.Screw.Label()}";
+    public string Title => Texts.Format("ScrewTitle", Instruction.Screw.Label());
 
     /// <summary>"Tighten 1/8 turn".</summary>
-    public string Text => $"{(Instruction.Tighten ? "Tighten" : "Loosen")} {Instruction.AmountText}";
+    public string Text => Instruction.Tighten
+        ? Texts.Format("ScrewTighten", Instruction.AmountText) : Texts.Format("ScrewLoosen", Instruction.AmountText);
 }
 
 /// <summary>The guidance panel.</summary>
@@ -88,21 +89,21 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The panel's title.</summary>
     public string Title => Panel switch
     {
-        GuidancePanel.Calibrating => "Calibrating screws",
-        GuidancePanel.Collimated => "Collimated",
-        GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? "The reading got worse" : "Has the camera moved?",
-        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? "Measuring…" : "Adjust the secondary",
-        _ => "Screws not calibrated",
+        GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
+        GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? Texts.Get("GuidanceTitleGotWorse") : Texts.Get("GuidanceTitleMayHaveMoved"),
+        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring") : Texts.Get("GuidanceTitleAdjust"),
+        _ => Texts.Get("GuidanceTitleUncalibrated"),
     };
 
     /// <summary>What the wizard asks or does; null outside it.</summary>
     public string? Text => Phase switch
     {
         null => null,
-        { Kind: CalibrationPhaseKind.MeasuringBaseline } => "Hold steady while the pattern is measured.",
+        { Kind: CalibrationPhaseKind.MeasuringBaseline } => Texts.Get("GuidanceHoldSteady"),
         { Kind: CalibrationPhaseKind.AwaitingTurn } =>
-            $"Tighten screw {Screw?.Label()} by {ScrewInstruction.FormatTurns(Guidance.CalibrationStep)} (clockwise, facing the front).",
-        { Kind: CalibrationPhaseKind.MeasuringResponse } => $"Measuring the effect of screw {Screw?.Label()}…",
+            Texts.Format("GuidanceTightenScrew", Screw?.Label(), ScrewInstruction.FormatTurns(Guidance.CalibrationStep)),
+        { Kind: CalibrationPhaseKind.MeasuringResponse } => Texts.Format("GuidanceMeasuringScrew", Screw?.Label()),
         { Message: var message } => message,
     };
 
@@ -111,20 +112,20 @@ public sealed class GuidanceViewModel : PanelViewModel
     {
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
-            CalibrationPhaseKind.MeasuringBaseline => "Pick any secondary screw as A. B and C follow clockwise as you face the front of the scope.",
+            CalibrationPhaseKind.MeasuringBaseline => Texts.Get("GuidanceHintPickScrew"),
             CalibrationPhaseKind.AwaitingTurn => Session.UsesSimulatedStar
-                ? "Simulated star: Done turns the simulated screw."
-                : "If the star moves away from the center, recenter it, then tap Done.",
+                ? Texts.Get("GuidanceHintSimulated")
+                : Texts.Get("GuidanceHintRecenter"),
             _ => null,
         },
         GuidancePanel.Collimated => CollimatedHint(Guidance.Mode),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse
-            ? "If you turned the screw as shown, the calibration no longer fits. The camera may have turned."
-            : "The screws were calibrated earlier. If the camera has been taken off or turned since then, the app can name the wrong screw.",
+            ? Texts.Get("GuidanceHintGotWorse")
+            : Texts.Get("GuidanceHintMayHaveMoved"),
         GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? null : Advice(Guidance.Instructions),
         _ => Guidance.Mode == AnalysisMode.Coarse
-            ? "The arrow points to the thin side of the ring. Calibrate to get screw-by-screw instructions."
-            : "The arrow points to the bright side of the rings. Calibrate in Fine mode for instructions.",
+            ? Texts.Get("GuidanceHintArrowCoarse")
+            : Texts.Get("GuidanceHintArrowFine"),
     };
 
     /// <summary>The screw the wizard is about, for the drawing; null when none.</summary>
@@ -156,10 +157,10 @@ public sealed class GuidanceViewModel : PanelViewModel
     public bool CanApply => Session.UsesSimulatedStar;
 
     /// <summary>The text of the button for <see cref="CalibrateCommand"/>.</summary>
-    public string CalibrateLabel => HasFailed ? "Try Again" : Panel == GuidancePanel.Doubtful ? "Recalibrate" : "Calibrate";
+    public string CalibrateLabel => HasFailed ? Texts.Get("GuidanceTryAgain") : Panel == GuidancePanel.Doubtful ? Texts.Get("GuidanceRecalibrate") : Texts.Get("GuidanceCalibrate");
 
     /// <summary>The text of the button for <see cref="KeepCommand"/>.</summary>
-    public string KeepLabel => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? "Keep Going" : "It Hasn't Moved";
+    public string KeepLabel => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? Texts.Get("GuidanceKeepGoing") : Texts.Get("GuidanceNotMoved");
 
     /// <summary>Starts the wizard, also after a failure.</summary>
     public IRelayCommand CalibrateCommand { get; }
@@ -189,13 +190,13 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <param name="instructions">The instructions, the largest first; not empty.</param>
     /// <returns>The advice.</returns>
     internal static string Advice(IReadOnlyList<ScrewInstruction> instructions) => Math.Abs(instructions[0].Turns) > 0.5
-        ? "That is a big correction: do about half, then check again."
-        : "Make the first adjustment, recenter the star if needed, and let the reading settle.";
+        ? Texts.Get("GuidanceAdviceBig")
+        : Texts.Get("GuidanceAdvice");
 
     /// <summary>What comes after being collimated.</summary>
     /// <param name="mode">The mode.</param>
     /// <returns>The text.</returns>
     internal static string CollimatedHint(AnalysisMode mode) => mode == AnalysisMode.Coarse
-        ? "For the final touch, focus close to the star and switch to Fine."
-        : "The rings are even. You're done.";
+        ? Texts.Get("GuidanceCollimatedCoarse")
+        : Texts.Get("GuidanceCollimatedFine");
 }

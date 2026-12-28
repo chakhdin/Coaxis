@@ -95,9 +95,11 @@ public class PanelMountTests
         Assert.False(vm.CalibrateCommand.CanExecute(null));
         Assert.False(vm.ClearCalibrationCommand.CanExecute(null));
         Assert.Equal("Stop", vm.RecenterOrStopTitle);
+        Assert.Equal("Stop recentering", vm.RecenterOrStopName);
         vm.RecenterOrStopCommand.Execute(null);
         await WaitFor(() => !vm.IsMoving);
         Assert.Equal("Recenter", vm.RecenterOrStopTitle);
+        Assert.Equal("Recenter star", vm.RecenterOrStopName);
 
         vm.ClearCalibrationCommand.Execute(null);
         await WaitFor(() => vm.CalibrateTitle == "Calibrate Mount");

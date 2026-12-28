@@ -292,14 +292,14 @@ public sealed class PointingModel : IEquatable<PointingModel>
         Problem = null;
         double? r = Ratio((a, b) => SkyMath.SignedDifference(a.Sky.Azimuth - b.Sky.Azimuth),
             (a, b) => SkyMath.SignedDifference(a.AzimuthAxis - b.AzimuthAxis));
-        if (r is double ra && Check(ra, "azimuth") is double azSign)
+        if (r is double ra && Check(ra, Texts.Get("AxisAzimuth")) is double azSign)
         {
             AzimuthSign = azSign;
             AzimuthConfirmed = true;
         }
         r = Ratio((a, b) => a.Sky.Altitude - b.Sky.Altitude,
             (a, b) => SkyMath.SignedDifference(a.AltitudeAxis - b.AltitudeAxis));
-        if (r is double rb && Check(rb, "altitude") is double altSign)
+        if (r is double rb && Check(rb, Texts.Get("AxisAltitude")) is double altSign)
         {
             AltitudeSign = altSign;
             AltitudeConfirmed = true;
@@ -326,14 +326,13 @@ public sealed class PointingModel : IEquatable<PointingModel>
 
     /// <summary>The direction an axis turns, or null (and a problem) when it does not turn about 1 degree per degree.</summary>
     /// <param name="r">Axis change per degree of sky.</param>
-    /// <param name="axis">"azimuth" or "altitude", for the message.</param>
+    /// <param name="axis">The name of the axis, for the message.</param>
     /// <returns>+1 or -1; null when the ratio is not between 0.8 and 1.25 in size (or is NaN).</returns>
     private double? Check(double r, string axis)
     {
         double a = Math.Abs(r);
         if (a >= 0.8 && a <= 1.25) return r > 0 ? 1 : -1;
-        Problem = $"The {axis} motor turned {SkyMath.FormatFixed(a, 2)}° per degree of sky between the synced stars (1° expected). " +
-            "Check the mount is level and that the right stars were centred, then sync again.";
+        Problem = Texts.Format("SyncMotorRatio", axis, SkyMath.FormatFixed(a, 2));
         return null;
     }
 

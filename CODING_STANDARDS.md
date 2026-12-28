@@ -21,6 +21,15 @@ Applied at review. Each rule is a judgement call; check every rule against every
 - New code matches the file it lands in: member order, imports, formatting and naming.
 - One concept has one implementation: before a new loop, formatter or key list, look for the existing one and reuse it.
 
+## Texts
+
+- Every text the user can see, hear or have read out by a screen reader lives in the `Texts.resx` of its project (`Coaxis.Core`, `Coaxis.Cameras`, `Coaxis.ViewModels`, `Coaxis.App`), never in the code. This includes the help, the About content, the mount's protocol log and the messages of exceptions that the app shows.
+- To add a text: add a `<data>` entry with a key that says where it is used (`MountConnect`), and a `<comment>` when a translator cannot guess what a placeholder stands for. Read it with `Texts.Get("Key")`, or `Texts.Format("Key", value)` when it has placeholders. In XAML write `{local:ResourceText Key=Key}`.
+- Write the key as a literal in the call: `TextsTests` looks for it, and fails when a key has no text or a text has no use.
+- A text with a number or a name in it is a whole sentence with placeholders (`{0} of {1} frames`), not joined pieces. Singular and plural, and "tighten" and "loosen", are separate texts.
+- Never compare a shown text to decide what to do; use the state behind it.
+- These may stay in the code: file names, keys and identifiers, the crash file, the developer's report on recordings, protocol command names, details of exceptions meant for developers (wrong arguments, damaged files), the words that voice recognition listens for, and signs without words (a dash, an arrow).
+
 ## Tests
 
 - Each behaviour change has a test that fails without it.

@@ -52,7 +52,7 @@ public sealed class AsiDriver : IZwoDriver
             Dictionary<int, AsiNative.ControlCaps> controls = Controls(id);
             if (!controls.TryGetValue(AsiNative.Gain, out AsiNative.ControlCaps gain)
                 || !controls.TryGetValue(AsiNative.Exposure, out AsiNative.ControlCaps exposure))
-                throw new ZwoException("This camera's exposure and gain cannot be set.");
+                throw new ZwoException(Texts.Get("ZwoNoControls"));
             if (controls.TryGetValue(AsiNative.Bandwidth, out AsiNative.ControlCaps usb) && usb.IsWritable != 0)
                 Check(AsiNative.ASISetControlValue(id, AsiNative.Bandwidth, Math.Clamp(BandwidthPercent, usb.MinValue, usb.MaxValue), 0));
             if (controls.TryGetValue(AsiNative.HighSpeed, out AsiNative.ControlCaps speed) && speed.IsWritable != 0)
@@ -109,7 +109,7 @@ public sealed class AsiDriver : IZwoDriver
     {
         ArgumentNullException.ThrowIfNull(buffer);
         int id = OpenCamera(), pixels = region.Width * region.Height;
-        if (pixels == 0 || buffer.Length < pixels) throw new ZwoException("The frame buffer does not match the camera's region.");
+        if (pixels == 0 || buffer.Length < pixels) throw new ZwoException(Texts.Get("ZwoWrongBuffer"));
         long end = Environment.TickCount64 + (long)(timeout * 1000);
         while (!stop.IsCancellationRequested)
         {
@@ -142,8 +142,8 @@ public sealed class AsiDriver : IZwoDriver
     /// <param name="code">The code, not 0.</param>
     /// <returns>The error.</returns>
     internal static Exception ErrorFor(int code) => code == AsiNative.CameraRemoved
-        ? new CameraMissingException("The camera was unplugged, or another program is using it.")
-        : new ZwoException($"The ZWO camera reported error {code}.");
+        ? new CameraMissingException(Texts.Get("CameraUnplugged"))
+        : new ZwoException(Texts.Format("ZwoError", code));
 
     /// <summary>Runs something that may be the first use of ZWO's library.</summary>
     /// <typeparam name="T">The type of its result.</typeparam>
@@ -155,7 +155,7 @@ public sealed class AsiDriver : IZwoDriver
         try { return action(); }
         catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException)
         {
-            throw new ZwoException("ZWO's camera library, ASICamera2.dll, is missing or damaged. Unzip the app again into an empty folder.");
+            throw new ZwoException(Texts.Get("ZwoLibraryMissing"));
         }
     }
 
@@ -188,5 +188,5 @@ public sealed class AsiDriver : IZwoDriver
     /// <summary>The open camera.</summary>
     /// <returns>Its number.</returns>
     /// <exception cref="ZwoException">When no camera is open.</exception>
-    private int OpenCamera() => camera ?? throw new ZwoException("The camera is not open.");
+    private int OpenCamera() => camera ?? throw new ZwoException(Texts.Get("CameraNotOpen"));
 }

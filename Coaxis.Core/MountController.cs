@@ -77,9 +77,9 @@ public sealed class MountException : Exception, IEquatable<MountException>
     /// <returns>The message text.</returns>
     private static string MessageFor(MountErrorKind kind, string? detail) => kind switch
     {
-        MountErrorKind.NotConnected => "The mount is not connected.",
-        MountErrorKind.ConnectionFailed => $"Could not connect to SkyPortal: {detail}",
-        _ => $"The mount did not answer ({detail}).",
+        MountErrorKind.NotConnected => Texts.Get("MountNotConnected"),
+        MountErrorKind.ConnectionFailed => Texts.Format("MountConnectionFailed", detail),
+        _ => Texts.Format("MountTimeout", detail),
     };
 }
 

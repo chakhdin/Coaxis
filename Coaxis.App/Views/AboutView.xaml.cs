@@ -27,9 +27,9 @@ public sealed partial class AboutView : UserControl
         Add(links, Text(AboutContent.OpenSource, "SectionNote"), Text(AboutContent.Copyright, "SectionNote"));
         if (NightTheme.IsNight) Add(Text(AboutContent.NightNote, "SectionNote"));
 
-        Add(Text("Open Source and Other Software", "SectionTitle"));
+        Add(Text(Texts.Get("AboutSoftware"), "SectionTitle"));
         foreach (AboutCredit credit in AboutContent.Software) Add(Credit(credit));
-        Add(Text("Star Data", "SectionTitle"));
+        Add(Text(Texts.Get("AboutStarData"), "SectionTitle"));
         foreach (AboutCredit credit in AboutContent.Data) Add(Credit(credit));
     }
 
@@ -50,8 +50,8 @@ public sealed partial class AboutView : UserControl
         card.Children.Add(Text(credit.Use, "BodyText"));
         card.Children.Add(Text(credit.Notice, "SecondaryText"));
         var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        links.Children.Add(Link("Website", credit.Website, $"{credit.Name} website"));
-        if (credit.License is { } license) links.Children.Add(Link(license.Title, license.Url, $"{credit.Name} license: {license.Title}"));
+        links.Children.Add(Link(Texts.Get("AboutWebsite"), credit.Website, Texts.Format("AboutWebsiteOf", credit.Name)));
+        if (credit.License is { } license) links.Children.Add(Link(license.Title, license.Url, Texts.Format("AboutLicenseOf", credit.Name, license.Title)));
         card.Children.Add(links);
         return card;
     }

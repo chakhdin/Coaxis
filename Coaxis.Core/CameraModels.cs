@@ -30,7 +30,7 @@ public static class CameraLensExtensions
     /// <summary>Short title.</summary>
     /// <param name="lens">The lens.</param>
     /// <returns>"Wide (1×)" or "Telephoto".</returns>
-    public static string Title(this CameraLens lens) => lens == CameraLens.Wide ? "Wide (1\u00D7)" : "Telephoto";
+    public static string Title(this CameraLens lens) => lens == CameraLens.Wide ? Texts.Get("LensWide") : Texts.Get("LensTelephoto");
 }
 
 /// <summary>Manual camera settings for imaging a star through the eyepiece.</summary>

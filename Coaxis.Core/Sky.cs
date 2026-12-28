@@ -33,8 +33,9 @@ public readonly record struct GeoLocation
     /// <summary>"51.5° N, 0.1° W": one decimal each, invariant culture. NaN and infinity print as "nan" and "inf", as Swift's String(format:) does.</summary>
     [JsonIgnore]
     public string Text =>
-        $"{SkyMath.FormatFixed(Math.Abs(Latitude), 1)}° {(Latitude >= 0 ? "N" : "S")}, " +
-        $"{SkyMath.FormatFixed(Math.Abs(Longitude), 1)}° {(Longitude >= 0 ? "E" : "W")}";
+        Texts.Format("Location",
+            Latitude >= 0 ? Texts.Format("LatitudeNorth", SkyMath.FormatFixed(Math.Abs(Latitude), 1)) : Texts.Format("LatitudeSouth", SkyMath.FormatFixed(Math.Abs(Latitude), 1)),
+            Longitude >= 0 ? Texts.Format("LongitudeEast", SkyMath.FormatFixed(Math.Abs(Longitude), 1)) : Texts.Format("LongitudeWest", SkyMath.FormatFixed(Math.Abs(Longitude), 1)));
 }
 
 /// <summary>A place in the sky as seen from the ground, in degrees: azimuth from north toward east. JSON has the Swift shape.</summary>
@@ -57,9 +58,6 @@ public readonly record struct Horizontal
     [JsonRequired]
     public double Altitude { get; init; }
 
-    /// <summary>The eight compass points, in order from north.</summary>
-    private static readonly string[] Points = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-
     /// <summary>
     /// "NE" for 45 degrees. Swift traps converting NaN or infinity to an integer; here an azimuth that is not
     /// finite has no compass point and gives an empty string.
@@ -70,7 +68,7 @@ public readonly record struct Horizontal
         get
         {
             double n = SkyMath.Normalized(Azimuth);
-            return double.IsFinite(n) ? Points[(int)((n + 22.5) / 45) % 8] : "";
+            return double.IsFinite(n) ? Texts.Get("CompassPoints").Split('|')[(int)((n + 22.5) / 45) % 8] : "";
         }
     }
 }

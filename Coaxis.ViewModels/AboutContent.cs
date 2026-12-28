@@ -26,53 +26,53 @@ public static class AboutContent
     public static Uri Repository { get; } = new("https://github.com/chakhdin/Coaxis");
 
     /// <summary>What the app is for.</summary>
-    public static string Purpose => "Coaxis helps you collimate a Schmidt-Cassegrain telescope. It watches a defocused star through a camera, measures how far off the telescope is, and tells you which screw to turn, which way and how far.";
+    public static string Purpose => Texts.Get("AboutPurpose");
 
     /// <summary>That the project is open source.</summary>
-    public static string OpenSource => "Coaxis is open source, under the MIT License. You are welcome to read the code, report problems and contribute.";
+    public static string OpenSource => Texts.Get("AboutOpenSource");
 
     /// <summary>Whose work the app is.</summary>
-    public static string Copyright => "Copyright (c) 2026 David Mercer (Collimation Buddy) and chakhdin (Coaxis)";
+    public static string Copyright => Texts.Get("AboutCopyright");
 
     /// <summary>What to know before opening a link at night.</summary>
-    public static string NightNote => "Links open in the web browser, which is not red.";
+    public static string NightNote => Texts.Get("AboutNightNote");
 
     /// <summary>The app's documents and source code.</summary>
     public static IReadOnlyList<AboutLink> Links { get; } = new AboutLink[]
     {
-        new("Read Me", ProjectFile("README.md")),
-        new("Privacy Policy", ProjectFile("PRIVACY.md")),
-        new("Source Code on GitHub", Repository),
-        new("License", ProjectFile("LICENSE")),
+        new(Texts.Get("AboutReadMe"), ProjectFile("README.md")),
+        new(Texts.Get("AboutPrivacyPolicy"), ProjectFile("PRIVACY.md")),
+        new(Texts.Get("AboutSourceCode"), Repository),
+        new(Texts.Get("AboutLicense"), ProjectFile("LICENSE")),
     };
 
     /// <summary>Software in the Windows app that others made.</summary>
     public static IReadOnlyList<AboutCredit> Software { get; } = new AboutCredit[]
     {
-        new("Collimation Buddy", "The app that Coaxis is based on.", "Copyright (c) 2026 David Mercer",
+        new(Texts.Get("AboutBuddyName"), Texts.Get("AboutBuddyUse"), Texts.Get("AboutBuddyNotice"),
             new("https://github.com/dewmercer/CollimationBuddy"),
-            new("MIT License", new("https://github.com/dewmercer/CollimationBuddy/blob/main/LICENSE"))),
-        new(".NET", "Runs the app.", "Copyright (c) .NET Foundation and Contributors. All rights reserved.",
+            new(Texts.Get("AboutMitLicense"), new("https://github.com/dewmercer/CollimationBuddy/blob/main/LICENSE"))),
+        new(Texts.Get("AboutDotNetName"), Texts.Get("AboutDotNetUse"), Texts.Get("AboutDotNetNotice"),
             new("https://github.com/dotnet/runtime"),
-            new("MIT License", new("https://github.com/dotnet/runtime/blob/main/LICENSE.TXT"))),
-        new(".NET Community Toolkit", "Connects the app's screens to its workings (CommunityToolkit.Mvvm).",
-            "Copyright (c) .NET Foundation and Contributors. All rights reserved.",
+            new(Texts.Get("AboutMitLicense"), new("https://github.com/dotnet/runtime/blob/main/LICENSE.TXT"))),
+        new(Texts.Get("AboutToolkitName"), Texts.Get("AboutToolkitUse"),
+            Texts.Get("AboutDotNetNotice"),
             new("https://github.com/CommunityToolkit/dotnet"),
-            new("MIT License", new("https://github.com/CommunityToolkit/dotnet/blob/main/License.md"))),
-        new("Windows App SDK", "Draws the app's windows and controls.", "Copyright (c) Microsoft Corporation. All rights reserved.",
+            new(Texts.Get("AboutMitLicense"), new("https://github.com/CommunityToolkit/dotnet/blob/main/License.md"))),
+        new(Texts.Get("AboutWindowsAppSdkName"), Texts.Get("AboutWindowsAppSdkUse"), Texts.Get("AboutWindowsAppSdkNotice"),
             new("https://github.com/microsoft/WindowsAppSDK"),
-            new("Microsoft Software License Terms", new("https://www.nuget.org/packages/Microsoft.WindowsAppSDK/1.8.260921001/License"))),
-        new("ZWO ASI Camera SDK", "Drives ZWO cameras. Its license is also in the app's Licenses folder.",
-            "Copyright (c) 2015, ZWO Company. All rights reserved.", new("https://www.zwoastro.com"),
-            new("MIT License", ProjectFile("Vendor/ZWO/LICENSE.txt"))),
+            new(Texts.Get("AboutMicrosoftLicense"), new("https://www.nuget.org/packages/Microsoft.WindowsAppSDK/1.8.260921001/License"))),
+        new(Texts.Get("AboutZwoName"), Texts.Get("AboutZwoUse"),
+            Texts.Get("AboutZwoNotice"), new("https://www.zwoastro.com"),
+            new(Texts.Get("AboutMitLicense"), ProjectFile("Vendor/ZWO/LICENSE.txt"))),
     };
 
     /// <summary>Data that others made.</summary>
     public static IReadOnlyList<AboutCredit> Data { get; } = new AboutCredit[]
     {
-        new("Hipparcos Catalogue",
-            "The positions and brightness of the stars in Find a Star to Collimate On, obtained through the VizieR service of the CDS, Strasbourg, France.",
-            "ESA, 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200", new("https://www.cosmos.esa.int/web/hipparcos"), null),
+        new(Texts.Get("AboutHipparcosName"),
+            Texts.Get("AboutHipparcosUse"),
+            Texts.Get("AboutHipparcosNotice"), new("https://www.cosmos.esa.int/web/hipparcos"), null),
     };
 
     /// <summary>The page of a file in the project.</summary>

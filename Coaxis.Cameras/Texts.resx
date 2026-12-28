@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coaxis.Cameras/Texts.resx -->
+<!-- Purpose: -->
+<!--   The texts the user sees that come from the camera drivers. -->
+<!-- Copyright (c) 2026 David Mercer -->
+<!-- SPDX-License-Identifier: MIT -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="NoCamera" xml:space="preserve">
+    <value>No camera found. Plug in a ZWO or USB camera, or turn on Simulated Star in Settings.</value>
+  </data>
+  <data name="TwoProblems" xml:space="preserve">
+    <value>{0} {1}</value>
+    <comment>Two whole sentences, each about one problem.</comment>
+  </data>
+  <data name="CameraNotRunning" xml:space="preserve">
+    <value>The camera is not running.</value>
+  </data>
+  <data name="CameraStoppedSending" xml:space="preserve">
+    <value>The camera stopped sending pictures. Unplug it and plug it in again.</value>
+  </data>
+  <data name="ZwoNoControls" xml:space="preserve">
+    <value>This camera's exposure and gain cannot be set.</value>
+  </data>
+  <data name="ZwoWrongBuffer" xml:space="preserve">
+    <value>The frame buffer does not match the camera's region.</value>
+  </data>
+  <data name="CameraUnplugged" xml:space="preserve">
+    <value>The camera was unplugged, or another program is using it.</value>
+  </data>
+  <data name="ZwoLibraryMissing" xml:space="preserve">
+    <value>ZWO's camera library, ASICamera2.dll, is missing or damaged. Unzip the app again into an empty folder.</value>
+  </data>
+  <data name="CameraNotOpen" xml:space="preserve">
+    <value>The camera is not open.</value>
+  </data>
+  <data name="ZwoError" xml:space="preserve">
+    <value>The ZWO camera reported error {0}.</value>
+  </data>
+</root>

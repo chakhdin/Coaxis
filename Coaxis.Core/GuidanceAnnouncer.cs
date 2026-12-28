@@ -155,15 +155,17 @@ public sealed class GuidanceAnnouncer
         {
             // The wizard ended: finished after measuring the last screw, or cancelled.
             return previous is { Kind: CalibrationPhaseKind.MeasuringResponse, Screw: ScrewID.C } && g.IsCalibrated
-                ? "Calibration complete."
+                ? Texts.Get("SpokenCalibrationComplete")
                 : null;
         }
         return g.CalibrationPhase.Kind switch
         {
-            CalibrationPhaseKind.MeasuringBaseline => "Calibrating the screws. Hold steady while the pattern is measured.",
+            CalibrationPhaseKind.MeasuringBaseline => Texts.Get("SpokenCalibrating"),
             CalibrationPhaseKind.AwaitingTurn =>
-                $"Tighten screw {g.CalibrationPhase.Screw!.Value.Label()} by {ScrewInstruction.SpokenTurns(g.CalibrationStep)}, then {(ConfirmsByVoice ? "say" : "tap")} Done.",
-            CalibrationPhaseKind.Failed => $"Calibration failed. {g.CalibrationPhase.Message}",
+                ConfirmsByVoice
+                    ? Texts.Format("SpokenTightenThenSay", g.CalibrationPhase.Screw!.Value.Label(), ScrewInstruction.SpokenTurns(g.CalibrationStep))
+                    : Texts.Format("SpokenTightenThenTap", g.CalibrationPhase.Screw!.Value.Label(), ScrewInstruction.SpokenTurns(g.CalibrationStep)),
+            CalibrationPhaseKind.Failed => Texts.Format("SpokenCalibrationFailed", g.CalibrationPhase.Message),
             _ => null,
         };
     }
@@ -178,8 +180,8 @@ public sealed class GuidanceAnnouncer
         if (!g.IsCollimated || g.CalibrationPhase is not null) return null;
         ForgetInstruction(); // if it drifts off again, say the next instruction afresh
         return g.Mode == AnalysisMode.Coarse
-            ? "Collimated. For the final touch, focus close to the star and switch to Fine mode."
-            : "Collimated. The rings are even.";
+            ? Texts.Get("SpokenCollimatedCoarse")
+            : Texts.Get("SpokenCollimatedFine");
     }
 
     /// <summary>Speaks when the calibration may no longer fit.</summary>
@@ -192,8 +194,8 @@ public sealed class GuidanceAnnouncer
         ForgetInstruction(); // say the instruction afresh when it comes back
         return doubt switch
         {
-            CalibrationDoubt.MayHaveMoved => "Has the phone or camera moved since you calibrated the screws? Answer on the screen.",
-            CalibrationDoubt.GotWorse => "The reading got worse. If you turned the screw as shown, calibrate the screws again.",
+            CalibrationDoubt.MayHaveMoved => Texts.Get("SpokenMayHaveMoved"),
+            CalibrationDoubt.GotWorse => Texts.Get("SpokenGotWorse"),
             _ => null,
         };
     }
@@ -224,7 +226,7 @@ public sealed class GuidanceAnnouncer
         if (!guiding || starLostSaid || time - since < Tuning.StarLostSeconds) return null;
         starLostSaid = true;
         ForgetInstruction(); // repeat the instruction once the star is back
-        return "Lost the star. Recenter it.";
+        return Texts.Get("SpokenStarLost");
     }
 
     /// <summary>Speaks the first instruction once it has settled.</summary>
@@ -263,8 +265,12 @@ public sealed class GuidanceAnnouncer
     /// <returns>For example "Screw B, tighten a quarter turn."; a turn over half adds advice to do about half.</returns>
     internal static string Phrase(ScrewInstruction step)
     {
-        string s = $"Screw {step.Screw.Label()}, {(step.Tighten ? "tighten" : "loosen")} {ScrewInstruction.SpokenTurns(step.Turns)}.";
-        if (Math.Abs(step.Turns) > 0.5) s += " That's a big correction. Do about half, then check again.";
-        return s;
+        string screw = step.Screw.Label(), amount = ScrewInstruction.SpokenTurns(step.Turns);
+        bool isBig = Math.Abs(step.Turns) > 0.5;
+        if (step.Tighten)
+            return isBig ? Texts.Format("SpokenTightenBig", screw, amount)
+                : Texts.Format("SpokenTighten", screw, amount);
+        return isBig ? Texts.Format("SpokenLoosenBig", screw, amount)
+            : Texts.Format("SpokenLoosen", screw, amount);
     }
 }

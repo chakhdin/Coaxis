@@ -19,7 +19,7 @@ namespace Coaxis.ViewModels;
 public sealed class WifiConnector(Func<IReadOnlyList<(IPAddress Address, int PrefixLength)>>? addresses = null)
 {
     /// <summary>What the user is told when no Wi-Fi adapter has an address.</summary>
-    private const string NoWifi = "Wi-Fi is off or not connected. Join the SkyPortal WiFi, then connect again.";
+    private static string NoWifi => Texts.Get("NoWifi");
 
     /// <summary>With several adapters, how long each may take, so that a dead one leaves time for the next.</summary>
     private static readonly TimeSpan PerAdapter = TimeSpan.FromSeconds(2.5);

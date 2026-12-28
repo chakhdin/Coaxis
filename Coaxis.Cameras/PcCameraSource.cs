@@ -18,7 +18,7 @@ namespace Coaxis.Cameras;
 public sealed class PcCameraSource(Func<bool> hasZwo, IFrameSource zwo, IFrameSource usb) : IFrameSource, ICameraErrorReporting
 {
     /// <summary>What the user is told when there is no camera of any kind.</summary>
-    public const string NoCamera = "No camera found. Plug in a ZWO or USB camera, or turn on Simulated Star in Settings.";
+    public static string NoCamera => Texts.Get("NoCamera");
 
     /// <summary>The camera started last, or null before any start.</summary>
     private volatile IFrameSource? active;
@@ -39,14 +39,14 @@ public sealed class PcCameraSource(Func<bool> hasZwo, IFrameSource zwo, IFrameSo
         catch (ZwoException e) { problem = e; } // a USB camera works without ZWO's library
         active = chosen;
         try { return await chosen.StartAsync(settings, cancellationToken).ConfigureAwait(false); }
-        catch (CameraMissingException e) when (problem is not null) { throw new CameraMissingException($"{e.Message} {problem.Message}"); }
+        catch (CameraMissingException e) when (problem is not null) { throw new CameraMissingException(Texts.Format("TwoProblems", e.Message, problem.Message)); }
     }
 
     /// <inheritdoc/>
     public Task<(CameraSettings Settings, CameraCapabilities Capabilities)> ApplyAsync(
         CameraSettings settings, CancellationToken cancellationToken = default) =>
         active?.ApplyAsync(settings, cancellationToken)
-        ?? Task.FromException<(CameraSettings, CameraCapabilities)>(new CameraMissingException("The camera is not running."));
+        ?? Task.FromException<(CameraSettings, CameraCapabilities)>(new CameraMissingException(Texts.Get("CameraNotRunning")));
 
     /// <inheritdoc/>
     public Task StopAsync() => active?.StopAsync() ?? Task.CompletedTask;

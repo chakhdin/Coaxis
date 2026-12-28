@@ -11,9 +11,31 @@ Spec: `.scratch/coaxis/spec.md`.
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** needs-verification
 
-- [ ] A test fails when a resource key used by the code is missing or a resource is unused.
-- [ ] Existing tests pass with unchanged expected wording.
-- [ ] The coding standards state where texts live and how to add one.
+- [x] A test fails when a resource key used by the code is missing or a resource is unused.
+- [x] Existing tests pass with unchanged expected wording.
+- [x] The coding standards state where texts live and how to add one.
 - [ ] Needs manual verification: every page of the app shows its texts.
+
+## Comments
+
+28/12/2026, closed:
+Every text the user sees, hears or gets from a screen reader now comes from a Texts.resx in its project: Core, Cameras, ViewModels and App. English only; the wording is unchanged.
+
+Key decisions:
+- Code reads a text with Texts.Get("Key") or Texts.Format("Key", values). XAML uses {local:ResourceText Key=Key}, a markup extension that is meant to work inside DataTemplates too. A missing key shows the key instead of stopping the app.
+- Joined pieces became whole sentences with placeholders: tolerance, sleep and unreadable-settings messages, spoken instructions, singular and plural.
+- The mount's protocol log, the help, the About content, and star and constellation names are included. Left in the code: the developer's report on recordings, protocol command names, developer exception details, the crash file, and the words voice recognition listens for.
+- The button over the picture no longer compares its shown text; the mount panel gives its screen-reader name.
+- TextsTests (Coaxis.Core.Tests) reads the source of all four projects. It fails on a key without a text, an unused text, a key that is not a literal, and a literal text in XAML. Each was tried with a deliberate mistake, except the non-literal key, which it reported on a real call.
+- CODING_STANDARDS.md has a Texts section: where texts live and how to add one.
+
+Checked on Linux: the solution builds and all tests outside WindowsOnly pass. With the resource values put back, the XAML, help and About wording equals the original. The C# of Coaxis.App was compiled against the Windows references without the XAML step; its XAML has not been compiled and the app has not been run.
+
+Needs manual verification:
+- Every page shows its texts, and no key names such as MountConnect: main page (wide and narrow window), Mount, Camera, Settings, Stars, History (with a session opened), How to Collimate and About.
+- Texts inside lists: Apply on a screw step (simulated star), Sync and Go in Stars, Before, After and Delete in History.
+- Window title Coaxis, and the dialogs for a new profile, deleting a profile and closing while the mount may move.
+- The altitude steppers in Stars show a degree sign.
+- Narrator reads the arrows, Stop, Recenter and the steppers' buttons.

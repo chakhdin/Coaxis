@@ -61,7 +61,7 @@ public sealed partial class GuidanceView : UserControl
         var button = (Button)sender;
         button.Visibility = Show.If(Guidance.CanApply);
         if (button.DataContext is ScrewStep step)
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"Apply to {step.Title}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, Texts.Format("GuidanceApplyTo", step.Title));
     }
 
     /// <summary>Turns the simulated screw.</summary>

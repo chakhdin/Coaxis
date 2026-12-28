@@ -27,7 +27,7 @@ public static class MountAxisExtensions
     /// <summary>Short label.</summary>
     /// <param name="axis">The axis.</param>
     /// <returns>"AZ" or "ALT".</returns>
-    public static string ShortName(this MountAxis axis) => axis == MountAxis.Azimuth ? "AZ" : "ALT";
+    public static string ShortName(this MountAxis axis) => axis == MountAxis.Azimuth ? Texts.Get("AxisAzimuthShort") : Texts.Get("AxisAltitudeShort");
 }
 
 /// <summary>Direction of motion along an axis; the integer raw value is 1 or -1, as in Swift.</summary>

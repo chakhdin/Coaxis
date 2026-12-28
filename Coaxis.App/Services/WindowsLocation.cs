@@ -14,11 +14,10 @@ namespace Coaxis.App.Services;
 internal sealed class WindowsLocation : ILocationProvider
 {
     /// <summary>Shown when Windows does not allow it.</summary>
-    private const string Refused =
-        "Windows does not let this app use your location. Turn on Location services, and access for desktop apps, in Windows Settings > Privacy & security > Location.";
+    private static string Refused => Texts.Get("LocationRefused");
 
     /// <summary>Shown when Windows does not know.</summary>
-    private const string Unknown = "Windows could not find this PC's location. Check that Wi-Fi is on, then try again.";
+    private static string Unknown => Texts.Get("LocationUnknown");
 
     /// <inheritdoc/>
     public async Task<(GeoLocation? Location, string? Problem)> RequestAsync(CancellationToken cancellationToken)

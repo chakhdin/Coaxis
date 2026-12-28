@@ -59,8 +59,8 @@ public partial class App : Application
         {
             if (window is null) Exit(); // or it would run on, unseen
             else
-                await window.CloseAfterErrorAsync("Coaxis had a problem and has to close."
-                    + (file is null ? "" : $" The details are in {file}."));
+                await window.CloseAfterErrorAsync(file is null ? Texts.Get("Crash")
+                    : Texts.Format("CrashDetails", file));
         }
         catch (Exception e) when (e is not OutOfMemoryException) { Exit(); }
     }

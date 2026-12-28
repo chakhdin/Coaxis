@@ -76,6 +76,6 @@ public sealed partial class JogOverlay : Canvas
         Visibility = Show.If(mount.IsConnected);
         recenter.Visibility = Show.If(mount.IsCalibrated);
         recenter.Content = mount.RecenterOrStopTitle;
-        AutomationProperties.SetName(recenter, mount.RecenterOrStopTitle == "Stop" ? "Stop recentering" : "Recenter star");
+        AutomationProperties.SetName(recenter, mount.RecenterOrStopName);
     }
 }

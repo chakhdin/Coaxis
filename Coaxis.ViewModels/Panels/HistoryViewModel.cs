@@ -26,10 +26,10 @@ public sealed record HistoryRow(SessionLogEntry Entry)
     public string DateAndTime => Entry.Started.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
     /// <summary>"Coarse 12.3% → 1.1%".</summary>
-    public string Readings => Entry.After is { } after ? $"{Before} → {Display.Percent(after.Error)}" : Before;
+    public string Readings => Entry.After is { } after ? Texts.Format("HistoryReadings", Before, Display.Percent(after.Error)) : Before;
 
     /// <summary>How long it took, or "not collimated".</summary>
-    public string Status => Entry.CollimatedAt is { } done ? $"✓ {Display.Minutes((done - Entry.Started).TotalSeconds)}" : "not collimated";
+    public string Status => Entry.CollimatedAt is { } done ? Texts.Format("HistoryCollimated", Display.Minutes((done - Entry.Started).TotalSeconds)) : Texts.Get("HistoryNotCollimated");
 
     /// <summary>The first reading.</summary>
     public string Before => TextOf(Entry.Before);
@@ -46,24 +46,30 @@ public sealed record HistoryRow(SessionLogEntry Entry)
     /// <summary>A mode's name.</summary>
     /// <param name="mode">The mode.</param>
     /// <returns>"Coarse" or "Fine".</returns>
-    internal static string TitleOf(AnalysisMode mode) => mode == AnalysisMode.Coarse ? "Coarse" : "Fine";
+    internal static string TitleOf(AnalysisMode mode) => mode == AnalysisMode.Coarse ? Texts.Get("ModeCoarse") : Texts.Get("ModeFine");
 
     /// <summary>A reading's text.</summary>
     /// <param name="reading">The reading.</param>
     /// <returns>"Coarse 12.3%".</returns>
-    private static string TextOf(LoggedReading reading) => $"{TitleOf(reading.Mode)} {Display.Percent(reading.Error)}";
+    private static string TextOf(LoggedReading reading) => Texts.Format("HistoryReading", TitleOf(reading.Mode), Display.Percent(reading.Error));
 
     /// <summary>A reading's seeing.</summary>
     /// <param name="reading">The reading.</param>
     /// <returns>"Seeing fair", or null.</returns>
-    private static string? SeeingOf(LoggedReading reading) => reading.Seeing is { } s ? $"Seeing {s.Title().ToLowerInvariant()}" : null;
+    private static string? SeeingOf(LoggedReading reading) => reading.Seeing switch
+    {
+        null => null,
+        SeeingRating.Good => Texts.Get("HistorySeeingGood"),
+        SeeingRating.Fair => Texts.Get("HistorySeeingFair"),
+        _ => Texts.Get("HistorySeeingPoor"),
+    };
 }
 
 /// <summary>The history of the telescope in use.</summary>
 public sealed class HistoryViewModel : PanelViewModel
 {
     /// <summary>The chart's title.</summary>
-    public const string ChartTitle = "Error on Arrival (Coarse)";
+    public static string ChartTitle => Texts.Get("HistoryChartTitle");
 
     /// <summary>Goes up with every load, so that a late answer to an older one is dropped.</summary>
     private int loads;
@@ -140,8 +146,8 @@ public sealed class HistoryViewModel : PanelViewModel
             Rows = entries.Select(e => new HistoryRow(e)).ToArray();
             Chart = ChartOf(entries);
         }
-        Message = entries is null ? "Couldn't load the history."
-            : entries.Count == 0 ? "No sessions yet. Each time you collimate this telescope, the app records how far off it was when you started."
+        Message = entries is null ? Texts.Get("HistoryLoadFailed")
+            : entries.Count == 0 ? Texts.Get("HistoryEmpty")
             : null;
         Refresh();
     }

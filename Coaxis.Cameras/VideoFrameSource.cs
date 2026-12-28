@@ -73,7 +73,7 @@ public sealed class VideoFrameSource(IVideoDriver driver, TimeSpan? silence = nu
         await lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (run is not { IsOpen: true, Error: null } current) throw new CameraMissingException("The camera is not running.");
+            if (run is not { IsOpen: true, Error: null } current) throw new CameraMissingException(Texts.Get("CameraNotRunning"));
             CameraCapabilities can = CapabilitiesOf(current.Info!);
             return (Use(current, can.Clamped(settings)), can);
         }
@@ -225,7 +225,7 @@ public sealed class VideoFrameSource(IVideoDriver driver, TimeSpan? silence = nu
             lock (gate)
             {
                 if (hasEnded) return;
-                watch = new Timer(_ => Fail(new CameraMissingException("The camera stopped sending pictures. Unplug it and plug it in again.")),
+                watch = new Timer(_ => Fail(new CameraMissingException(Texts.Get("CameraStoppedSending"))),
                     null, silence, Timeout.InfiniteTimeSpan);
             }
         }

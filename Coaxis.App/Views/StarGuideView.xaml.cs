@@ -53,22 +53,22 @@ public sealed partial class StarGuideView : UserControl
     /// <summary>A star's Sync button is on screen.</summary>
     /// <param name="sender">The button.</param>
     /// <param name="e">Unused.</param>
-    private void OnSyncLoaded(object sender, RoutedEventArgs e) => Use((Button)sender, Guide.SyncCommand, "Sync on");
+    private void OnSyncLoaded(object sender, RoutedEventArgs e) => Use((Button)sender, Guide.SyncCommand, star => Texts.Format("StarsSyncOn", star));
 
     /// <summary>A star's Go button is on screen.</summary>
     /// <param name="sender">The button.</param>
     /// <param name="e">Unused.</param>
-    private void OnGoLoaded(object sender, RoutedEventArgs e) => Use((Button)sender, Guide.GoCommand, "Slew to");
+    private void OnGoLoaded(object sender, RoutedEventArgs e) => Use((Button)sender, Guide.GoCommand, star => Texts.Format("StarsSlewTo", star));
 
     /// <summary>Connects a button of a star.</summary>
     /// <param name="button">The button.</param>
     /// <param name="command">What it does.</param>
-    /// <param name="what">What a screen reader says before the star's name.</param>
-    private static void Use(Button button, System.Windows.Input.ICommand command, string what)
+    /// <param name="spoken">What a screen reader says, given the star's name.</param>
+    private static void Use(Button button, System.Windows.Input.ICommand command, Func<string, string> spoken)
     {
         if (button.DataContext is not StarRow star) return;
         button.CommandParameter = star.Name;
         button.Command = command;
-        AutomationProperties.SetName(button, $"{what} {star.Name}");
+        AutomationProperties.SetName(button, spoken(star.Name));
     }
 }

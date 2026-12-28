@@ -58,7 +58,7 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
         ArgumentNullException.ThrowIfNull(settings);
         lock (gate)
         {
-            if (info is null) return Task.FromException<(CameraSettings, CameraCapabilities)>(new CameraMissingException("The camera is not running."));
+            if (info is null) return Task.FromException<(CameraSettings, CameraCapabilities)>(new CameraMissingException(Texts.Get("CameraNotRunning")));
             CameraCapabilities can = CapabilitiesOf(info);
             CameraSettings applied = Snapped(can.Clamped(settings));
             capture?.Queue(RegionFor(applied), ExposureFor(applied));

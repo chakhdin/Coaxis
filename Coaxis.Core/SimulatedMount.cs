@@ -135,18 +135,18 @@ public sealed class SimulatedMount : IMountController
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
         {
-            if (!answering) throw MountException.ConnectionFailed("timed out");
+            if (!answering) throw MountException.ConnectionFailed(Texts.Get("SimulatedTimeout"));
             if (failingConnects > 0)
             {
                 failingConnects--;
-                Note("Simulated mount: connection refused");
-                throw MountException.ConnectionFailed("simulated failure");
+                Note(Texts.Get("LogSimulatedRefused"));
+                throw MountException.ConnectionFailed(Texts.Get("SimulatedFailure"));
             }
             connected = true;
             // Deviation from Swift: a fresh connection starts at rest, even if a command that raced a disconnect left motion behind.
             ClearMotion();
             lastUpdate = clock.Now;
-            Note("Simulated mount connected");
+            Note(Texts.Get("LogSimulatedConnected"));
             if (tickInterval is double interval && tickerCancel is null)
             {
                 tickerCancel = new CancellationTokenSource();
@@ -154,7 +154,7 @@ public sealed class SimulatedMount : IMountController
                 _ = Task.Run(() => TickLoopAsync(interval, token));
             }
         }
-        return Task.FromResult("Simulated");
+        return Task.FromResult(Texts.Get("SimulatedMountName"));
     }
 
     /// <inheritdoc/>
@@ -168,7 +168,7 @@ public sealed class SimulatedMount : IMountController
             ClearMotion();
             tickerCancel?.Cancel();
             tickerCancel = null;
-            Note("Simulated mount disconnected");
+            Note(Texts.Get("LogSimulatedDisconnected"));
         }
     }
 
@@ -188,8 +188,9 @@ public sealed class SimulatedMount : IMountController
             int i = (int)axis;
             gotoTargets[i] = null;
             rates[i] = rate == 0 ? 0 : SlewRate.Speed(rate) * (int)direction;
-            string what = rate == 0 ? "stop" : $"{(direction == MoveDirection.Positive ? "+" : "\u2212")} rate {rate.ToString(CultureInfo.InvariantCulture)}";
-            Note($"{axis.ShortName()} {what}");
+            Note(rate == 0 ? Texts.Format("LogAxisStop", axis.ShortName())
+                : direction == MoveDirection.Positive ? Texts.Format("LogAxisForward", axis.ShortName(), rate)
+                : Texts.Format("LogAxisBackward", axis.ShortName(), rate));
         });
     }
 
@@ -205,7 +206,7 @@ public sealed class SimulatedMount : IMountController
         lock (gate)
         {
             ClearMotion();
-            Note("Stop all");
+            Note(Texts.Get("LogStopAll"));
         }
         return true;
     }
@@ -217,7 +218,7 @@ public sealed class SimulatedMount : IMountController
         lock (gate)
         {
             if (!connected) throw MountException.NotConnected();
-            Note("Tracking off");
+            Note(Texts.Get("LogTrackingOff"));
         }
         return Task.CompletedTask;
     }
@@ -254,7 +255,7 @@ public sealed class SimulatedMount : IMountController
             int i = (int)axis;
             rates[i] = 0;
             gotoTargets[i] = double.IsFinite(position) ? position * FullTurn : null;
-            Note($"{axis.ShortName()} goto {position.ToString("F4", CultureInfo.InvariantCulture)}");
+            Note(Texts.Format("LogAxisGoto", axis.ShortName(), position));
         });
     }
 
@@ -274,7 +275,7 @@ public sealed class SimulatedMount : IMountController
         lock (gate)
         {
             if (!connected) throw MountException.NotConnected();
-            if (!answering) throw MountException.Timeout("ping");
+            if (!answering) throw MountException.Timeout(Texts.Get("SimulatedPing"));
         }
         return Task.CompletedTask;
     }
@@ -301,8 +302,8 @@ public sealed class SimulatedMount : IMountController
         {
             connected = false;
             ClearMotion();
-            Note("Simulated mount: connection lost");
-            lost.Publish("Simulated connection loss");
+            Note(Texts.Get("LogSimulatedLost"));
+            lost.Publish(Texts.Get("SimulatedLoss"));
         }
     }
 

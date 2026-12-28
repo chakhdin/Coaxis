@@ -33,14 +33,14 @@ public static class ObservingModeExtensions
     /// <summary>Short title.</summary>
     /// <param name="mode">The mode.</param>
     /// <returns>"Night" or "Day".</returns>
-    public static string Title(this ObservingMode mode) => mode == ObservingMode.Night ? "Night" : "Day";
+    public static string Title(this ObservingMode mode) => mode == ObservingMode.Night ? Texts.Get("ObservingNight") : Texts.Get("ObservingDay");
 
     /// <summary>One-sentence description.</summary>
     /// <param name="mode">The mode.</param>
     /// <returns>The summary text.</returns>
     public static string Summary(this ObservingMode mode) => mode == ObservingMode.Night
-        ? "Real star at night. Red display preserves your night vision."
-        : "Artificial star, usually in daylight. Full-color, high-contrast display.";
+        ? Texts.Get("ObservingNightSummary")
+        : Texts.Get("ObservingDaySummary");
 
     /// <summary>SF Symbols name used on Apple platforms; kept so the same data can drive any UI.</summary>
     /// <param name="mode">The mode.</param>
@@ -55,5 +55,5 @@ public static class ObservingModeExtensions
     /// <summary>What the day/night button does.</summary>
     /// <param name="mode">The current mode.</param>
     /// <returns>"Switch to Day" or "Switch to Night".</returns>
-    public static string SwitchTitle(this ObservingMode mode) => $"Switch to {mode.Other().Title()}";
+    public static string SwitchTitle(this ObservingMode mode) => mode == ObservingMode.Night ? Texts.Get("ObservingSwitchToDay") : Texts.Get("ObservingSwitchToNight");
 }

@@ -23,7 +23,7 @@
         <local:JogButton x:Name="Up" Grid.Column="1" />
         <local:JogButton x:Name="Left" Grid.Row="1" />
         <Button x:Name="Stop" Grid.Row="1" Grid.Column="1" Width="56" Height="56" Padding="0" CornerRadius="28"
-                BorderBrush="{ThemeResource AppDanger}" BorderThickness="2" AutomationProperties.Name="Stop mount">
+                BorderBrush="{ThemeResource AppDanger}" BorderThickness="2" AutomationProperties.Name="{local:ResourceText Key=JogPadStopMount}">
             <FontIcon Glyph="&#xE71A;" FontSize="18" />
         </Button>
         <local:JogButton x:Name="Right" Grid.Row="1" Grid.Column="2" />

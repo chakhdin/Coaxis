@@ -58,7 +58,7 @@ public sealed partial class ScopeSession
         {
             if (request != recordingRequest) return;
             wantsRecording = false;
-            StatusMessage = $"Could not start recording: {e.Message}";
+            StatusMessage = Texts.Format("RecordingFailed", e.Message);
         }
     }
 

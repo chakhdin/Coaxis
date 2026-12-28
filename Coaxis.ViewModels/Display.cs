@@ -18,7 +18,7 @@ public static class Display
     /// <summary>An error as a percentage, "3.4%".</summary>
     /// <param name="error">A fraction.</param>
     /// <returns>The text.</returns>
-    public static string Percent(double error) => Number(error * 100, 1, "%");
+    public static string Percent(double error) => Number(error * 100, 1, Texts.Get("Percent"));
 
     /// <summary>The measurement as the readout shows it: a percentage in Coarse, a plain number in Fine.</summary>
     /// <param name="mode">The mode it was measured in.</param>
@@ -32,14 +32,15 @@ public static class Display
     public static string Exposure(double seconds)
     {
         if (!(seconds > 0) || !double.IsFinite(1 / seconds)) return None;
-        return seconds >= 0.3 ? Number(seconds, 1, " s") : $"1/{Number(Math.Round(1 / seconds, MidpointRounding.AwayFromZero), 0)} s";
+        return seconds >= 0.3 ? Number(seconds, 1, Texts.Get("ExposureSeconds"))
+            : Number(Math.Round(1 / seconds, MidpointRounding.AwayFromZero), 0, Texts.Get("ExposureFraction"));
     }
 
     /// <summary>A length of time in whole minutes, at least one.</summary>
     /// <param name="seconds">The time.</param>
     /// <returns>"12 min".</returns>
     public static string Minutes(double seconds) =>
-        double.IsFinite(seconds) ? Number(Math.Max(1, Math.Round(seconds / 60, MidpointRounding.AwayFromZero)), 0, " min") : None;
+        double.IsFinite(seconds) ? Number(Math.Max(1, Math.Round(seconds / 60, MidpointRounding.AwayFromZero)), 0, Texts.Get("Minutes")) : None;
 
     /// <summary>A line of the mount's protocol log, with its local time.</summary>
     /// <param name="entry">The line.</param>
@@ -61,8 +62,8 @@ public static class Display
     /// <summary>A number with a fixed count of decimals.</summary>
     /// <param name="value">The number.</param>
     /// <param name="decimals">Decimals.</param>
-    /// <param name="unit">Added after it.</param>
+    /// <param name="format">The text around it, with {0} for the number; null for the number alone.</param>
     /// <returns>The text; a dash alone when the value is not finite.</returns>
-    internal static string Number(double value, int decimals, string unit = "") =>
-        double.IsFinite(value) ? value.ToString("F" + decimals, CultureInfo.InvariantCulture) + unit : None;
+    internal static string Number(double value, int decimals, string? format = null) =>
+        double.IsFinite(value) ? string.Format(CultureInfo.InvariantCulture, format ?? "{0}", value.ToString("F" + decimals, CultureInfo.InvariantCulture)) : None;
 }

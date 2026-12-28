@@ -70,7 +70,13 @@ public sealed partial class JogButton : Button
             FontSize = size / 3,
             Glyph = way switch { JogDirection.Up => "\uE74A", JogDirection.Down => "\uE74B", JogDirection.Left => "\uE72B", _ => "\uE72A" },
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"Move star {way.ToString().ToLowerInvariant()}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, way switch
+        {
+            JogDirection.Up => Texts.Get("JogUp"),
+            JogDirection.Down => Texts.Get("JogDown"),
+            JogDirection.Left => Texts.Get("JogLeft"),
+            _ => Texts.Get("JogRight"),
+        });
     }
 
     /// <summary>Ends the move, also when the button is still down: a dialog opens or the window loses the focus.</summary>

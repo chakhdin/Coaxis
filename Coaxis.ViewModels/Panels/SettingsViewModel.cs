@@ -13,22 +13,22 @@ namespace Coaxis.ViewModels.Panels;
 public sealed class SettingsViewModel : PanelViewModel
 {
     /// <summary>Explains profiles.</summary>
-    public const string ProfileText = "Calibrations, image orientation, camera and mount calibration are saved separately for each profile.";
+    public static string ProfileText => Texts.Get("SettingsNoteProfile");
 
     /// <summary>Asks for a new profile's name.</summary>
-    public const string NewProfileText = "Name the telescope. The new profile starts uncalibrated.";
+    public static string NewProfileText => Texts.Get("SettingsNoteNewProfile");
 
     /// <summary>Warns before deleting a profile.</summary>
-    public const string DeleteText = "Its calibrations and history will be lost.";
+    public static string DeleteText => Texts.Get("SettingsNoteDelete");
 
     /// <summary>Explains the mount settings.</summary>
-    public const string MountText = "Backlash is slack in the mount's gears: after a change of direction, the motor turns a little before the telescope follows. With this on, Calibrate Mount measures it, and the app's own moves make up for it. Calibrate the mount again after turning this on. The arrows are not changed.";
+    public static string MountText => Texts.Get("SettingsNoteMount");
 
     /// <summary>Explains the picture settings.</summary>
-    public const string DisplayText = "Rotate and flip the camera image to match what you see at the eyepiece (a star diagonal mirrors it). Calibrations follow. Zoomed Star shows an enlarged view of the star in the corner of the image.";
+    public static string DisplayText => Texts.Get("SettingsNoteDisplay");
 
     /// <summary>Explains the simulated star.</summary>
-    public const string SimulatedText = "A computer-generated star with adjustable \"screws\" and a simulated mount, for trying the app indoors.";
+    public static string SimulatedText => Texts.Get("SettingsNoteSimulated");
 
     /// <summary>Backs <see cref="NewProfileName"/>.</summary>
     private string newProfileName = "";
@@ -66,7 +66,7 @@ public sealed class SettingsViewModel : PanelViewModel
     }
 
     /// <summary>The question before deleting.</summary>
-    public string DeleteQuestion => $"Delete “{SelectedProfile?.Name}”?";
+    public string DeleteQuestion => Texts.Format("SettingsDeleteQuestion", SelectedProfile?.Name);
 
     /// <summary>Night or day.</summary>
     public ObservingMode ObservingMode
@@ -79,7 +79,7 @@ public sealed class SettingsViewModel : PanelViewModel
     public string ObservingText => ObservingMode.Summary();
 
     /// <summary>"Collimation (Coarse)".</summary>
-    public string CollimationTitle => $"Collimation ({HistoryRow.TitleOf(Session.AnalysisMode)})";
+    public string CollimationTitle => Texts.Format("SettingsCollimation", HistoryRow.TitleOf(Session.AnalysisMode));
 
     /// <summary>How close counts as collimated.</summary>
     public CollimationTolerance Tolerance
@@ -93,14 +93,15 @@ public sealed class SettingsViewModel : PanelViewModel
     {
         get
         {
-            string what = Session.AnalysisMode == AnalysisMode.Coarse ? "shadow offset" : "ring asymmetry";
             string limit = Display.Percent(CollimationThresholds.Threshold(Session.AnalysisMode, Tolerance));
-            return $"Collimated when the {what} stays under {limit} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.";
+            return Session.AnalysisMode == AnalysisMode.Coarse
+                ? Texts.Format("SettingsToleranceCoarse", limit)
+                : Texts.Format("SettingsToleranceFine", limit);
         }
     }
 
     /// <summary>The calibrate button's title.</summary>
-    public string CalibrateTitle => Session.Guidance.IsCalibrated ? "Recalibrate Screws" : "Calibrate Screws";
+    public string CalibrateTitle => Session.Guidance.IsCalibrated ? Texts.Get("SettingsRecalibrateScrews") : Texts.Get("SettingsCalibrateScrews");
 
     /// <summary>Whether a sound plays when collimated.</summary>
     public bool SoundCues
@@ -124,10 +125,10 @@ public sealed class SettingsViewModel : PanelViewModel
     }
 
     /// <summary>"12 of 600 frames", or null when not recording.</summary>
-    public string? Saved => Session.RecordedFrames is { } n ? $"{n} of {FrameRecorder.MaxFrames} frames" : null;
+    public string? Saved => Session.RecordedFrames is { } n ? Texts.Format("SettingsSavedFrames", n, FrameRecorder.MaxFrames) : null;
 
     /// <summary>Explains recording.</summary>
-    public string RecordingText => $"Saves what the camera sees, about 3 frames a second, in {Session.RecordingsDirectory}. A minute of a real star in Coarse and in Fine mode helps tune when the app says \"Collimated\".";
+    public string RecordingText => Texts.Format("SettingsNoteRecording", Session.RecordingsDirectory);
 
     /// <summary>How far the picture is turned.</summary>
     public string Rotation => Session.ImageOrientation.Rotation.Title();
@@ -161,7 +162,7 @@ public sealed class SettingsViewModel : PanelViewModel
     }
 
     /// <summary>The app and its version.</summary>
-    public string Version => $"Coaxis {Session.AppVersion}";
+    public string Version => Texts.Format("SettingsVersion", Session.AppVersion);
 
     /// <summary>Adds the telescope named in <see cref="NewProfileName"/> and switches to it.</summary>
     public IRelayCommand CreateProfileCommand { get; }

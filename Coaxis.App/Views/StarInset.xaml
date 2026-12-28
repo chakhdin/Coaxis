@@ -7,10 +7,11 @@
     x:Class="Coaxis.App.Views.StarInset"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Coaxis.App.Views"
     IsTabStop="False"
     IsHitTestVisible="False"
     Visibility="Collapsed"
-    AutomationProperties.Name="Zoomed star">
+    AutomationProperties.Name="{local:ResourceText Key=StarInsetZoomedStar}">
     <Border Background="{ThemeResource AppBackground}" BorderBrush="{ThemeResource AppLine}" BorderThickness="1" CornerRadius="10">
         <Canvas x:Name="Frame">
             <Image x:Name="Star" Stretch="Fill" />

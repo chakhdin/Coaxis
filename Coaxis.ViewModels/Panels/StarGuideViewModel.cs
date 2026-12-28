@@ -20,16 +20,16 @@ public sealed record StarRow(string Name, string Detail, string? Note);
 public sealed class StarGuideViewModel : PanelViewModel
 {
     /// <summary>The safety notice at the top.</summary>
-    public const string SafetyText = "Slewing assumes your telescope is aligned with the hand control, standing level, and free to move. Check nothing (cables, the tripod, people) is in its way, and stay with it while it moves: tap Stop to halt it.";
+    public static string SafetyText => Texts.Get("StarsNoteSafety");
 
     /// <summary>Explains the altitude limits.</summary>
-    public const string AltitudeText = "Only stars between these heights above the horizon are suggested or slewed to. Low stars shimmer in thicker air; overhead, an alt-az mount turns awkwardly.";
+    public static string AltitudeText => Texts.Get("StarsNoteAltitude");
 
     /// <summary>Explains syncing.</summary>
-    public const string SyncText = "The mount's motors don't know where they point, and the hand control's alignment can't be read over WiFi. To sync, put one of these stars in the camera's view (the hand control's GOTO is quickest) and tap Sync on it. A second sync in another part of the sky confirms which way each motor turns.";
+    public static string SyncText => Texts.Get("StarsNoteSync");
 
     /// <summary>Explains the location and the time.</summary>
-    public const string LocationText = "Star positions, and the check that the Sun is down, come from this PC's location, clock and time zone. If one of them is wrong, correct it in Windows before you slew.";
+    public static string LocationText => Texts.Get("StarsNoteLocation");
 
     /// <summary>The least distance between the altitude limits, degrees.</summary>
     private const double LeastRange = 5;
@@ -79,32 +79,33 @@ public sealed class StarGuideViewModel : PanelViewModel
     public bool IsSynced => Guide.SyncedStars.Count > 0;
 
     /// <summary>The stars synced on.</summary>
-    public string SyncStatus => IsSynced ? $"Synced on {string.Join(", ", Guide.SyncedStars)}." : "Not synced yet.";
+    public string SyncStatus => IsSynced ? Texts.Format("StarsSyncedOn", string.Join(Texts.Get("ListSeparator"), Guide.SyncedStars)) : Texts.Get("StarsNotSynced");
 
     /// <summary>Whether the motors' directions are known; null when not synced.</summary>
     public string? SyncDetail => !IsSynced ? null : Guide.DirectionsConfirmed
-        ? "Motor directions confirmed."
-        : "Motor directions assumed: sync on a second star in another part of the sky to confirm them.";
+        ? Texts.Get("StarsDirectionsConfirmed")
+        : Texts.Get("StarsDirectionsAssumed");
 
     /// <summary>What is wrong with the syncs, or null.</summary>
     public string? SyncProblem => IsSynced ? Guide.ModelProblem : null;
 
     /// <summary>The stars up now, best first.</summary>
     public IReadOnlyList<StarRow> Stars => Keep(ref stars, (Guide.Location is null ? Enumerable.Empty<StarSuggestion>() : Guide.Suggestions).Select(s =>
-        new StarRow(s.Name, $"{Display.Number(s.Position.Altitude, 0)}° high · {s.Position.CompassPoint} · {s.Constellation} · mag {Display.Number(s.Magnitude, 1)}", s.Note)));
+        new StarRow(s.Name, Texts.Format("StarsDetail",
+            Display.Number(s.Position.Altitude, 0), s.Position.CompassPoint, s.Constellation, Display.Number(s.Magnitude, 1)), s.Note)));
 
     /// <summary>Why there are no stars, or null when there are.</summary>
-    public string? EmptyText => Guide.Location is null ? Guide.LocationProblem ?? "Finding this PC's location…"
+    public string? EmptyText => Guide.Location is null ? Guide.LocationProblem ?? Texts.Get("StarsFindingLocation")
         : Guide.Suggestions.Count > 0 ? null
-        : $"No bright stars between {Display.Number(Guide.MinAltitude, 0)}° and {Display.Number(Guide.MaxAltitude, 0)}° right now. Widen the altitude range.";
+        : Texts.Format("StarsNoneUp", Display.Number(Guide.MinAltitude, 0), Display.Number(Guide.MaxAltitude, 0));
 
     /// <summary>Why Go is off, or null.</summary>
-    public string? SlewBlocker => !Mount.Connection.IsConnected ? "Connect to the mount to sync and slew."
-        : !Mount.IsSimulated && Guide.SunIsUp ? "Slewing is off until the Sun is well below the horizon."
-        : !IsSynced ? "Sync on a star before slewing." : null;
+    public string? SlewBlocker => !Mount.Connection.IsConnected ? Texts.Get("StarsConnectToSync")
+        : !Mount.IsSimulated && Guide.SunIsUp ? Texts.Get("StarsSunIsUp")
+        : !IsSynced ? Texts.Get("StarsSyncBeforeSlewing") : null;
 
     /// <summary>Where the PC is.</summary>
-    public string Location => Guide.Location?.Text ?? "Unknown";
+    public string Location => Guide.Location?.Text ?? Texts.Get("StarsLocationUnknown");
 
     /// <summary>The PC's clock as used for the sky, so that a wrong one can be noticed; updated every 30 seconds.</summary>
     public string Time
@@ -112,7 +113,7 @@ public sealed class StarGuideViewModel : PanelViewModel
         get
         {
             DateTimeOffset local = Session.StarTime.ToLocalTime();
-            return $"{local.ToString("g", CultureInfo.CurrentCulture)} (UTC{local.ToString("zzz", CultureInfo.InvariantCulture)})";
+            return Texts.Format("StarsTime", local.ToString("g", CultureInfo.CurrentCulture), local.ToString("zzz", CultureInfo.InvariantCulture));
         }
     }
 

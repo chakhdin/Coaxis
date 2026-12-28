@@ -1,0 +1,709 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coaxis.ViewModels/Texts.resx -->
+<!-- Purpose: -->
+<!--   The texts the user sees that come from the session and its panels, the help and the About box. -->
+<!-- Copyright (c) 2026 David Mercer -->
+<!-- SPDX-License-Identifier: MIT -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="HelpGettingStarted" xml:space="preserve">
+    <value>Getting Started</value>
+    <comment>In the help, **stars** mark bold words; use the names shown in the app.</comment>
+  </data>
+  <data name="HelpGettingStarted1" xml:space="preserve">
+    <value>Collimating an SCT means tilting the **secondary mirror** (the three screws in the center of the corrector plate) until a defocused star's rings are perfectly concentric. Only ever adjust the secondary screws.</value>
+  </data>
+  <data name="HelpGettingStarted2" xml:space="preserve">
+    <value>1. Let the telescope cool for at least 30 minutes. Pick a bright star high in the sky, or an artificial star at least 30 m (100 ft) away for Day mode.</value>
+  </data>
+  <data name="HelpGettingStarted3" xml:space="preserve">
+    <value>2. Take the diagonal off, put the camera in its place at prime focus, and plug it into the PC by USB. Open Coaxis. ZWO cameras work once ZWO's driver is installed; use a USB 3 port and cable if the camera has USB 3. Without a ZWO camera, the app uses the first ordinary USB camera (one that works as a webcam), but not one that is part of the PC. If it picks the PC's own webcam all the same, turn that webcam off in Device Manager. If Windows blocks it, turn on camera access for desktop apps in Windows Settings &gt; Privacy &amp; security &gt; Camera. Close other programs that use the camera. To try the app without a camera, turn on **Simulated Star** in Settings.</value>
+  </data>
+  <data name="HelpGettingStarted4" xml:space="preserve">
+    <value>3. Center the star, then turn the focuser until the star becomes a donut about a quarter of the screen across, with the dark shadow of the secondary in the middle.</value>
+  </data>
+  <data name="HelpGettingStarted5" xml:space="preserve">
+    <value>4. Check **Camera**: Auto Exposure keeps the ring bright without saturating it. Tap **Calibrate** to teach the app your screws, then follow its instructions.</value>
+  </data>
+  <data name="HelpGettingStarted6" xml:space="preserve">
+    <value>If the Camera panel says **This camera sets its own exposure**, the camera adjusts itself and will usually make the star too bright; use a camera whose exposure can be set if you can.</value>
+  </data>
+  <data name="HelpCoarseAndFine" xml:space="preserve">
+    <value>Coarse and Fine</value>
+  </data>
+  <data name="HelpCoarseAndFine1" xml:space="preserve">
+    <value>**Coarse** works on a well-defocused star. It measures how far the shadow of the secondary sits off center in the bright ring, as a percentage of the ring's radius.</value>
+  </data>
+  <data name="HelpCoarseAndFine2" xml:space="preserve">
+    <value>**Fine** works close to focus, where you see a bright core with a few thin rings around it. It measures how much brighter the rings are on one side. Fine needs steady air; on a night of poor seeing, Coarse is the better guide.</value>
+  </data>
+  <data name="HelpCoarseAndFine3" xml:space="preserve">
+    <value>When Coarse says **Collimated**, focus until only a few rings are left, switch to **Fine**, and calibrate again (Fine keeps its own calibration).</value>
+  </data>
+  <data name="HelpCalibratingTheScrews" xml:space="preserve">
+    <value>Calibrating the Screws</value>
+  </data>
+  <data name="HelpCalibratingTheScrews1" xml:space="preserve">
+    <value>The camera and a star diagonal rotate and mirror the view, so the app learns how each screw moves the pattern instead of guessing.</value>
+  </data>
+  <data name="HelpCalibratingTheScrews2" xml:space="preserve">
+    <value>During calibration the app measures the pattern, then asks you to tighten each screw by a small amount (1/8 turn in Coarse, 1/16 in Fine). Turn it, keep your hand clear of the light path, tap **Done**, and wait while it measures. Recenter the star if it moved.</value>
+  </data>
+  <data name="HelpCalibratingTheScrews3" xml:space="preserve">
+    <value>Recalibrate after rotating the camera in the telescope, changing the diagonal, the lens, or a large zoom change.</value>
+  </data>
+  <data name="HelpCalibratingTheScrews4" xml:space="preserve">
+    <value>The app can't see whether the camera has moved, so it asks before it uses an earlier calibration: when you start the app, change telescopes, or have had no star for 10 minutes. Tap **It Hasn't Moved** only if it is just as it was when you calibrated; otherwise tap **Recalibrate**.</value>
+  </data>
+  <data name="HelpCalibratingTheScrews5" xml:space="preserve">
+    <value>If the app says **The reading got worse**, check that you turned the right screw the right way. If you did, tap **Recalibrate**. If you didn't, tap **Keep Going** and follow the new instruction.</value>
+  </data>
+  <data name="HelpTelescopeProfiles" xml:space="preserve">
+    <value>Telescope Profiles</value>
+  </data>
+  <data name="HelpTelescopeProfiles1" xml:space="preserve">
+    <value>Each telescope keeps its own profile: the screw calibrations, image orientation, camera settings and mount calibration. Your first setup is in **My Telescope**.</value>
+  </data>
+  <data name="HelpTelescopeProfiles2" xml:space="preserve">
+    <value>When you start using another telescope, open Settings and tap **New Profile…** under Telescope. Name it, and the app switches to it, uncalibrated. Set the orientation and camera, then calibrate the screws and the mount.</value>
+  </data>
+  <data name="HelpTelescopeProfiles3" xml:space="preserve">
+    <value>To go back to a telescope, choose it in **Profile**. Everything you set up for it comes back.</value>
+  </data>
+  <data name="HelpTelescopeProfiles4" xml:space="preserve">
+    <value>To remove a telescope, choose it in Profile and tap **Delete**. Its calibrations are lost. The last profile can't be deleted.</value>
+  </data>
+  <data name="HelpHistory" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="HelpHistory1" xml:space="preserve">
+    <value>Each time you collimate, the app records how far off the telescope was when you started (its first steady reading) and the reading when it reached **Collimated**, with a picture of the star at each.</value>
+  </data>
+  <data name="HelpHistory2" xml:space="preserve">
+    <value>Open it in Settings › Telescope › **History**. The chart shows the error on arrival from one session to the next, so you can see how fast the telescope drifts. Compare sessions with similar seeing: poor seeing makes a scope look worse than it is.</value>
+  </data>
+  <data name="HelpHistory3" xml:space="preserve">
+    <value>Choose a session to see its before and after pictures. Delete one that misleads, for example a reading taken on a star too low in the sky.</value>
+  </data>
+  <data name="HelpHistory4" xml:space="preserve">
+    <value>Each telescope profile keeps its own history. The simulated star is not recorded.</value>
+  </data>
+  <data name="HelpFollowingTheInstructions" xml:space="preserve">
+    <value>Following the Instructions</value>
+  </data>
+  <data name="HelpFollowingTheInstructions1" xml:space="preserve">
+    <value>After calibration the app names one or two screws and how far to turn them, for example "Screw B: tighten 1/4 turn". It prefers tightening, as Celestron recommends keeping the screws snug.</value>
+  </data>
+  <data name="HelpFollowingTheInstructions2" xml:space="preserve">
+    <value>Make the first adjustment, recenter the star if needed, and wait for the reading to settle (the steadiness bar). Then follow the next instruction. Turns shrink as you get close.</value>
+  </data>
+  <data name="HelpFollowingTheInstructions3" xml:space="preserve">
+    <value>The yellow arrow on the image points toward the thin side of the ring. It turns green, and the app chimes, when the scope stays collimated for 3 seconds.</value>
+  </data>
+  <data name="HelpFollowingTheInstructions4" xml:space="preserve">
+    <value>**Tolerance** in Settings sets how close counts as collimated. Strict asks for more; Relaxed suits nights of poor seeing.</value>
+  </data>
+  <data name="HelpSeeing" xml:space="preserve">
+    <value>Seeing</value>
+  </data>
+  <data name="HelpSeeing1" xml:space="preserve">
+    <value>Unsteady air makes the star's pattern shimmer, so each frame's measurement wobbles. Next to the steadiness bar, **Seeing** rates that wobble against the tolerance you chose: **Good**, **Fair** or **Poor**. It takes a few seconds to appear, and starts over when you change mode or zoom.</value>
+  </data>
+  <data name="HelpSeeing2" xml:space="preserve">
+    <value>**Good**: the reading settles quickly. **Fair**: it settles, but slowly; wait a little longer before each adjustment. **Poor**: the wobble is bigger than the tolerance, so the reading can't tell whether the scope is collimated that closely.</value>
+  </data>
+  <data name="HelpSeeing3" xml:space="preserve">
+    <value>In Fine mode, poor seeing means Fine won't settle tonight: finish in Coarse, or come back on a steadier night. In Coarse mode, wait for the air to calm, or choose Relaxed tolerance.</value>
+  </data>
+  <data name="HelpSeeing4" xml:space="preserve">
+    <value>Turning a screw doesn't count as bad seeing: the rating looks only at the fast frame-to-frame wobble. Seeing is usually better later in the night, with the star high in the sky, and once the telescope has cooled; a tube that is still cooling also makes the pattern shimmer.</value>
+  </data>
+  <data name="HelpMovingTheTelescope" xml:space="preserve">
+    <value>Moving the Telescope</value>
+  </data>
+  <data name="HelpMovingTheTelescope1" xml:space="preserve">
+    <value>With a **SkyPortal WiFi module**, the app can move the scope. Set SkyPortal to Direct mode, join this PC to its WiFi, open **Mount**, then tap **Connect**.</value>
+  </data>
+  <data name="HelpMovingTheTelescope2" xml:space="preserve">
+    <value>Hold an arrow, on the image or in the Mount panel, to move the scope; let go to stop. On the keyboard, hold an arrow key to move, press Space to stop and R to recenter. **Calibrate Mount** moves each axis briefly to learn which way the star moves, so afterwards each arrow moves the star that way on screen, and **Recenter** brings the star back to the middle.</value>
+  </data>
+  <data name="HelpMovingTheTelescope3" xml:space="preserve">
+    <value>If recentering takes many small moves, or stops with **Recentering is not converging**, the mount's gears may have a lot of backlash: slack that the motor turns through after each change of direction before the scope follows. Turn on **Compensate for Backlash** in Settings, then calibrate the mount again with the star in view. The app measures the slack of each axis, shows it when calibration ends, and makes up for it when it recenters or searches for the star. The arrows work as before.</value>
+  </data>
+  <data name="HelpMovingTheTelescope4" xml:space="preserve">
+    <value>**Keep Centered** recenters automatically when the star drifts, which helps when the mount isn't tracking. If the PC goes to sleep, the app stops the mount first and turns Keep Centered off.</value>
+  </data>
+  <data name="HelpMovingTheTelescope5" xml:space="preserve">
+    <value>If the star drifts out of view by an edge, Keep Centered waits a few seconds, then looks for it: first just past that edge, then in widening squares around it. **Recenter** does the same when the star isn't in view. If it isn't found nearby, the scope goes back to where it started. A star that disappears from the middle of the view is more likely hidden by a cloud or a hand, so the app doesn't go looking for it.</value>
+  </data>
+  <data name="HelpMovingTheTelescope6" xml:space="preserve">
+    <value>**Find a Star to Collimate On** in the Mount panel lists bright single stars that are up now, between the lowest and highest altitudes you set (20° and 70° to start), from this PC's location and clock, which are shown at the bottom. To let the app point the telescope, first sync: put one of the stars in the camera's view (the hand control's GOTO is quickest) and tap **Sync**. Then tap **Go** on any star. The mount slews, and if it is calibrated, recenters or searches for the star. Sync on a second star in another part of the sky to confirm which way each motor turns. Slewing assumes the telescope is aligned and level; stay with it while it moves. It is off while the Sun is up.</value>
+  </data>
+  <data name="HelpMovingTheTelescope7" xml:space="preserve">
+    <value>If a command fails, the **Protocol Log** in the Mount panel shows what was sent and received.</value>
+  </data>
+  <data name="HelpDayModeAndArtificialStars" xml:space="preserve">
+    <value>Day Mode and Artificial Stars</value>
+  </data>
+  <data name="HelpDayModeAndArtificialStars1" xml:space="preserve">
+    <value>**Day** mode is for an artificial star: a tiny point of light (a pinhole or a sunlit ball bearing) far enough away to focus on. It uses normal colors, and turns off the mount's tracking when connecting, since the star doesn't move across the sky.</value>
+  </data>
+  <data name="HelpDayModeAndArtificialStars2" xml:space="preserve">
+    <value>**Night** mode tints everything deep red to protect your dark adaptation. Turn the screen brightness down as well.</value>
+  </data>
+  <data name="HelpDayModeAndArtificialStars3" xml:space="preserve">
+    <value>Switch with the moon or sun button beside **Coarse** and **Fine**, or in Settings. The app starts in Day mode the first time, and then remembers your choice.</value>
+  </data>
+  <data name="HelpDayModeAndArtificialStars4" xml:space="preserve">
+    <value>For a real star, switch to Night before connecting the mount, so that its tracking stays on. If Day mode turned tracking off, turn it back on at the hand control.</value>
+  </data>
+  <data name="HelpRecordingFrames" xml:space="preserve">
+    <value>Recording Frames</value>
+  </data>
+  <data name="HelpRecordingFrames1" xml:space="preserve">
+    <value>**Record Frames** in Settings saves what the camera sees (about 3 frames a second, up to 600) along with the app's measurements. The folder is shown below the switch.</value>
+  </data>
+  <data name="HelpRecordingFrames2" xml:space="preserve">
+    <value>Recordings are used to tune when the app says Collimated. A minute of a real star in Coarse and in Fine mode, before and after collimating, is ideal.</value>
+  </data>
+  <data name="AboutPurpose" xml:space="preserve">
+    <value>Coaxis helps you collimate a Schmidt-Cassegrain telescope. It watches a defocused star through a camera, measures how far off the telescope is, and tells you which screw to turn, which way and how far.</value>
+  </data>
+  <data name="AboutOpenSource" xml:space="preserve">
+    <value>Coaxis is open source, under the MIT License. You are welcome to read the code, report problems and contribute.</value>
+  </data>
+  <data name="AboutCopyright" xml:space="preserve">
+    <value>Copyright (c) 2026 David Mercer (Collimation Buddy) and chakhdin (Coaxis)</value>
+  </data>
+  <data name="AboutNightNote" xml:space="preserve">
+    <value>Links open in the web browser, which is not red.</value>
+  </data>
+  <data name="AboutReadMe" xml:space="preserve">
+    <value>Read Me</value>
+  </data>
+  <data name="AboutPrivacyPolicy" xml:space="preserve">
+    <value>Privacy Policy</value>
+  </data>
+  <data name="AboutSourceCode" xml:space="preserve">
+    <value>Source Code on GitHub</value>
+  </data>
+  <data name="AboutLicense" xml:space="preserve">
+    <value>License</value>
+  </data>
+  <data name="AboutBuddyName" xml:space="preserve">
+    <value>Collimation Buddy</value>
+  </data>
+  <data name="AboutBuddyUse" xml:space="preserve">
+    <value>The app that Coaxis is based on.</value>
+  </data>
+  <data name="AboutBuddyNotice" xml:space="preserve">
+    <value>Copyright (c) 2026 David Mercer</value>
+  </data>
+  <data name="AboutMitLicense" xml:space="preserve">
+    <value>MIT License</value>
+  </data>
+  <data name="AboutDotNetName" xml:space="preserve">
+    <value>.NET</value>
+  </data>
+  <data name="AboutDotNetUse" xml:space="preserve">
+    <value>Runs the app.</value>
+  </data>
+  <data name="AboutDotNetNotice" xml:space="preserve">
+    <value>Copyright (c) .NET Foundation and Contributors. All rights reserved.</value>
+  </data>
+  <data name="AboutToolkitName" xml:space="preserve">
+    <value>.NET Community Toolkit</value>
+  </data>
+  <data name="AboutToolkitUse" xml:space="preserve">
+    <value>Connects the app's screens to its workings (CommunityToolkit.Mvvm).</value>
+  </data>
+  <data name="AboutWindowsAppSdkName" xml:space="preserve">
+    <value>Windows App SDK</value>
+  </data>
+  <data name="AboutWindowsAppSdkUse" xml:space="preserve">
+    <value>Draws the app's windows and controls.</value>
+  </data>
+  <data name="AboutWindowsAppSdkNotice" xml:space="preserve">
+    <value>Copyright (c) Microsoft Corporation. All rights reserved.</value>
+  </data>
+  <data name="AboutMicrosoftLicense" xml:space="preserve">
+    <value>Microsoft Software License Terms</value>
+  </data>
+  <data name="AboutZwoName" xml:space="preserve">
+    <value>ZWO ASI Camera SDK</value>
+  </data>
+  <data name="AboutZwoUse" xml:space="preserve">
+    <value>Drives ZWO cameras. Its license is also in the app's Licenses folder.</value>
+  </data>
+  <data name="AboutZwoNotice" xml:space="preserve">
+    <value>Copyright (c) 2015, ZWO Company. All rights reserved.</value>
+  </data>
+  <data name="AboutHipparcosName" xml:space="preserve">
+    <value>Hipparcos Catalogue</value>
+  </data>
+  <data name="AboutHipparcosUse" xml:space="preserve">
+    <value>The positions and brightness of the stars in Find a Star to Collimate On, obtained through the VizieR service of the CDS, Strasbourg, France.</value>
+  </data>
+  <data name="AboutHipparcosNotice" xml:space="preserve">
+    <value>ESA, 1997, The Hipparcos and Tycho Catalogues, ESA SP-1200</value>
+  </data>
+  <data name="ClosingMount" xml:space="preserve">
+    <value>The mount may still be moving. Stop it with the hand control or switch off its power.</value>
+  </data>
+  <data name="ClosingRecording" xml:space="preserve">
+    <value>The last frames of the recording could not be saved.</value>
+  </data>
+  <data name="ClosingSaving" xml:space="preserve">
+    <value>Your last changes could not be saved.</value>
+  </data>
+  <data name="Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="ExposureSeconds" xml:space="preserve">
+    <value>{0} s</value>
+  </data>
+  <data name="ExposureFraction" xml:space="preserve">
+    <value>1/{0} s</value>
+  </data>
+  <data name="Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="ScrewTitle" xml:space="preserve">
+    <value>Screw {0}</value>
+  </data>
+  <data name="ScrewTighten" xml:space="preserve">
+    <value>Tighten {0}</value>
+    <comment>{0} is an amount such as 1/8 turn.</comment>
+  </data>
+  <data name="ScrewLoosen" xml:space="preserve">
+    <value>Loosen {0}</value>
+    <comment>{0} is an amount such as 1/8 turn.</comment>
+  </data>
+  <data name="GuidanceTightenScrew" xml:space="preserve">
+    <value>Tighten screw {0} by {1} (clockwise, facing the front).</value>
+    <comment>{0} is the screw's letter, {1} an amount such as 1/8 turn.</comment>
+  </data>
+  <data name="GuidanceMeasuringScrew" xml:space="preserve">
+    <value>Measuring the effect of screw {0}…</value>
+  </data>
+  <data name="GuidanceTitleCalibrating" xml:space="preserve">
+    <value>Calibrating screws</value>
+  </data>
+  <data name="GuidanceTitleCollimated" xml:space="preserve">
+    <value>Collimated</value>
+  </data>
+  <data name="GuidanceTitleGotWorse" xml:space="preserve">
+    <value>The reading got worse</value>
+  </data>
+  <data name="GuidanceTitleMayHaveMoved" xml:space="preserve">
+    <value>Has the camera moved?</value>
+  </data>
+  <data name="GuidanceTitleMeasuring" xml:space="preserve">
+    <value>Measuring…</value>
+  </data>
+  <data name="GuidanceTitleAdjust" xml:space="preserve">
+    <value>Adjust the secondary</value>
+  </data>
+  <data name="GuidanceTitleUncalibrated" xml:space="preserve">
+    <value>Screws not calibrated</value>
+  </data>
+  <data name="GuidanceHoldSteady" xml:space="preserve">
+    <value>Hold steady while the pattern is measured.</value>
+  </data>
+  <data name="GuidanceHintPickScrew" xml:space="preserve">
+    <value>Pick any secondary screw as A. B and C follow clockwise as you face the front of the scope.</value>
+  </data>
+  <data name="GuidanceHintSimulated" xml:space="preserve">
+    <value>Simulated star: Done turns the simulated screw.</value>
+  </data>
+  <data name="GuidanceHintRecenter" xml:space="preserve">
+    <value>If the star moves away from the center, recenter it, then tap Done.</value>
+  </data>
+  <data name="GuidanceHintGotWorse" xml:space="preserve">
+    <value>If you turned the screw as shown, the calibration no longer fits. The camera may have turned.</value>
+  </data>
+  <data name="GuidanceHintMayHaveMoved" xml:space="preserve">
+    <value>The screws were calibrated earlier. If the camera has been taken off or turned since then, the app can name the wrong screw.</value>
+  </data>
+  <data name="GuidanceHintArrowCoarse" xml:space="preserve">
+    <value>The arrow points to the thin side of the ring. Calibrate to get screw-by-screw instructions.</value>
+  </data>
+  <data name="GuidanceHintArrowFine" xml:space="preserve">
+    <value>The arrow points to the bright side of the rings. Calibrate in Fine mode for instructions.</value>
+  </data>
+  <data name="GuidanceTryAgain" xml:space="preserve">
+    <value>Try Again</value>
+  </data>
+  <data name="GuidanceRecalibrate" xml:space="preserve">
+    <value>Recalibrate</value>
+  </data>
+  <data name="GuidanceCalibrate" xml:space="preserve">
+    <value>Calibrate</value>
+  </data>
+  <data name="GuidanceKeepGoing" xml:space="preserve">
+    <value>Keep Going</value>
+  </data>
+  <data name="GuidanceNotMoved" xml:space="preserve">
+    <value>It Hasn't Moved</value>
+  </data>
+  <data name="GuidanceAdviceBig" xml:space="preserve">
+    <value>That is a big correction: do about half, then check again.</value>
+  </data>
+  <data name="GuidanceAdvice" xml:space="preserve">
+    <value>Make the first adjustment, recenter the star if needed, and let the reading settle.</value>
+  </data>
+  <data name="GuidanceCollimatedCoarse" xml:space="preserve">
+    <value>For the final touch, focus close to the star and switch to Fine.</value>
+  </data>
+  <data name="GuidanceCollimatedFine" xml:space="preserve">
+    <value>The rings are even. You're done.</value>
+  </data>
+  <data name="StatusSeeing" xml:space="preserve">
+    <value>Seeing: {0}</value>
+  </data>
+  <data name="StatusFramesPerSecond" xml:space="preserve">
+    <value>{0} fps</value>
+  </data>
+  <data name="StatusRecording" xml:space="preserve">
+    <value>REC {0}</value>
+  </data>
+  <data name="StatusFocusSize" xml:space="preserve">
+    <value>{0} px</value>
+  </data>
+  <data name="StatusFocusBest" xml:space="preserve">
+    <value>best {0}</value>
+  </data>
+  <data name="StatusWaitingForFrames" xml:space="preserve">
+    <value>Waiting for frames…</value>
+  </data>
+  <data name="StatusLookingForStar" xml:space="preserve">
+    <value>Looking for a star…</value>
+  </data>
+  <data name="StatusShadowOffset" xml:space="preserve">
+    <value>Shadow offset</value>
+  </data>
+  <data name="StatusRingAsymmetry" xml:space="preserve">
+    <value>Ring asymmetry</value>
+  </data>
+  <data name="StatusCollimated" xml:space="preserve">
+    <value>Collimated</value>
+  </data>
+  <data name="StatusAlmost" xml:space="preserve">
+    <value>Almost there…</value>
+  </data>
+  <data name="StatusCalibratingMount" xml:space="preserve">
+    <value>Calibrating mount…</value>
+  </data>
+  <data name="StatusRecentering" xml:space="preserve">
+    <value>Recentering…</value>
+  </data>
+  <data name="StatusSearching" xml:space="preserve">
+    <value>Searching for the star…</value>
+  </data>
+  <data name="StatusSimulatedStar" xml:space="preserve">
+    <value>Simulated star</value>
+  </data>
+  <data name="WarningNoStar" xml:space="preserve">
+    <value>No star found. Center a bright star and defocus it.</value>
+  </data>
+  <data name="WarningSaturated" xml:space="preserve">
+    <value>Overexposed. Lower the exposure or ISO.</value>
+  </data>
+  <data name="WarningNearEdge" xml:space="preserve">
+    <value>Star is near the edge. Recenter it.</value>
+  </data>
+  <data name="WarningNoShadow" xml:space="preserve">
+    <value>No central shadow. Defocus further, or use Fine mode near focus.</value>
+  </data>
+  <data name="WarningImplausible" xml:space="preserve">
+    <value>This doesn't look like a defocused SCT star.</value>
+  </data>
+  <data name="WarningPoorFit" xml:space="preserve">
+    <value>Unsteady image (seeing or clouds).</value>
+  </data>
+  <data name="MountNoteCentering" xml:space="preserve">
+    <value>Recenter While Collimating puts the star back in the middle before each screw-calibration measurement and whenever it wanders off center while you adjust the screws (an off-center star shows coma that skews the reading). Calibrating moves each axis briefly and watches the star, so start with the star in view. Recalibrate after changing zoom a lot, the lens, or how the camera sits on the telescope.</value>
+  </data>
+  <data name="MountNoteStars" xml:space="preserve">
+    <value>Suggests bright stars that are up now and, once the mount is synced on one, slews to them.</value>
+  </data>
+  <data name="MountLogTitle" xml:space="preserve">
+    <value>{0} messages</value>
+  </data>
+  <data name="MountMotors" xml:space="preserve">
+    <value>Motors {0}</value>
+  </data>
+  <data name="MountActivityCalibrating" xml:space="preserve">
+    <value>Calibrating: {0}</value>
+  </data>
+  <data name="MountActivityRecentering" xml:space="preserve">
+    <value>Recentering (move {0})…</value>
+  </data>
+  <data name="MountActivitySearching" xml:space="preserve">
+    <value>Searching for the star ({0} of {1})…</value>
+  </data>
+  <data name="MountActivitySlewing" xml:space="preserve">
+    <value>Going to {0}…</value>
+  </data>
+  <data name="MountStopRecentering" xml:space="preserve">
+    <value>Stop recentering</value>
+  </data>
+  <data name="MountRecenterStar" xml:space="preserve">
+    <value>Recenter star</value>
+  </data>
+  <data name="MountHintSimulated" xml:space="preserve">
+    <value>The simulated mount moves the simulated star.</value>
+  </data>
+  <data name="MountHintConnect" xml:space="preserve">
+    <value>Join this PC to the SkyPortal WiFi (Direct mode). SkyPortal accepts one device.</value>
+  </data>
+  <data name="MountCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="MountDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
+  <data name="MountRecalibrate" xml:space="preserve">
+    <value>Recalibrate Mount</value>
+  </data>
+  <data name="MountCalibrate" xml:space="preserve">
+    <value>Calibrate Mount</value>
+  </data>
+  <data name="MountMoveHint" xml:space="preserve">
+    <value>Hold an arrow to move the star that way on screen.</value>
+  </data>
+  <data name="MountMoveHintUncalibrated" xml:space="preserve">
+    <value>Before the mount is calibrated, left/right drive azimuth and up/down drive altitude.</value>
+  </data>
+  <data name="MountStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="MountRecenter" xml:space="preserve">
+    <value>Recenter</value>
+  </data>
+  <data name="MountConnecting" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="MountReconnecting" xml:space="preserve">
+    <value>Reconnecting…</value>
+  </data>
+  <data name="MountSimulated" xml:space="preserve">
+    <value>Simulated mount</value>
+  </data>
+  <data name="MountConnected" xml:space="preserve">
+    <value>SkyPortal connected</value>
+  </data>
+  <data name="MountConnectionFailed" xml:space="preserve">
+    <value>Connection failed</value>
+  </data>
+  <data name="MountNotConnected" xml:space="preserve">
+    <value>Not connected</value>
+  </data>
+  <data name="MountActivityMoving" xml:space="preserve">
+    <value>Moving…</value>
+  </data>
+  <data name="SettingsNoteProfile" xml:space="preserve">
+    <value>Calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
+  </data>
+  <data name="SettingsNoteNewProfile" xml:space="preserve">
+    <value>Name the telescope. The new profile starts uncalibrated.</value>
+  </data>
+  <data name="SettingsNoteDelete" xml:space="preserve">
+    <value>Its calibrations and history will be lost.</value>
+  </data>
+  <data name="SettingsNoteMount" xml:space="preserve">
+    <value>Backlash is slack in the mount's gears: after a change of direction, the motor turns a little before the telescope follows. With this on, Calibrate Mount measures it, and the app's own moves make up for it. Calibrate the mount again after turning this on. The arrows are not changed.</value>
+  </data>
+  <data name="SettingsNoteDisplay" xml:space="preserve">
+    <value>Rotate and flip the camera image to match what you see at the eyepiece (a star diagonal mirrors it). Calibrations follow. Zoomed Star shows an enlarged view of the star in the corner of the image.</value>
+  </data>
+  <data name="SettingsNoteSimulated" xml:space="preserve">
+    <value>A computer-generated star with adjustable "screws" and a simulated mount, for trying the app indoors.</value>
+  </data>
+  <data name="SettingsDeleteQuestion" xml:space="preserve">
+    <value>Delete “{0}”?</value>
+  </data>
+  <data name="SettingsCollimation" xml:space="preserve">
+    <value>Collimation ({0})</value>
+  </data>
+  <data name="SettingsToleranceCoarse" xml:space="preserve">
+    <value>Collimated when the shadow offset stays under {0} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.</value>
+  </data>
+  <data name="SettingsToleranceFine" xml:space="preserve">
+    <value>Collimated when the ring asymmetry stays under {0} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.</value>
+  </data>
+  <data name="SettingsSavedFrames" xml:space="preserve">
+    <value>{0} of {1} frames</value>
+  </data>
+  <data name="SettingsNoteRecording" xml:space="preserve">
+    <value>Saves what the camera sees, about 3 frames a second, in {0}. A minute of a real star in Coarse and in Fine mode helps tune when the app says "Collimated".</value>
+  </data>
+  <data name="SettingsVersion" xml:space="preserve">
+    <value>Coaxis {0}</value>
+  </data>
+  <data name="SettingsRecalibrateScrews" xml:space="preserve">
+    <value>Recalibrate Screws</value>
+  </data>
+  <data name="SettingsCalibrateScrews" xml:space="preserve">
+    <value>Calibrate Screws</value>
+  </data>
+  <data name="StarsNoteSafety" xml:space="preserve">
+    <value>Slewing assumes your telescope is aligned with the hand control, standing level, and free to move. Check nothing (cables, the tripod, people) is in its way, and stay with it while it moves: tap Stop to halt it.</value>
+  </data>
+  <data name="StarsNoteAltitude" xml:space="preserve">
+    <value>Only stars between these heights above the horizon are suggested or slewed to. Low stars shimmer in thicker air; overhead, an alt-az mount turns awkwardly.</value>
+  </data>
+  <data name="StarsNoteSync" xml:space="preserve">
+    <value>The mount's motors don't know where they point, and the hand control's alignment can't be read over WiFi. To sync, put one of these stars in the camera's view (the hand control's GOTO is quickest) and tap Sync on it. A second sync in another part of the sky confirms which way each motor turns.</value>
+  </data>
+  <data name="StarsNoteLocation" xml:space="preserve">
+    <value>Star positions, and the check that the Sun is down, come from this PC's location, clock and time zone. If one of them is wrong, correct it in Windows before you slew.</value>
+  </data>
+  <data name="StarsSyncedOn" xml:space="preserve">
+    <value>Synced on {0}.</value>
+  </data>
+  <data name="StarsDetail" xml:space="preserve">
+    <value>{0}° high · {1} · {2} · mag {3}</value>
+    <comment>Height, compass point, constellation and brightness (magnitude).</comment>
+  </data>
+  <data name="StarsNoneUp" xml:space="preserve">
+    <value>No bright stars between {0}° and {1}° right now. Widen the altitude range.</value>
+  </data>
+  <data name="StarsTime" xml:space="preserve">
+    <value>{0} (UTC{1})</value>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+    <comment>Between the items of a list.</comment>
+  </data>
+  <data name="StarsNotSynced" xml:space="preserve">
+    <value>Not synced yet.</value>
+  </data>
+  <data name="StarsDirectionsConfirmed" xml:space="preserve">
+    <value>Motor directions confirmed.</value>
+  </data>
+  <data name="StarsDirectionsAssumed" xml:space="preserve">
+    <value>Motor directions assumed: sync on a second star in another part of the sky to confirm them.</value>
+  </data>
+  <data name="StarsFindingLocation" xml:space="preserve">
+    <value>Finding this PC's location…</value>
+  </data>
+  <data name="StarsConnectToSync" xml:space="preserve">
+    <value>Connect to the mount to sync and slew.</value>
+  </data>
+  <data name="StarsSunIsUp" xml:space="preserve">
+    <value>Slewing is off until the Sun is well below the horizon.</value>
+  </data>
+  <data name="StarsSyncBeforeSlewing" xml:space="preserve">
+    <value>Sync on a star before slewing.</value>
+  </data>
+  <data name="StarsLocationUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="CameraNoteAutoOnly" xml:space="preserve">
+    <value>This camera sets its own exposure. For a camera whose exposure can be set, see Help.</value>
+  </data>
+  <data name="CameraNoteFocusHint" xml:space="preserve">
+    <value>Leave near 1.0 (infinity) and focus with the telescope.</value>
+  </data>
+  <data name="CameraGain" xml:space="preserve">
+    <value>Gain</value>
+  </data>
+  <data name="CameraIso" xml:space="preserve">
+    <value>ISO</value>
+  </data>
+  <data name="CameraZoom" xml:space="preserve">
+    <value>{0}×</value>
+  </data>
+  <data name="HistoryChartTitle" xml:space="preserve">
+    <value>Error on Arrival (Coarse)</value>
+  </data>
+  <data name="HistoryReadings" xml:space="preserve">
+    <value>{0} → {1}</value>
+  </data>
+  <data name="HistoryCollimated" xml:space="preserve">
+    <value>✓ {0}</value>
+  </data>
+  <data name="HistoryNotCollimated" xml:space="preserve">
+    <value>not collimated</value>
+  </data>
+  <data name="ModeCoarse" xml:space="preserve">
+    <value>Coarse</value>
+  </data>
+  <data name="ModeFine" xml:space="preserve">
+    <value>Fine</value>
+  </data>
+  <data name="HistoryReading" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="HistorySeeingGood" xml:space="preserve">
+    <value>Seeing good</value>
+  </data>
+  <data name="HistorySeeingFair" xml:space="preserve">
+    <value>Seeing fair</value>
+  </data>
+  <data name="HistorySeeingPoor" xml:space="preserve">
+    <value>Seeing poor</value>
+  </data>
+  <data name="HistoryLoadFailed" xml:space="preserve">
+    <value>Couldn't load the history.</value>
+  </data>
+  <data name="HistoryEmpty" xml:space="preserve">
+    <value>No sessions yet. Each time you collimate this telescope, the app records how far off it was when you started.</value>
+  </data>
+  <data name="CameraStopped" xml:space="preserve">
+    <value>The camera stopped sending frames.</value>
+  </data>
+  <data name="CameraTryAgain" xml:space="preserve">
+    <value>{0} To try again, turn Simulated Star on and off in Settings.</value>
+    <comment>{0} is a whole sentence: what went wrong.</comment>
+  </data>
+  <data name="HistorySaveFailed" xml:space="preserve">
+    <value>This session could not be saved in History.</value>
+  </data>
+  <data name="RecordingFailed" xml:space="preserve">
+    <value>Could not start recording: {0}</value>
+  </data>
+  <data name="StarsNeedsLocation" xml:space="preserve">
+    <value>The star positions need this PC's location.</value>
+  </data>
+  <data name="StarsSyncedOnFirst" xml:space="preserve">
+    <value>Synced on {0}. Slews to stars nearby should land close; sync on a second star in another part of the sky to make the rest reliable.</value>
+  </data>
+  <data name="StarsOutsideLimits" xml:space="preserve">
+    <value>{0} is at {1:F0}°, outside your altitude limits.</value>
+  </data>
+  <data name="StarsLocationFailed" xml:space="preserve">
+    <value>Could not find this PC's location: {0}</value>
+  </data>
+  <data name="StarsConnectFirst" xml:space="preserve">
+    <value>Connect to the mount first.</value>
+  </data>
+  <data name="StarsPositionFailed" xml:space="preserve">
+    <value>Could not read the mount's position. Try again.</value>
+  </data>
+  <data name="StarsSyncFirst" xml:space="preserve">
+    <value>Sync first: centre one of these stars (the hand control's GOTO is quickest), then tap Sync on it.</value>
+  </data>
+  <data name="StarsSyncLost" xml:space="preserve">
+    <value>The connection to the mount was lost, so sync on a star again before slewing.</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Your last changes could not be saved. The app will try again.</value>
+  </data>
+  <data name="UnreadProfiles" xml:space="preserve">
+    <value>Your telescope profiles could not be read, so changes will not be saved. Close other copies of the app and start it again.</value>
+  </data>
+  <data name="UnreadSettings" xml:space="preserve">
+    <value>Your settings could not be read, so changes will not be saved. Close other copies of the app and start it again.</value>
+  </data>
+  <data name="UnreadBoth" xml:space="preserve">
+    <value>Your telescope profiles and settings could not be read, so changes will not be saved. Close other copies of the app and start it again.</value>
+  </data>
+  <data name="NoWifi" xml:space="preserve">
+    <value>Wi-Fi is off or not connected. Join the SkyPortal WiFi, then connect again.</value>
+  </data>
+</root>

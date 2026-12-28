@@ -88,13 +88,13 @@ public sealed partial class SettingsView : UserControl
     /// <param name="e">Unused.</param>
     private async void OnNewProfile(object sender, RoutedEventArgs e)
     {
-        var name = new TextBox { Header = "Name", MaxLength = 60 };
+        var name = new TextBox { Header = Texts.Get("SettingsName"), MaxLength = 60 };
         var content = new StackPanel { Spacing = 12 };
         content.Children.Add(Text(SettingsViewModel.NewProfileText));
         content.Children.Add(name);
         var dialog = new ContentDialog
         {
-            Title = "New Profile", Content = content, PrimaryButtonText = "Create", CloseButtonText = "Cancel",
+            Title = Texts.Get("SettingsNewProfileTitle"), Content = content, PrimaryButtonText = Texts.Get("SettingsCreate"), CloseButtonText = Texts.Get("SettingsCancel"),
             DefaultButton = ContentDialogButton.Primary, IsPrimaryButtonEnabled = false,
         };
         Settings.NewProfileName = "";
@@ -115,7 +115,7 @@ public sealed partial class SettingsView : UserControl
         Guid? asked = Settings.SelectedProfile?.Id;
         var dialog = new ContentDialog
         {
-            Title = Settings.DeleteQuestion, Content = Text(SettingsViewModel.DeleteText), PrimaryButtonText = "Delete", CloseButtonText = "Cancel",
+            Title = Settings.DeleteQuestion, Content = Text(SettingsViewModel.DeleteText), PrimaryButtonText = Texts.Get("SettingsDelete"), CloseButtonText = Texts.Get("SettingsCancel"),
             DefaultButton = ContentDialogButton.Close,
         };
         if (await Dialogs.ShowAsync(dialog, this) == ContentDialogResult.Primary && asked == Settings.SelectedProfile?.Id
@@ -136,7 +136,7 @@ public sealed partial class SettingsView : UserControl
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            await Dialogs.TellAsync("Recordings", "The folder could not be opened. " + error.Message, this);
+            await Dialogs.TellAsync(Texts.Get("SettingsRecordings"), Texts.Format("SettingsFolderFailed", error.Message), this);
         }
     }
 
@@ -146,19 +146,19 @@ public sealed partial class SettingsView : UserControl
     private async void OnHistory(object sender, RoutedEventArgs e)
     {
         var view = new HistoryView(session);
-        try { await Dialogs.ShowPanelAsync("History", view, this); }
+        try { await Dialogs.ShowPanelAsync(Texts.Get("SettingsHistory"), view, this); }
         finally { view.History.Dispose(); }
     }
 
     /// <summary>Shows the help.</summary>
     /// <param name="sender">The button.</param>
     /// <param name="e">Unused.</param>
-    private async void OnHelp(object sender, RoutedEventArgs e) => await Dialogs.ShowPanelAsync("How to Collimate", new HelpView(), this);
+    private async void OnHelp(object sender, RoutedEventArgs e) => await Dialogs.ShowPanelAsync(Texts.Get("SettingsHowToCollimate"), new HelpView(), this);
 
     /// <summary>Shows the About box.</summary>
     /// <param name="sender">The button.</param>
     /// <param name="e">Unused.</param>
-    private async void OnAbout(object sender, RoutedEventArgs e) => await Dialogs.ShowPanelAsync("About", new AboutView(Settings.Version), this);
+    private async void OnAbout(object sender, RoutedEventArgs e) => await Dialogs.ShowPanelAsync(Texts.Get("SettingsAbout"), new AboutView(Settings.Version), this);
 
     /// <summary>A text for a dialog.</summary>
     /// <param name="text">The text.</param>

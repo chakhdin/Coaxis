@@ -70,7 +70,7 @@ public sealed partial class ScopeSession
     /// <summary>Tells the user that a reading could not be written.</summary>
     private void ShowHistoryProblem()
     {
-        if (!IsClosing) StatusMessage = "This session could not be saved in History.";
+        if (!IsClosing) StatusMessage = Texts.Get("HistorySaveFailed");
     }
 
     /// <summary>Changes the history off the UI thread, then announces it. Never faults.</summary>

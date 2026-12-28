@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = Texts.Get("AppName");
         handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Coaxis.ico"));
         double scale = GetDpiForWindow(handle) / 96.0;
@@ -76,7 +77,7 @@ public sealed partial class MainWindow : Window
     internal void Show(ScopeSession session)
     {
         prepareForSleep = session.PrepareForSleep;
-        guard = new ClosingGuard(session.ShutdownAsync, text => Dialogs.TellAsync("Before You Go", text, Root));
+        guard = new ClosingGuard(session.ShutdownAsync, text => Dialogs.TellAsync(Texts.Get("ClosingTitle"), text, Root));
         NightTheme.Set(session.ObservingMode == Core.ObservingMode.Night);
         session.PropertyChanged += (_, e) =>
         {
@@ -116,7 +117,7 @@ public sealed partial class MainWindow : Window
     internal async Task CloseAfterErrorAsync(string message)
     {
         if (guard is not null) await guard.CloseAsync();
-        try { await Dialogs.TellAsync("Coaxis", message, Root); }
+        try { await Dialogs.TellAsync(Texts.Get("AppName"), message, Root); }
         finally { CloseNow(); }
     }
 

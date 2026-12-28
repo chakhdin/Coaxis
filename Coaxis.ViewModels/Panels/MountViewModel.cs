@@ -13,10 +13,10 @@ namespace Coaxis.ViewModels.Panels;
 public sealed class MountViewModel : PanelViewModel
 {
     /// <summary>Explains the centering switches.</summary>
-    public const string CenteringText = "Recenter While Collimating puts the star back in the middle before each screw-calibration measurement and whenever it wanders off center while you adjust the screws (an off-center star shows coma that skews the reading). Calibrating moves each axis briefly and watches the star, so start with the star in view. Recalibrate after changing zoom a lot, the lens, or how the camera sits on the telescope.";
+    public static string CenteringText => Texts.Get("MountNoteCentering");
 
     /// <summary>Explains the star guide's button.</summary>
-    public const string StarsText = "Suggests bright stars that are up now and, once the mount is synced on one, slews to them.";
+    public static string StarsText => Texts.Get("MountNoteStars");
 
     /// <summary>How often a held arrow repeats. The mount stops by itself when the repeats stop coming.</summary>
     private static readonly TimeSpan JogRepeat = TimeSpan.FromMilliseconds(250);
@@ -54,8 +54,8 @@ public sealed class MountViewModel : PanelViewModel
 
     /// <summary>How to connect.</summary>
     public string ConnectionHint => Mount.IsSimulated || Session.UsesSimulatedStar
-        ? "The simulated mount moves the simulated star."
-        : "Join this PC to the SkyPortal WiFi (Direct mode). SkyPortal accepts one device.";
+        ? Texts.Get("MountHintSimulated")
+        : Texts.Get("MountHintConnect");
 
     /// <summary>True when the mount can be moved.</summary>
     public bool IsConnected => Mount.Connection.IsConnected;
@@ -64,7 +64,7 @@ public sealed class MountViewModel : PanelViewModel
     public bool IsConnecting => Mount.Connection.Kind is MountConnectionKind.Connecting or MountConnectionKind.Reconnecting;
 
     /// <summary>The disconnect button: "Cancel" while reconnecting.</summary>
-    public string DisconnectTitle => Mount.Connection.Kind == MountConnectionKind.Reconnecting ? "Cancel" : "Disconnect";
+    public string DisconnectTitle => Mount.Connection.Kind == MountConnectionKind.Reconnecting ? Texts.Get("MountCancel") : Texts.Get("MountDisconnect");
 
     /// <summary>The mount's last message, or null.</summary>
     public string? Message => Mount.Message;
@@ -85,12 +85,12 @@ public sealed class MountViewModel : PanelViewModel
     public bool IsCalibrated => Mount.IsCalibrated;
 
     /// <summary>The calibrate button's title.</summary>
-    public string CalibrateTitle => IsCalibrated ? "Recalibrate Mount" : "Calibrate Mount";
+    public string CalibrateTitle => IsCalibrated ? Texts.Get("MountRecalibrate") : Texts.Get("MountCalibrate");
 
     /// <summary>What the arrows do.</summary>
     public string MoveHint => IsCalibrated
-        ? "Hold an arrow to move the star that way on screen."
-        : "Before the mount is calibrated, left/right drive azimuth and up/down drive altitude.";
+        ? Texts.Get("MountMoveHint")
+        : Texts.Get("MountMoveHintUncalibrated");
 
     /// <summary>The arrows' speed, 1 to 9.</summary>
     public int JogRate
@@ -114,10 +114,13 @@ public sealed class MountViewModel : PanelViewModel
     }
 
     /// <summary>The title of the button over the picture.</summary>
-    public string RecenterOrStopTitle => IsRecentering ? "Stop" : "Recenter";
+    public string RecenterOrStopTitle => IsRecentering ? Texts.Get("MountStop") : Texts.Get("MountRecenter");
+
+    /// <summary>What a screen reader says for the button over the picture.</summary>
+    public string RecenterOrStopName => IsRecentering ? Texts.Get("MountStopRecentering") : Texts.Get("MountRecenterStar");
 
     /// <summary>"12 messages".</summary>
-    public string LogTitle => $"{Session.MountLog.Count} messages";
+    public string LogTitle => Texts.Format("MountLogTitle", Session.MountLog.Count);
 
     /// <summary>The newest log lines, newest first; show each with <see cref="Display.LogLine"/>.</summary>
     public IReadOnlyList<MountLogEntry> LogLines => Keep(ref logLines, Session.MountLog.TakeLast(LogLength).Reverse());
@@ -189,11 +192,11 @@ public sealed class MountViewModel : PanelViewModel
     /// <returns>The text.</returns>
     internal static string TitleOf(MountState mount) => mount.Connection.Kind switch
     {
-        MountConnectionKind.Connecting => "Connecting…",
-        MountConnectionKind.Reconnecting => "Reconnecting…",
-        MountConnectionKind.Connected => mount.IsSimulated ? "Simulated mount" : "SkyPortal connected",
-        MountConnectionKind.Failed => "Connection failed",
-        _ => "Not connected",
+        MountConnectionKind.Connecting => Texts.Get("MountConnecting"),
+        MountConnectionKind.Reconnecting => Texts.Get("MountReconnecting"),
+        MountConnectionKind.Connected => mount.IsSimulated ? Texts.Get("MountSimulated") : Texts.Get("MountConnected"),
+        MountConnectionKind.Failed => Texts.Get("MountConnectionFailed"),
+        _ => Texts.Get("MountNotConnected"),
     };
 
     /// <summary>The connection's detail.</summary>
@@ -201,7 +204,7 @@ public sealed class MountViewModel : PanelViewModel
     /// <returns>The text, or null.</returns>
     internal static string? DetailOf(MountState mount) => mount.Connection.Kind switch
     {
-        MountConnectionKind.Connected => mount.IsSimulated ? null : $"Motors {mount.Connection.Text}",
+        MountConnectionKind.Connected => mount.IsSimulated ? null : Texts.Format("MountMotors", mount.Connection.Text),
         MountConnectionKind.Failed or MountConnectionKind.Reconnecting => mount.Connection.Text,
         _ => null,
     };
@@ -211,11 +214,11 @@ public sealed class MountViewModel : PanelViewModel
     /// <returns>The text; empty when idle.</returns>
     internal static string TextOf(MountActivity activity) => activity.Kind switch
     {
-        MountActivityKind.Jogging => "Moving…",
-        MountActivityKind.Calibrating => $"Calibrating: {activity.Text}",
-        MountActivityKind.Recentering => $"Recentering (move {activity.Number})…",
-        MountActivityKind.Searching => $"Searching for the star ({activity.Number} of {activity.Of})…",
-        MountActivityKind.Slewing => $"Going to {activity.Text}…",
+        MountActivityKind.Jogging => Texts.Get("MountActivityMoving"),
+        MountActivityKind.Calibrating => Texts.Format("MountActivityCalibrating", activity.Text),
+        MountActivityKind.Recentering => Texts.Format("MountActivityRecentering", activity.Number),
+        MountActivityKind.Searching => Texts.Format("MountActivitySearching", activity.Number, activity.Of),
+        MountActivityKind.Slewing => Texts.Format("MountActivitySlewing", activity.Text),
         _ => "",
     };
 

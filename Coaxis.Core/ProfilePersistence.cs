@@ -114,7 +114,7 @@ public static class ProfilePersistence
     public const string UnreadableKey = Key + ".unreadable";
 
     /// <summary>The name of the first profile.</summary>
-    public const string FirstProfileName = "My Telescope";
+    public static string FirstProfileName => Texts.Get("ProfileFirstName");
 
     /// <summary>
     /// Loads the saved store. When nothing valid is saved (never saved, empty, corrupt, truncated, or not a

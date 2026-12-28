@@ -28,10 +28,10 @@ public sealed class StatusViewModel : PanelViewModel
     public bool HasReading => CurrentEstimate is not null;
 
     /// <summary>Shown while there is no measurement.</summary>
-    public string WaitingText => Session.LatestResult is null ? "Waiting for frames…" : "Looking for a star…";
+    public string WaitingText => Session.LatestResult is null ? Texts.Get("StatusWaitingForFrames") : Texts.Get("StatusLookingForStar");
 
     /// <summary>What is measured.</summary>
-    public string ReadingTitle => Session.AnalysisMode == AnalysisMode.Coarse ? "Shadow offset" : "Ring asymmetry";
+    public string ReadingTitle => Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Get("StatusShadowOffset") : Texts.Get("StatusRingAsymmetry");
 
     /// <summary>The measurement.</summary>
     public string Reading => CurrentEstimate is { } e ? Display.Reading(e.Mode, e.Error) : Display.None;
@@ -40,7 +40,7 @@ public sealed class StatusViewModel : PanelViewModel
     public bool IsWithinTolerance => CurrentEstimate is { } e && e.Error < CollimationThresholds.Threshold(e.Mode, Session.Tolerance);
 
     /// <summary>"Collimated", or "Almost there…" until it has held; null when out of tolerance.</summary>
-    public string? ReadingState => !IsWithinTolerance ? null : Session.Guidance.IsCollimated ? "Collimated" : "Almost there…";
+    public string? ReadingState => !IsWithinTolerance ? null : Session.Guidance.IsCollimated ? Texts.Get("StatusCollimated") : Texts.Get("StatusAlmost");
 
     /// <summary>How far the measurements agree, 0 to 1.</summary>
     public double Steadiness => CurrentEstimate is { Confidence: var c } && double.IsFinite(c) ? Math.Clamp(c, 0, 1) : 0;
@@ -52,16 +52,16 @@ public sealed class StatusViewModel : PanelViewModel
     public SeeingRating? SeeingRating => CurrentSeeing?.Rating;
 
     /// <summary>"Seeing: Good", or null.</summary>
-    public string? Seeing => CurrentSeeing is { } s ? $"Seeing: {s.Rating.Title()}" : null;
+    public string? Seeing => CurrentSeeing is { } s ? Texts.Format("StatusSeeing", s.Rating.Title()) : null;
 
     /// <summary>What to do about the seeing, or null.</summary>
     public string? SeeingAdvice => CurrentSeeing?.Advice;
 
     /// <summary>"30 fps", or null while no frames arrive.</summary>
-    public string? FramesPerSecond => Session.FramesPerSecond > 0 ? Display.Number(Session.FramesPerSecond, 0, " fps") : null;
+    public string? FramesPerSecond => Session.FramesPerSecond > 0 ? Display.Number(Session.FramesPerSecond, 0, Texts.Get("StatusFramesPerSecond")) : null;
 
     /// <summary>"REC 12", or null when not recording.</summary>
-    public string? Recording => Session.RecordedFrames is { } n ? $"REC {n}" : null;
+    public string? Recording => Session.RecordedFrames is { } n ? Texts.Format("StatusRecording", n) : null;
 
     /// <summary>An error or notice, or null.</summary>
     public string? Message => Session.StatusMessage;
@@ -76,10 +76,10 @@ public sealed class StatusViewModel : PanelViewModel
     public bool HasFocus => CurrentFocus is not null;
 
     /// <summary>The star's size now.</summary>
-    public string FocusSize => CurrentFocus is { } f ? Display.Number(f.Current, 1, " px") : Display.None;
+    public string FocusSize => CurrentFocus is { } f ? Display.Number(f.Current, 1, Texts.Get("StatusFocusSize")) : Display.None;
 
     /// <summary>The smallest size seen.</summary>
-    public string FocusBest => CurrentFocus is { } f ? $"best {Display.Number(f.Best, 1)}" : Display.None;
+    public string FocusBest => CurrentFocus is { } f ? Texts.Format("StatusFocusBest", Display.Number(f.Best, 1)) : Display.None;
 
     /// <summary>True when the star is as small as it has been.</summary>
     public bool IsAtBestFocus => CurrentFocus is { Quality: >= 0.95 };
@@ -108,11 +108,11 @@ public sealed class StatusViewModel : PanelViewModel
     /// <returns>The text, or null.</returns>
     internal static string? NoteFor(MountActivity activity, bool simulated) => activity.Kind switch
     {
-        MountActivityKind.Calibrating => "Calibrating mount…",
-        MountActivityKind.Recentering => "Recentering…",
-        MountActivityKind.Searching => "Searching for the star…",
+        MountActivityKind.Calibrating => Texts.Get("StatusCalibratingMount"),
+        MountActivityKind.Recentering => Texts.Get("StatusRecentering"),
+        MountActivityKind.Searching => Texts.Get("StatusSearching"),
         MountActivityKind.Slewing => MountViewModel.TextOf(activity),
-        _ => simulated ? "Simulated star" : null,
+        _ => simulated ? Texts.Get("StatusSimulatedStar") : null,
     };
 
     /// <summary>Seeing that belongs to a mode.</summary>
@@ -126,11 +126,11 @@ public sealed class StatusViewModel : PanelViewModel
     /// <returns>One line per problem.</returns>
     private static IEnumerable<string> WarningsFor(AnalysisQuality quality)
     {
-        if (quality.HasFlag(AnalysisQuality.NoStar)) yield return "No star found. Center a bright star and defocus it.";
-        if (quality.HasFlag(AnalysisQuality.Saturated)) yield return "Overexposed. Lower the exposure or ISO.";
-        if (quality.HasFlag(AnalysisQuality.NearEdge)) yield return "Star is near the edge. Recenter it.";
-        if (quality.HasFlag(AnalysisQuality.NoShadow)) yield return "No central shadow. Defocus further, or use Fine mode near focus.";
-        if (quality.HasFlag(AnalysisQuality.RatioImplausible)) yield return "This doesn't look like a defocused SCT star.";
-        if (quality.HasFlag(AnalysisQuality.PoorFit)) yield return "Unsteady image (seeing or clouds).";
+        if (quality.HasFlag(AnalysisQuality.NoStar)) yield return Texts.Get("WarningNoStar");
+        if (quality.HasFlag(AnalysisQuality.Saturated)) yield return Texts.Get("WarningSaturated");
+        if (quality.HasFlag(AnalysisQuality.NearEdge)) yield return Texts.Get("WarningNearEdge");
+        if (quality.HasFlag(AnalysisQuality.NoShadow)) yield return Texts.Get("WarningNoShadow");
+        if (quality.HasFlag(AnalysisQuality.RatioImplausible)) yield return Texts.Get("WarningImplausible");
+        if (quality.HasFlag(AnalysisQuality.PoorFit)) yield return Texts.Get("WarningPoorFit");
     }
 }

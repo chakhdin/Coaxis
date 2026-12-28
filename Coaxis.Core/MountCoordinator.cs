@@ -153,10 +153,10 @@ public sealed partial class MountCoordinator
     #region Fields
 
     /// <summary>Shown while disconnected from a mount that was not confirmed to have stopped.</summary>
-    public const string LeftMoving = "The mount may still be moving. Connect again to stop it, or use the hand control.";
+    public static string LeftMoving => Texts.Get("MountLeftMoving");
 
     /// <summary>Shown while connected to a mount that did not confirm its stop.</summary>
-    public const string MayBeMoving = "The mount may still be moving. Press Stop, or use the hand control.";
+    public static string MayBeMoving => Texts.Get("MountMayBeMoving");
 
     /// <summary>Most log lines kept (Swift keeps 200).</summary>
     private const int LogLimit = 200;
@@ -544,11 +544,11 @@ public sealed partial class MountCoordinator
         try
         {
             await c.StopTrackingAsync(CancellationToken.None);
-            Mutate(s => s with { Message = "Tracking off for the artificial star. If the scope still drifts, turn tracking off on the hand control." });
+            Mutate(s => s with { Message = Texts.Get("TrackingOff") });
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Mutate(s => s with { Message = $"Could not turn tracking off: {e.Message}" });
+            Mutate(s => s with { Message = Texts.Format("TrackingOffFailed", e.Message) });
         }
     }
 
@@ -562,11 +562,11 @@ public sealed partial class MountCoordinator
         {
             IReadOnlyDictionary<MountAxis, double> p = await c.PositionsAsync(CancellationToken.None);
             // Swift sorts by raw value, the strings "altitude" and "azimuth": altitude comes first.
-            string text = string.Join(", ", p.Keys
+            string text = string.Join(Texts.Get("ListSeparator"), p.Keys
                 .OrderBy(RawValue, StringComparer.Ordinal)
-                .Select(k => $"{k.ShortName()} {(p[k] * 360).ToString("F4", CultureInfo.InvariantCulture)}\u00b0"));
+                .Select(k => Texts.Format("LogAxisPosition", k.ShortName(), p[k] * 360)));
             // Quirk kept: the id taken here is replaced by Append, which takes another.
-            Append(new MountLogEntry(NextLogId(), MountLogEntry.LineKind.Info, $"Position: {(text.Length == 0 ? "n/a" : text)}"));
+            Append(new MountLogEntry(NextLogId(), MountLogEntry.LineKind.Info, text.Length == 0 ? Texts.Get("LogNoPosition") : Texts.Format("LogPosition", text)));
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -633,7 +633,7 @@ public sealed partial class MountCoordinator
                     missed++;
                     if (missed >= missedLimit)
                     {
-                        ConnectionLostCore(c, "SkyPortal stopped answering.");
+                        ConnectionLostCore(c, Texts.Get("MountStoppedAnswering"));
                         return;
                     }
                 }
@@ -672,7 +672,7 @@ public sealed partial class MountCoordinator
         Mutate(s => s with { KeepCentered = false });
         Cancel(ref heartbeatCancel);
         Mutate(s => s with { Connection = MountConnection.Reconnecting(reason) });
-        Append(new MountLogEntry(0, MountLogEntry.LineKind.Error, $"Connection lost: {reason} Reconnecting\u2026"));
+        Append(new MountLogEntry(0, MountLogEntry.LineKind.Error, Texts.Format("LogReconnecting", reason)));
         reconnectGeneration++;
         int generation = reconnectGeneration;
         Cancel(ref reconnectCancel); // an older reconnect would stop at its generation check anyway
@@ -731,7 +731,7 @@ public sealed partial class MountCoordinator
                     string description = await c.ConnectAsync(CancellationToken.None);
                     if (!Owns(c, token)) return;
                     Mutate(s => s with { Connection = MountConnection.Connected(description) });
-                    Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, $"Reconnected after {attempt} attempt{(attempt == 1 ? "" : "s")}"));
+                    Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, attempt == 1 ? Texts.Get("LogReconnectedOne") : Texts.Format("LogReconnected", attempt)));
                     if (ReplayLostWhileConnecting(c)) return; // that drop starts its own reconnect task
                     // The link can drop again during these awaits; a newer drop then owns the state and its
                     // own reconnect task, so this one stops.
@@ -740,7 +740,7 @@ public sealed partial class MountCoordinator
                     if (wantsTrackingOff) await SetTrackingCoreAsync(false);
                     if (!IsCurrent(generation, c, token)) return;
                     Mutate(s => s with { KeepCentered = keepCentered && s.IsCalibrated });
-                    Mutate(s => s with { Message = IsStopOwed ? MayBeMoving : "Reconnected to the mount." });
+                    Mutate(s => s with { Message = IsStopOwed ? MayBeMoving : Texts.Get("MountReconnected") });
                     reconnectCancel = null;
                     StartHeartbeat(c);
                     return;
@@ -750,14 +750,14 @@ public sealed partial class MountCoordinator
                     if (!Owns(c, token)) return;
                     if (clock.Now - start >= t.ReconnectFor)
                     {
-                        Mutate(s => s with { Connection = MountConnection.Failed($"Lost the connection ({reason}) and could not reconnect.") });
+                        Mutate(s => s with { Connection = MountConnection.Failed(Texts.Format("MountReconnectFailed", reason)) });
                         WarnIfLeftMoving();
                         controller = null;
                         StopConnectionTasks();
                         await SafeDisconnectAsync(c); // deviation: the failed connect may have left the socket open
                         return;
                     }
-                    Mutate(s => s with { Connection = MountConnection.Reconnecting($"{reason} Attempt {attempt + 1}\u2026") });
+                    Mutate(s => s with { Connection = MountConnection.Reconnecting(Texts.Format("MountReconnectAttempt", reason, attempt + 1)) });
                 }
             }
         }
@@ -810,14 +810,12 @@ public sealed partial class MountCoordinator
     /// <returns>Whether the stop was confirmed; true when there was nothing to stop.</returns>
     public Task<bool> StopForSleep()
     {
-        // How the messages about going to sleep begin.
-        const string slept = "The PC went to sleep, so ";
         bool wasCentering = state.KeepCentered, simulated = state.IsSimulated;
         bool moves = state.Activity.Kind != MountActivityKind.Idle || jogCommands is { IsCompleted: false } || automationMotion is { IsCompleted: false };
         SetKeepCenteredCore(false);
         if (controller is not { } c || !moves)
         {
-            if (wasCentering) Mutate(s => s with { Message = slept + "Keep Centered was turned off." });
+            if (wasCentering) Mutate(s => s with { Message = Texts.Get("SleptCenteringOff") });
             return Task.FromResult(true);
         }
         stopsOwed.Add(simulated); // until it is confirmed
@@ -840,8 +838,8 @@ public sealed partial class MountCoordinator
             {
                 stopsOwed.Remove(simulated);
                 // Null: the cancelled automation's own stop was confirmed first.
-                if (state.Message is null or MayBeMoving or LeftMoving)
-                    Mutate(s => s with { Message = slept + "the mount was stopped" + (wasCentering ? " and Keep Centered was turned off." : ".") });
+                if (state.Message is not { } message || message == MayBeMoving || message == LeftMoving)
+                    Mutate(s => s with { Message = wasCentering ? Texts.Get("SleptStoppedCenteringOff") : Texts.Get("SleptStopped") });
             }).ConfigureAwait(false);
         }
     }
@@ -1061,7 +1059,7 @@ public sealed partial class MountCoordinator
         Mutate(s => s with { KeepCentered = enabled });
         driftSince = null;
         if (enabled && !state.IsCalibrated)
-            Mutate(s => s with { Message = "Calibrate the mount first, so it knows which way to move." });
+            Mutate(s => s with { Message = Texts.Get("MountCalibrateFirst") });
     }
 
     /// <summary>Swift's <c>refreshCalibrationState()</c>: calibrated when usable and valid for the current lens.</summary>
@@ -1171,7 +1169,7 @@ public sealed partial class MountCoordinator
             return false;
         }
         stopsOwed.Remove(simulated);
-        if (state.Message is LeftMoving or MayBeMoving) Mutate(s => s with { Message = null });
+        if (state.Message == LeftMoving || state.Message == MayBeMoving) Mutate(s => s with { Message = null });
         return true;
     }
 

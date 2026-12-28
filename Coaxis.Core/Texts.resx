@@ -1,0 +1,711 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coaxis.Core/Texts.resx -->
+<!-- Purpose: -->
+<!--   The texts the user sees that come from the analysis, guidance, mount and star guide. -->
+<!-- Copyright (c) 2026 David Mercer -->
+<!-- SPDX-License-Identifier: MIT -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="MountNotConnected" xml:space="preserve">
+    <value>The mount is not connected.</value>
+  </data>
+  <data name="MountConnectionFailed" xml:space="preserve">
+    <value>Could not connect to SkyPortal: {0}</value>
+    <comment>{0} is the reason, such as MountConnectTimeout.</comment>
+  </data>
+  <data name="MountTimeout" xml:space="preserve">
+    <value>The mount did not answer ({0}).</value>
+    <comment>{0} is the command that got no answer.</comment>
+  </data>
+  <data name="ObservingNightSummary" xml:space="preserve">
+    <value>Real star at night. Red display preserves your night vision.</value>
+  </data>
+  <data name="ObservingDaySummary" xml:space="preserve">
+    <value>Artificial star, usually in daylight. Full-color, high-contrast display.</value>
+  </data>
+  <data name="ObservingNight" xml:space="preserve">
+    <value>Night</value>
+  </data>
+  <data name="ObservingDay" xml:space="preserve">
+    <value>Day</value>
+  </data>
+  <data name="ObservingSwitchToDay" xml:space="preserve">
+    <value>Switch to Day</value>
+  </data>
+  <data name="ObservingSwitchToNight" xml:space="preserve">
+    <value>Switch to Night</value>
+  </data>
+  <data name="LensWide" xml:space="preserve">
+    <value>Wide (1×)</value>
+  </data>
+  <data name="LensTelephoto" xml:space="preserve">
+    <value>Telephoto</value>
+  </data>
+  <data name="Rotation" xml:space="preserve">
+    <value>{0}°</value>
+  </data>
+  <data name="AxisAzimuthShort" xml:space="preserve">
+    <value>AZ</value>
+  </data>
+  <data name="AxisAltitudeShort" xml:space="preserve">
+    <value>ALT</value>
+  </data>
+  <data name="MountConnectTimeout" xml:space="preserve">
+    <value>timed out. Is this PC joined to the SkyPortal WiFi?</value>
+  </data>
+  <data name="MountConnectionClosed" xml:space="preserve">
+    <value>The SkyPortal connection closed.</value>
+  </data>
+  <data name="LogConnecting" xml:space="preserve">
+    <value>Connecting to {0}:{1}…</value>
+  </data>
+  <data name="MountConnectCancelled" xml:space="preserve">
+    <value>cancelled</value>
+  </data>
+  <data name="LogTcpConnected" xml:space="preserve">
+    <value>TCP connected</value>
+  </data>
+  <data name="MountMotorVersions" xml:space="preserve">
+    <value>AZM {0}, ALT {1}</value>
+  </data>
+  <data name="LogMotors" xml:space="preserve">
+    <value>Motors: {0}</value>
+  </data>
+  <data name="LogDisconnected" xml:space="preserve">
+    <value>Disconnected</value>
+  </data>
+  <data name="LogStopFailed" xml:space="preserve">
+    <value>Stop {0} failed: {1}</value>
+  </data>
+  <data name="MountConnectNoStream" xml:space="preserve">
+    <value>the connector returned no stream</value>
+  </data>
+  <data name="LogTimeout" xml:space="preserve">
+    <value>Timeout: {0}</value>
+  </data>
+  <data name="LogConnectionError" xml:space="preserve">
+    <value>Connection error: {0}</value>
+  </data>
+  <data name="LogConnectionLost" xml:space="preserve">
+    <value>Connection lost</value>
+  </data>
+  <data name="SimulatedTimeout" xml:space="preserve">
+    <value>timed out</value>
+  </data>
+  <data name="LogSimulatedRefused" xml:space="preserve">
+    <value>Simulated mount: connection refused</value>
+  </data>
+  <data name="SimulatedFailure" xml:space="preserve">
+    <value>simulated failure</value>
+  </data>
+  <data name="LogSimulatedConnected" xml:space="preserve">
+    <value>Simulated mount connected</value>
+  </data>
+  <data name="SimulatedMountName" xml:space="preserve">
+    <value>Simulated</value>
+  </data>
+  <data name="LogSimulatedDisconnected" xml:space="preserve">
+    <value>Simulated mount disconnected</value>
+  </data>
+  <data name="LogAxisStop" xml:space="preserve">
+    <value>{0} stop</value>
+  </data>
+  <data name="LogAxisForward" xml:space="preserve">
+    <value>{0} + rate {1}</value>
+  </data>
+  <data name="LogAxisBackward" xml:space="preserve">
+    <value>{0} − rate {1}</value>
+  </data>
+  <data name="LogStopAll" xml:space="preserve">
+    <value>Stop all</value>
+  </data>
+  <data name="LogTrackingOff" xml:space="preserve">
+    <value>Tracking off</value>
+  </data>
+  <data name="LogAxisGoto" xml:space="preserve">
+    <value>{0} goto {1:F4}</value>
+  </data>
+  <data name="SimulatedPing" xml:space="preserve">
+    <value>ping</value>
+  </data>
+  <data name="LogSimulatedLost" xml:space="preserve">
+    <value>Simulated mount: connection lost</value>
+  </data>
+  <data name="SimulatedLoss" xml:space="preserve">
+    <value>Simulated connection loss</value>
+  </data>
+  <data name="TurnsTiny" xml:space="preserve">
+    <value>a tiny amount</value>
+  </data>
+  <data name="TurnsFraction" xml:space="preserve">
+    <value>{0} turn</value>
+    <comment>{0} is a fraction such as 1/8.</comment>
+  </data>
+  <data name="TurnsOne" xml:space="preserve">
+    <value>1 turn</value>
+  </data>
+  <data name="TurnsWhole" xml:space="preserve">
+    <value>{0} turns</value>
+  </data>
+  <data name="TurnsMixed" xml:space="preserve">
+    <value>{0} {1} turns</value>
+    <comment>{0} is a whole number, {1} a fraction such as 1/8.</comment>
+  </data>
+  <data name="SpokenTurnsOne" xml:space="preserve">
+    <value>one full turn</value>
+  </data>
+  <data name="SpokenTurnsWhole" xml:space="preserve">
+    <value>{0} full turns</value>
+  </data>
+  <data name="SpokenTurnsMixed" xml:space="preserve">
+    <value>{0} and {1} turns</value>
+  </data>
+  <data name="SpokenTurnsHalf" xml:space="preserve">
+    <value>half a turn</value>
+  </data>
+  <data name="SpokenTurnsQuarter" xml:space="preserve">
+    <value>a quarter turn</value>
+  </data>
+  <data name="SpokenTurnsFraction" xml:space="preserve">
+    <value>{0} of a turn</value>
+  </data>
+  <data name="SpokenNumbers" xml:space="preserve">
+    <value>one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen</value>
+    <comment>The numbers 1 to 15 as spoken, separated by |.</comment>
+  </data>
+  <data name="SpokenSixteenths" xml:space="preserve">
+    <value>a sixteenth|an eighth|three sixteenths|a quarter|five sixteenths|three eighths|seven sixteenths|a half|nine sixteenths|five eighths|eleven sixteenths|three quarters|thirteen sixteenths|seven eighths|fifteen sixteenths</value>
+    <comment>1 to 15 sixteenths of a turn as spoken, in order, separated by |. Used in SpokenTurnsFraction and SpokenTurnsMixed.</comment>
+  </data>
+  <data name="ToleranceStrict" xml:space="preserve">
+    <value>Strict</value>
+  </data>
+  <data name="ToleranceStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="ToleranceRelaxed" xml:space="preserve">
+    <value>Relaxed</value>
+  </data>
+  <data name="ScrewNoChange" xml:space="preserve">
+    <value>Turning screw {0} made no measurable change. Make sure it was screw {0} and turn it a little more, then try again.</value>
+  </data>
+  <data name="ScrewsSameDirection" xml:space="preserve">
+    <value>The three screws moved the pattern in the same direction. Check the screw order (A, B, C clockwise from the front) and try again.</value>
+  </data>
+  <data name="SpokenCalibrationComplete" xml:space="preserve">
+    <value>Calibration complete.</value>
+  </data>
+  <data name="SpokenCalibrating" xml:space="preserve">
+    <value>Calibrating the screws. Hold steady while the pattern is measured.</value>
+  </data>
+  <data name="SpokenTightenThenSay" xml:space="preserve">
+    <value>Tighten screw {0} by {1}, then say Done.</value>
+  </data>
+  <data name="SpokenTightenThenTap" xml:space="preserve">
+    <value>Tighten screw {0} by {1}, then tap Done.</value>
+  </data>
+  <data name="SpokenCalibrationFailed" xml:space="preserve">
+    <value>Calibration failed. {0}</value>
+  </data>
+  <data name="SpokenCollimatedCoarse" xml:space="preserve">
+    <value>Collimated. For the final touch, focus close to the star and switch to Fine mode.</value>
+  </data>
+  <data name="SpokenCollimatedFine" xml:space="preserve">
+    <value>Collimated. The rings are even.</value>
+  </data>
+  <data name="SpokenMayHaveMoved" xml:space="preserve">
+    <value>Has the phone or camera moved since you calibrated the screws? Answer on the screen.</value>
+  </data>
+  <data name="SpokenGotWorse" xml:space="preserve">
+    <value>The reading got worse. If you turned the screw as shown, calibrate the screws again.</value>
+  </data>
+  <data name="SpokenStarLost" xml:space="preserve">
+    <value>Lost the star. Recenter it.</value>
+  </data>
+  <data name="SpokenTightenBig" xml:space="preserve">
+    <value>Screw {0}, tighten {1}. That's a big correction. Do about half, then check again.</value>
+  </data>
+  <data name="SpokenTighten" xml:space="preserve">
+    <value>Screw {0}, tighten {1}.</value>
+  </data>
+  <data name="SpokenLoosenBig" xml:space="preserve">
+    <value>Screw {0}, loosen {1}. That's a big correction. Do about half, then check again.</value>
+  </data>
+  <data name="SpokenLoosen" xml:space="preserve">
+    <value>Screw {0}, loosen {1}.</value>
+  </data>
+  <data name="StarLost" xml:space="preserve">
+    <value>Lost the star. Move it back into view and try again.</value>
+  </data>
+  <data name="MountCalibratingAxis" xml:space="preserve">
+    <value>Moving {0}…</value>
+  </data>
+  <data name="MountAxesParallel" xml:space="preserve">
+    <value>The two axes moved the star in nearly the same direction. Check the star stays in view and try again.</value>
+  </data>
+  <data name="MountCalibratedBacklash" xml:space="preserve">
+    <value>Mount calibrated. {0}</value>
+    <comment>{0} is the sentence Backlash.</comment>
+  </data>
+  <data name="MountCalibrated" xml:space="preserve">
+    <value>Mount calibrated.</value>
+  </data>
+  <data name="BacklashNotMeasured" xml:space="preserve">
+    <value>{0} not measured</value>
+  </data>
+  <data name="BacklashAmount" xml:space="preserve">
+    <value>{0} {1:F1} arcmin</value>
+    <comment>{0} is AxisAzimuth or AxisAltitude.</comment>
+  </data>
+  <data name="BacklashNone" xml:space="preserve">
+    <value>{0} none</value>
+  </data>
+  <data name="Backlash" xml:space="preserve">
+    <value>Backlash: {0}.</value>
+    <comment>{0} lists both axes, each as BacklashAmount, BacklashNone or BacklashNotMeasured.</comment>
+  </data>
+  <data name="MountAxisDidNotMove" xml:space="preserve">
+    <value>The star did not move when the {0} motor ran. Is the mount powered and the clutch locked?</value>
+  </data>
+  <data name="MountCalibrateFirst" xml:space="preserve">
+    <value>Calibrate the mount first, so it knows which way to move.</value>
+  </data>
+  <data name="MountLensChanged" xml:space="preserve">
+    <value>The lens changed since the mount was calibrated. Calibrate the mount again.</value>
+  </data>
+  <data name="RecenterNotConverging" xml:space="preserve">
+    <value>Recentering is not converging. Calibrate the mount again.</value>
+  </data>
+  <data name="RecenterTooManyMoves" xml:space="preserve">
+    <value>Could not center the star in {0} moves.</value>
+  </data>
+  <data name="SlewUnknownPosition" xml:space="preserve">
+    <value>Could not work out where {0} is.</value>
+  </data>
+  <data name="LogArrived" xml:space="preserve">
+    <value>Arrived at {0}</value>
+  </data>
+  <data name="SlewArrived" xml:space="preserve">
+    <value>Arrived at {0}.</value>
+  </data>
+  <data name="SlewNotReached" xml:space="preserve">
+    <value>The mount did not reach {0}. Check nothing is in its way.</value>
+  </data>
+  <data name="LogStarFound" xml:space="preserve">
+    <value>Found the star at search step {0}</value>
+  </data>
+  <data name="StarNotFoundNearby" xml:space="preserve">
+    <value>Could not find the star nearby. Move it back into view and try again.</value>
+  </data>
+  <data name="MountMoveUnknown" xml:space="preserve">
+    <value>Could not work out how long to move the mount. Calibrate the mount again.</value>
+  </data>
+  <data name="AxisAzimuth" xml:space="preserve">
+    <value>azimuth</value>
+    <comment>Used inside other sentences, as {0}.</comment>
+  </data>
+  <data name="AxisAltitude" xml:space="preserve">
+    <value>altitude</value>
+    <comment>Used inside other sentences, as {0}.</comment>
+  </data>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+    <comment>Between the items of a list.</comment>
+  </data>
+  <data name="MountLeftMoving" xml:space="preserve">
+    <value>The mount may still be moving. Connect again to stop it, or use the hand control.</value>
+  </data>
+  <data name="MountMayBeMoving" xml:space="preserve">
+    <value>The mount may still be moving. Press Stop, or use the hand control.</value>
+  </data>
+  <data name="TrackingOff" xml:space="preserve">
+    <value>Tracking off for the artificial star. If the scope still drifts, turn tracking off on the hand control.</value>
+  </data>
+  <data name="TrackingOffFailed" xml:space="preserve">
+    <value>Could not turn tracking off: {0}</value>
+  </data>
+  <data name="LogAxisPosition" xml:space="preserve">
+    <value>{0} {1:F4}°</value>
+  </data>
+  <data name="LogNoPosition" xml:space="preserve">
+    <value>Position: n/a</value>
+  </data>
+  <data name="LogPosition" xml:space="preserve">
+    <value>Position: {0}</value>
+  </data>
+  <data name="MountStoppedAnswering" xml:space="preserve">
+    <value>SkyPortal stopped answering.</value>
+  </data>
+  <data name="LogReconnecting" xml:space="preserve">
+    <value>Connection lost: {0} Reconnecting…</value>
+  </data>
+  <data name="LogReconnectedOne" xml:space="preserve">
+    <value>Reconnected after 1 attempt</value>
+  </data>
+  <data name="LogReconnected" xml:space="preserve">
+    <value>Reconnected after {0} attempts</value>
+  </data>
+  <data name="MountReconnected" xml:space="preserve">
+    <value>Reconnected to the mount.</value>
+  </data>
+  <data name="MountReconnectFailed" xml:space="preserve">
+    <value>Lost the connection ({0}) and could not reconnect.</value>
+  </data>
+  <data name="MountReconnectAttempt" xml:space="preserve">
+    <value>{0} Attempt {1}…</value>
+    <comment>{0} is a whole sentence: why the connection was lost.</comment>
+  </data>
+  <data name="SleptCenteringOff" xml:space="preserve">
+    <value>The PC went to sleep, so Keep Centered was turned off.</value>
+  </data>
+  <data name="SleptStoppedCenteringOff" xml:space="preserve">
+    <value>The PC went to sleep, so the mount was stopped and Keep Centered was turned off.</value>
+  </data>
+  <data name="SleptStopped" xml:space="preserve">
+    <value>The PC went to sleep, so the mount was stopped.</value>
+  </data>
+  <data name="SeeingGood" xml:space="preserve">
+    <value>Good</value>
+  </data>
+  <data name="SeeingFair" xml:space="preserve">
+    <value>Fair</value>
+  </data>
+  <data name="SeeingPoor" xml:space="preserve">
+    <value>Poor</value>
+  </data>
+  <data name="SeeingAdviceFair" xml:space="preserve">
+    <value>Fair seeing: the reading takes longer to settle.</value>
+  </data>
+  <data name="SeeingAdvicePoorFine" xml:space="preserve">
+    <value>Poor seeing: Fine mode can't settle tonight. Coarse is as close as it gets.</value>
+  </data>
+  <data name="SeeingAdvicePoorCoarse" xml:space="preserve">
+    <value>Poor seeing: the reading wanders. Wait for steadier air, or use Relaxed.</value>
+  </data>
+  <data name="ProfileNameEmpty" xml:space="preserve">
+    <value>Enter a name for the profile.</value>
+  </data>
+  <data name="ProfileNameTaken" xml:space="preserve">
+    <value>A profile with that name already exists.</value>
+  </data>
+  <data name="ProfileIsLast" xml:space="preserve">
+    <value>The last profile can't be deleted.</value>
+  </data>
+  <data name="ProfileFirstName" xml:space="preserve">
+    <value>My Telescope</value>
+  </data>
+  <data name="RecordingNameTaken" xml:space="preserve">
+    <value>Too many recordings with the same name.</value>
+  </data>
+  <data name="LatitudeNorth" xml:space="preserve">
+    <value>{0}° N</value>
+  </data>
+  <data name="LatitudeSouth" xml:space="preserve">
+    <value>{0}° S</value>
+  </data>
+  <data name="LongitudeEast" xml:space="preserve">
+    <value>{0}° E</value>
+  </data>
+  <data name="LongitudeWest" xml:space="preserve">
+    <value>{0}° W</value>
+  </data>
+  <data name="CompassPoints" xml:space="preserve">
+    <value>N|NE|E|SE|S|SW|W|NW</value>
+    <comment>The eight compass points clockwise from north, separated by |.</comment>
+  </data>
+  <data name="Location" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="SyncMotorRatio" xml:space="preserve">
+    <value>The {0} motor turned {1}° per degree of sky between the synced stars (1° expected). Check the mount is level and that the right stars were centred, then sync again.</value>
+    <comment>{0} is AxisAzimuth or AxisAltitude.</comment>
+  </data>
+  <data name="StarPolaris" xml:space="preserve">
+    <value>Polaris</value>
+  </data>
+  <data name="ConstellationUrsaMinor" xml:space="preserve">
+    <value>Ursa Minor</value>
+  </data>
+  <data name="StarNotePolaris" xml:space="preserve">
+    <value>Barely moves, so it stays put even without tracking.</value>
+  </data>
+  <data name="StarKochab" xml:space="preserve">
+    <value>Kochab</value>
+  </data>
+  <data name="StarDubhe" xml:space="preserve">
+    <value>Dubhe</value>
+  </data>
+  <data name="ConstellationUrsaMajor" xml:space="preserve">
+    <value>Ursa Major</value>
+  </data>
+  <data name="StarMerak" xml:space="preserve">
+    <value>Merak</value>
+  </data>
+  <data name="StarAlioth" xml:space="preserve">
+    <value>Alioth</value>
+  </data>
+  <data name="StarAlkaid" xml:space="preserve">
+    <value>Alkaid</value>
+  </data>
+  <data name="StarSchedar" xml:space="preserve">
+    <value>Schedar</value>
+  </data>
+  <data name="ConstellationCassiopeia" xml:space="preserve">
+    <value>Cassiopeia</value>
+  </data>
+  <data name="StarCaph" xml:space="preserve">
+    <value>Caph</value>
+  </data>
+  <data name="StarAlderamin" xml:space="preserve">
+    <value>Alderamin</value>
+  </data>
+  <data name="ConstellationCepheus" xml:space="preserve">
+    <value>Cepheus</value>
+  </data>
+  <data name="StarEltanin" xml:space="preserve">
+    <value>Eltanin</value>
+  </data>
+  <data name="ConstellationDraco" xml:space="preserve">
+    <value>Draco</value>
+  </data>
+  <data name="StarMirfak" xml:space="preserve">
+    <value>Mirfak</value>
+  </data>
+  <data name="ConstellationPerseus" xml:space="preserve">
+    <value>Perseus</value>
+  </data>
+  <data name="StarCapella" xml:space="preserve">
+    <value>Capella</value>
+  </data>
+  <data name="ConstellationAuriga" xml:space="preserve">
+    <value>Auriga</value>
+  </data>
+  <data name="StarMenkalinan" xml:space="preserve">
+    <value>Menkalinan</value>
+  </data>
+  <data name="StarDeneb" xml:space="preserve">
+    <value>Deneb</value>
+  </data>
+  <data name="ConstellationCygnus" xml:space="preserve">
+    <value>Cygnus</value>
+  </data>
+  <data name="StarSadr" xml:space="preserve">
+    <value>Sadr</value>
+  </data>
+  <data name="StarVega" xml:space="preserve">
+    <value>Vega</value>
+  </data>
+  <data name="ConstellationLyra" xml:space="preserve">
+    <value>Lyra</value>
+  </data>
+  <data name="StarMirach" xml:space="preserve">
+    <value>Mirach</value>
+  </data>
+  <data name="ConstellationAndromeda" xml:space="preserve">
+    <value>Andromeda</value>
+  </data>
+  <data name="StarAlpheratz" xml:space="preserve">
+    <value>Alpheratz</value>
+  </data>
+  <data name="StarPollux" xml:space="preserve">
+    <value>Pollux</value>
+  </data>
+  <data name="ConstellationGemini" xml:space="preserve">
+    <value>Gemini</value>
+  </data>
+  <data name="StarElnath" xml:space="preserve">
+    <value>Elnath</value>
+  </data>
+  <data name="ConstellationTaurus" xml:space="preserve">
+    <value>Taurus</value>
+  </data>
+  <data name="StarScheat" xml:space="preserve">
+    <value>Scheat</value>
+  </data>
+  <data name="ConstellationPegasus" xml:space="preserve">
+    <value>Pegasus</value>
+  </data>
+  <data name="StarAlphecca" xml:space="preserve">
+    <value>Alphecca</value>
+  </data>
+  <data name="ConstellationCoronaBorealis" xml:space="preserve">
+    <value>Corona Borealis</value>
+  </data>
+  <data name="StarHamal" xml:space="preserve">
+    <value>Hamal</value>
+  </data>
+  <data name="ConstellationAries" xml:space="preserve">
+    <value>Aries</value>
+  </data>
+  <data name="StarKornephoros" xml:space="preserve">
+    <value>Kornephoros</value>
+  </data>
+  <data name="ConstellationHercules" xml:space="preserve">
+    <value>Hercules</value>
+  </data>
+  <data name="StarArcturus" xml:space="preserve">
+    <value>Arcturus</value>
+  </data>
+  <data name="ConstellationBootes" xml:space="preserve">
+    <value>Boötes</value>
+  </data>
+  <data name="StarMuphrid" xml:space="preserve">
+    <value>Muphrid</value>
+  </data>
+  <data name="StarAldebaran" xml:space="preserve">
+    <value>Aldebaran</value>
+  </data>
+  <data name="StarMarkab" xml:space="preserve">
+    <value>Markab</value>
+  </data>
+  <data name="StarDenebola" xml:space="preserve">
+    <value>Denebola</value>
+  </data>
+  <data name="ConstellationLeo" xml:space="preserve">
+    <value>Leo</value>
+  </data>
+  <data name="StarRasalhague" xml:space="preserve">
+    <value>Rasalhague</value>
+  </data>
+  <data name="ConstellationOphiuchus" xml:space="preserve">
+    <value>Ophiuchus</value>
+  </data>
+  <data name="StarRegulus" xml:space="preserve">
+    <value>Regulus</value>
+  </data>
+  <data name="StarVindemiatrix" xml:space="preserve">
+    <value>Vindemiatrix</value>
+  </data>
+  <data name="ConstellationVirgo" xml:space="preserve">
+    <value>Virgo</value>
+  </data>
+  <data name="StarEnif" xml:space="preserve">
+    <value>Enif</value>
+  </data>
+  <data name="StarAltair" xml:space="preserve">
+    <value>Altair</value>
+  </data>
+  <data name="ConstellationAquila" xml:space="preserve">
+    <value>Aquila</value>
+  </data>
+  <data name="StarBetelgeuse" xml:space="preserve">
+    <value>Betelgeuse</value>
+  </data>
+  <data name="ConstellationOrion" xml:space="preserve">
+    <value>Orion</value>
+  </data>
+  <data name="StarUnukalhai" xml:space="preserve">
+    <value>Unukalhai</value>
+  </data>
+  <data name="ConstellationSerpens" xml:space="preserve">
+    <value>Serpens</value>
+  </data>
+  <data name="StarBellatrix" xml:space="preserve">
+    <value>Bellatrix</value>
+  </data>
+  <data name="StarProcyon" xml:space="preserve">
+    <value>Procyon</value>
+  </data>
+  <data name="ConstellationCanisMinor" xml:space="preserve">
+    <value>Canis Minor</value>
+  </data>
+  <data name="StarMenkar" xml:space="preserve">
+    <value>Menkar</value>
+  </data>
+  <data name="ConstellationCetus" xml:space="preserve">
+    <value>Cetus</value>
+  </data>
+  <data name="StarAlnilam" xml:space="preserve">
+    <value>Alnilam</value>
+  </data>
+  <data name="StarRigel" xml:space="preserve">
+    <value>Rigel</value>
+  </data>
+  <data name="StarAlphard" xml:space="preserve">
+    <value>Alphard</value>
+  </data>
+  <data name="ConstellationHydra" xml:space="preserve">
+    <value>Hydra</value>
+  </data>
+  <data name="StarZubeneschamali" xml:space="preserve">
+    <value>Zubeneschamali</value>
+  </data>
+  <data name="ConstellationLibra" xml:space="preserve">
+    <value>Libra</value>
+  </data>
+  <data name="StarSpica" xml:space="preserve">
+    <value>Spica</value>
+  </data>
+  <data name="StarSabik" xml:space="preserve">
+    <value>Sabik</value>
+  </data>
+  <data name="StarSirius" xml:space="preserve">
+    <value>Sirius</value>
+  </data>
+  <data name="ConstellationCanisMajor" xml:space="preserve">
+    <value>Canis Major</value>
+  </data>
+  <data name="StarDiphda" xml:space="preserve">
+    <value>Diphda</value>
+  </data>
+  <data name="StarAntares" xml:space="preserve">
+    <value>Antares</value>
+  </data>
+  <data name="ConstellationScorpius" xml:space="preserve">
+    <value>Scorpius</value>
+  </data>
+  <data name="StarNunki" xml:space="preserve">
+    <value>Nunki</value>
+  </data>
+  <data name="ConstellationSagittarius" xml:space="preserve">
+    <value>Sagittarius</value>
+  </data>
+  <data name="StarFomalhaut" xml:space="preserve">
+    <value>Fomalhaut</value>
+  </data>
+  <data name="ConstellationPiscisAustrinus" xml:space="preserve">
+    <value>Piscis Austrinus</value>
+  </data>
+  <data name="StarShaula" xml:space="preserve">
+    <value>Shaula</value>
+  </data>
+  <data name="StarAlnair" xml:space="preserve">
+    <value>Alnair</value>
+  </data>
+  <data name="ConstellationGrus" xml:space="preserve">
+    <value>Grus</value>
+  </data>
+  <data name="StarCanopus" xml:space="preserve">
+    <value>Canopus</value>
+  </data>
+  <data name="ConstellationCarina" xml:space="preserve">
+    <value>Carina</value>
+  </data>
+  <data name="StarPeacock" xml:space="preserve">
+    <value>Peacock</value>
+  </data>
+  <data name="ConstellationPavo" xml:space="preserve">
+    <value>Pavo</value>
+  </data>
+  <data name="StarAchernar" xml:space="preserve">
+    <value>Achernar</value>
+  </data>
+  <data name="ConstellationEridanus" xml:space="preserve">
+    <value>Eridanus</value>
+  </data>
+  <data name="StarMimosa" xml:space="preserve">
+    <value>Mimosa</value>
+  </data>
+  <data name="ConstellationCrux" xml:space="preserve">
+    <value>Crux</value>
+  </data>
+  <data name="StarHadar" xml:space="preserve">
+    <value>Hadar</value>
+  </data>
+  <data name="ConstellationCentaurus" xml:space="preserve">
+    <value>Centaurus</value>
+  </data>
+</root>

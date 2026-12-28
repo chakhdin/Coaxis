@@ -55,7 +55,7 @@ public sealed partial class HistoryView : UserControl
         HistoryChart? chart = HistoryChart.Build(drawn, Chart.Width, Chart.Height);
         ChartPanel.Visibility = Show.If(chart is not null);
         if (chart is null) return;
-        TopLabel.Text = chart.Maximum.ToString("0", CultureInfo.CurrentCulture) + "%";
+        TopLabel.Text = Texts.Format("HistoryPercent", chart.Maximum.ToString("0", CultureInfo.CurrentCulture));
         FirstDate.Text = DateOf(drawn[0]);
         LastDate.Text = DateOf(drawn[^1]);
 
@@ -75,7 +75,7 @@ public sealed partial class HistoryView : UserControl
             Canvas.SetTop(place, chart.Points[i].Y - 12);
             ToolTipService.SetToolTip(place, new ToolTip
             {
-                Content = $"{Display.Percent(drawn[i].Percent / 100)} · {DateOf(drawn[i])}", RequestedTheme = NightTheme.Current,
+                Content = Texts.Format("HistoryPoint", Display.Percent(drawn[i].Percent / 100), DateOf(drawn[i])), RequestedTheme = NightTheme.Current,
             });
             Chart.Children.Add(place);
         }
@@ -92,7 +92,7 @@ public sealed partial class HistoryView : UserControl
     private void OnRowLoaded(object sender, RoutedEventArgs e)
     {
         var row = (Expander)sender;
-        if (row.DataContext is HistoryRow session) AutomationProperties.SetName(row, $"{session.Date}, {session.Readings}, {session.Status}");
+        if (row.DataContext is HistoryRow session) AutomationProperties.SetName(row, Texts.Format("HistoryRow", session.Date, session.Readings, session.Status));
     }
 
     /// <summary>Hides the seeing when it was not measured.</summary>

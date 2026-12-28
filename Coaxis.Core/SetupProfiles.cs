@@ -139,9 +139,9 @@ public static class ProfileErrorExtensions
     /// <returns>The user-facing text.</returns>
     public static string Description(this ProfileError error) => error switch
     {
-        ProfileError.EmptyName => "Enter a name for the profile.",
-        ProfileError.DuplicateName => "A profile with that name already exists.",
-        ProfileError.LastProfile => "The last profile can't be deleted.",
+        ProfileError.EmptyName => Texts.Get("ProfileNameEmpty"),
+        ProfileError.DuplicateName => Texts.Get("ProfileNameTaken"),
+        ProfileError.LastProfile => Texts.Get("ProfileIsLast"),
         _ => error.ToString(),
     };
 }

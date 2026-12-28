@@ -24,9 +24,9 @@ public sealed class ClosingGuard(Func<Task<ShutdownProblems>> shutdown, Func<str
     {
         var parts = new List<string>();
         if (problems.HasFlag(ShutdownProblems.Mount))
-            parts.Add("The mount may still be moving. Stop it with the hand control or switch off its power.");
-        if (problems.HasFlag(ShutdownProblems.Recording)) parts.Add("The last frames of the recording could not be saved.");
-        if (problems.HasFlag(ShutdownProblems.Saving)) parts.Add("Your last changes could not be saved.");
+            parts.Add(Texts.Get("ClosingMount"));
+        if (problems.HasFlag(ShutdownProblems.Recording)) parts.Add(Texts.Get("ClosingRecording"));
+        if (problems.HasFlag(ShutdownProblems.Saving)) parts.Add(Texts.Get("ClosingSaving"));
         return parts.Count == 0 ? null : string.Join("\n\n", parts);
     }
 

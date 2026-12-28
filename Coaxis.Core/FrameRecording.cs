@@ -382,7 +382,7 @@ public sealed class FrameRecorder
         string path = Path.Combine(parent, name);
         for (int n = 2; Directory.Exists(path); n++)
         {
-            if (n > 1000) throw new IOException("Too many recordings with the same name.");
+            if (n > 1000) throw new IOException(Texts.Get("RecordingNameTaken"));
             path = Path.Combine(parent, $"{name} ({n})");
         }
         Directory.CreateDirectory(path);

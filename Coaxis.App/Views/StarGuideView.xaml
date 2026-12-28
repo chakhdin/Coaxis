@@ -18,12 +18,12 @@
             <Grid>
                 <TextBlock Text="{x:Bind Guide.Message, Mode=OneWay}" Style="{StaticResource BodyText}" Margin="0,0,80,0" VerticalAlignment="Center"
                            AutomationProperties.LiveSetting="Polite" />
-                <Button Content="Stop" HorizontalAlignment="Right" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guide.StopCommand}"
+                <Button Content="{local:ResourceText Key=StarsStop}" HorizontalAlignment="Right" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guide.StopCommand}"
                         Visibility="{x:Bind Guide.IsSlewing, Mode=OneWay}" />
             </Grid>
         </StackPanel>
 
-        <TextBlock Text="Stars Up Now" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
+        <TextBlock Text="{local:ResourceText Key=StarsStarsUpNow}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
         <StackPanel Style="{StaticResource Card}">
             <TextBlock local:Show.Text="{x:Bind Guide.EmptyText, Mode=OneWay}" Style="{StaticResource SecondaryText}" />
             <ItemsControl ItemsSource="{x:Bind Guide.Stars, Mode=OneWay}" IsTabStop="False">
@@ -40,8 +40,8 @@
                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" />
                                 <TextBlock Text="{Binding Note}" Loaded="OnNoteLoaded" Style="{StaticResource SecondaryText}" />
                             </StackPanel>
-                            <Button Grid.Column="1" Content="Sync" Loaded="OnSyncLoaded" />
-                            <Button Grid.Column="2" Content="Go" Style="{StaticResource AccentButtonStyle}" Loaded="OnGoLoaded" />
+                            <Button Grid.Column="1" Content="{local:ResourceText Key=StarsSync}" Loaded="OnSyncLoaded" />
+                            <Button Grid.Column="2" Content="{local:ResourceText Key=StarsGo}" Style="{StaticResource AccentButtonStyle}" Loaded="OnGoLoaded" />
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -49,27 +49,27 @@
         </StackPanel>
         <TextBlock local:Show.Text="{x:Bind Guide.SlewBlocker, Mode=OneWay}" Style="{StaticResource SectionNote}" />
 
-        <TextBlock Text="Sync" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
+        <TextBlock Text="{local:ResourceText Key=StarsSync}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
         <StackPanel Style="{StaticResource Card}">
             <TextBlock Text="{x:Bind Guide.SyncStatus, Mode=OneWay}" Style="{StaticResource BodyText}" />
             <TextBlock local:Show.Text="{x:Bind Guide.SyncDetail, Mode=OneWay}" Style="{StaticResource SecondaryText}" />
             <TextBlock local:Show.Text="{x:Bind Guide.SyncProblem, Mode=OneWay}" Style="{StaticResource WarningText}" />
-            <Button Content="Forget Syncs" Command="{x:Bind Guide.ForgetSyncsCommand}" Visibility="{x:Bind Guide.IsSynced, Mode=OneWay}" />
+            <Button Content="{local:ResourceText Key=StarsForgetSyncs}" Command="{x:Bind Guide.ForgetSyncsCommand}" Visibility="{x:Bind Guide.IsSynced, Mode=OneWay}" />
         </StackPanel>
         <TextBlock Text="{x:Bind panels:StarGuideViewModel.SyncText}" Style="{StaticResource SectionNote}" />
 
-        <TextBlock Text="Altitude" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
+        <TextBlock Text="{local:ResourceText Key=StarsAltitude}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
         <StackPanel Style="{StaticResource Card}">
-            <local:Stepper x:Name="Lowest" Label="Lowest" Unit="°" Step="5" />
-            <local:Stepper x:Name="Highest" Label="Highest" Unit="°" Step="5" />
+            <local:Stepper x:Name="Lowest" Label="{local:ResourceText Key=StarsLowest}" Format="{local:ResourceText Key=StarsDegrees}" Step="5" />
+            <local:Stepper x:Name="Highest" Label="{local:ResourceText Key=StarsHighest}" Format="{local:ResourceText Key=StarsDegrees}" Step="5" />
         </StackPanel>
         <TextBlock Text="{x:Bind panels:StarGuideViewModel.AltitudeText}" Style="{StaticResource SectionNote}" />
 
-        <TextBlock Text="Location and Time" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
+        <TextBlock Text="{local:ResourceText Key=StarsLocationAndTime}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
         <StackPanel Style="{StaticResource Card}">
             <TextBlock Text="{x:Bind Guide.Location, Mode=OneWay}" Style="{StaticResource BodyText}" />
             <TextBlock Text="{x:Bind Guide.Time, Mode=OneWay}" Style="{StaticResource BodyText}" />
-            <Button Content="Update Location" Command="{x:Bind Guide.UpdateLocationCommand}" />
+            <Button Content="{local:ResourceText Key=StarsUpdateLocation}" Command="{x:Bind Guide.UpdateLocationCommand}" />
             <TextBlock local:Show.Text="{x:Bind Guide.LocationProblem, Mode=OneWay}" Style="{StaticResource SecondaryText}" />
         </StackPanel>
         <TextBlock Text="{x:Bind panels:StarGuideViewModel.LocationText}" Style="{StaticResource SectionNote}" />

@@ -33,9 +33,9 @@ public static class SeeingRatingExtensions
     /// <returns>"Good", "Fair" or "Poor".</returns>
     public static string Title(this SeeingRating rating) => rating switch
     {
-        SeeingRating.Good => "Good",
-        SeeingRating.Fair => "Fair",
-        _ => "Poor",
+        SeeingRating.Good => Texts.Get("SeeingGood"),
+        SeeingRating.Fair => Texts.Get("SeeingFair"),
+        _ => Texts.Get("SeeingPoor"),
     };
 }
 
@@ -51,9 +51,9 @@ public sealed record SeeingReading(AnalysisMode Mode, SeeingRating Rating, doubl
     public string? Advice => (Rating, Mode) switch
     {
         (SeeingRating.Good, _) => null,
-        (SeeingRating.Fair, _) => "Fair seeing: the reading takes longer to settle.",
-        (SeeingRating.Poor, AnalysisMode.Fine) => "Poor seeing: Fine mode can't settle tonight. Coarse is as close as it gets.",
-        _ => "Poor seeing: the reading wanders. Wait for steadier air, or use Relaxed.",
+        (SeeingRating.Fair, _) => Texts.Get("SeeingAdviceFair"),
+        (SeeingRating.Poor, AnalysisMode.Fine) => Texts.Get("SeeingAdvicePoorFine"),
+        _ => Texts.Get("SeeingAdvicePoorCoarse"),
     };
 }
 

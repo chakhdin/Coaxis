@@ -18,10 +18,10 @@ public sealed record LensChoice(CameraLens Lens, string Title);
 public sealed class CameraViewModel : PanelViewModel
 {
     /// <summary>Shown in place of the exposure controls when <see cref="ShowsAutoExposure"/> is false.</summary>
-    public const string AutoOnlyText = "This camera sets its own exposure. For a camera whose exposure can be set, see Help.";
+    public static string AutoOnlyText => Texts.Get("CameraNoteAutoOnly");
 
     /// <summary>Shown below the focus slider.</summary>
-    public const string FocusHint = "Leave near 1.0 (infinity) and focus with the telescope.";
+    public static string FocusHint => Texts.Get("CameraNoteFocusHint");
 
     /// <summary>Backs <see cref="Lenses"/>.</summary>
     private IReadOnlyList<LensChoice> lenses = Array.Empty<LensChoice>();
@@ -67,7 +67,7 @@ public sealed class CameraViewModel : PanelViewModel
     }
 
     /// <summary>"Gain" or "ISO", as the camera calls it.</summary>
-    public string SensitivityTitle => UsesGain ? "Gain" : "ISO";
+    public string SensitivityTitle => UsesGain ? Texts.Get("CameraGain") : Texts.Get("CameraIso");
 
     /// <summary>The gain or ISO.</summary>
     public string SensitivityText => !double.IsFinite(Settings.Iso) ? Display.None
@@ -129,7 +129,7 @@ public sealed class CameraViewModel : PanelViewModel
     }
 
     /// <summary>"2.0×".</summary>
-    public string ZoomText => Display.Number(Settings.Zoom, 1, "×");
+    public string ZoomText => Display.Number(Settings.Zoom, 1, Texts.Get("CameraZoom"));
 
     /// <summary>Whether the camera's own focus can be set.</summary>
     public bool ShowsFocus => Capabilities?.SupportsFocusLock == true;

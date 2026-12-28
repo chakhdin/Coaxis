@@ -78,7 +78,7 @@ public sealed partial class SessionPage : UserControl
     {
         var view = new StarGuideView(session);
         _ = view.Guide.OpenAsync();
-        try { await Dialogs.ShowPanelAsync("Stars", view, this); }
+        try { await Dialogs.ShowPanelAsync(Texts.Get("SessionStars"), view, this); }
         finally { view.Guide.Dispose(); }
     }
 

@@ -72,7 +72,7 @@ internal sealed class SystemEvents
             catch (Exception e) when (e is not OutOfMemoryException) { }
             if (wait)
             {
-                ShutdownBlockReasonCreate(this.window, "Stopping the telescope mount and saving.");
+                ShutdownBlockReasonCreate(this.window, Texts.Get("ShutdownReason"));
                 return IntPtr.Zero;
             }
         }

@@ -227,7 +227,7 @@ public sealed partial class ScopeSession
             }
             if (gen != generation) return;
             if ((camera as ICameraErrorReporting)?.LastError is { } error) CameraFailed(error.Message, error is CameraMissingException);
-            else CameraFailed("The camera stopped sending frames.", retry: false);
+            else CameraFailed(Texts.Get("CameraStopped"), retry: false);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -251,7 +251,7 @@ public sealed partial class ScopeSession
         ClearPicture(); // no frozen frame and stale rate under the message
         if (!retry)
         {
-            StatusMessage = message + " To try again, turn Simulated Star on and off in Settings.";
+            StatusMessage = Texts.Format("CameraTryAgain", message);
             return; // runCancel stays set, so nothing restarts the camera until it is stopped
         }
         runCancel = null;

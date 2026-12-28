@@ -36,13 +36,13 @@ public sealed partial class Stepper : UserControl
         set
         {
             LabelText.Text = value;
-            AutomationProperties.SetName(Less, $"Lower {value}");
-            AutomationProperties.SetName(More, $"Raise {value}");
+            AutomationProperties.SetName(Less, Texts.Format("StepperLower", value));
+            AutomationProperties.SetName(More, Texts.Format("StepperRaise", value));
         }
     }
 
-    /// <summary>What follows the number, such as a degree sign.</summary>
-    public string Unit { get; set; } = "";
+    /// <summary>The text around the number, with {0} for the number, such as "{0}°".</summary>
+    public string Format { get; set; } = "{0}";
 
     /// <summary>The size of a step.</summary>
     public double Step { get; set; } = 1;
@@ -54,7 +54,7 @@ public sealed partial class Stepper : UserControl
     internal void Set(double number, double lowest, double highest)
     {
         (value, minimum, maximum) = (number, lowest, highest);
-        ValueText.Text = number.ToString("0", CultureInfo.InvariantCulture) + Unit;
+        ValueText.Text = string.Format(CultureInfo.InvariantCulture, Format, number.ToString("0", CultureInfo.InvariantCulture));
         Less.IsEnabled = number - Step >= lowest;
         More.IsEnabled = number + Step <= highest;
     }

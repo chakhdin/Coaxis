@@ -17,7 +17,7 @@ public sealed partial class ScopeSession
     private const double StarRefreshSeconds = 30;
 
     /// <summary>What is said when the location is missing.</summary>
-    private const string NeedsLocation = "The star positions need this PC's location.";
+    private static string NeedsLocation => Texts.Get("StarsNeedsLocation");
 
     /// <summary>Ties the motor positions to the sky.</summary>
     private readonly PointingModel pointing = new();
@@ -70,22 +70,22 @@ public sealed partial class ScopeSession
     public async Task SyncOnStarAsync(string name)
     {
         services.Ui.VerifyAccess();
-        if (!Mount.Connection.IsConnected) { Tell("Connect to the mount first."); return; }
+        if (!Mount.Connection.IsConnected) { Tell(Texts.Get("StarsConnectFirst")); return; }
         if (StarGuide.Location is not { } location) { Tell(NeedsLocation); return; }
         int epoch = syncEpoch;
         IReadOnlyDictionary<MountAxis, double>? axes = await coordinator.AxisPositionsAsync();
         if (epoch != syncEpoch || IsClosing) return; // the mount was let go meanwhile
         if (axes is null || !axes.TryGetValue(MountAxis.Azimuth, out double az) || !axes.TryGetValue(MountAxis.Altitude, out double alt))
         {
-            Tell("Could not read the mount's position. Try again.");
+            Tell(Texts.Get("StarsPositionFailed"));
             return;
         }
         if (StarFinder.PositionOf(name, services.Time.GetUtcNow(), location) is not { } sky) return;
         pointing.Add(new SyncPoint(name, sky, az * 360, alt * 360));
         ShowSyncs();
         Tell(pointing.DirectionsConfirmed || pointing.Syncs.Count > 1
-            ? $"Synced on {name}."
-            : $"Synced on {name}. Slews to stars nearby should land close; sync on a second star in another part of the sky to make the rest reliable.");
+            ? Texts.Format("StarsSyncedOn", name)
+            : Texts.Format("StarsSyncedOnFirst", name));
     }
 
     /// <summary>Points the telescope at a star, or says why it will not.</summary>
@@ -94,11 +94,11 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (IsClosing) return;
-        if (!Mount.Connection.IsConnected) { Tell("Connect to the mount first."); return; }
+        if (!Mount.Connection.IsConnected) { Tell(Texts.Get("StarsConnectFirst")); return; }
         if (StarGuide.Location is not { } location) { Tell(NeedsLocation); return; }
         if (!pointing.IsUsable)
         {
-            Tell("Sync first: centre one of these stars (the hand control's GOTO is quickest), then tap Sync on it.");
+            Tell(Texts.Get("StarsSyncFirst"));
             return;
         }
         DateTimeOffset now = services.Time.GetUtcNow();
@@ -106,13 +106,13 @@ public sealed partial class ScopeSession
         // may have slept since the last refresh. A Sun that cannot be placed counts as up.
         if (!Mount.IsSimulated && !(SkyMath.SunPosition(now, location).Altitude <= StarGuideState.SunLimit))
         {
-            Tell("Slewing is off until the Sun is well below the horizon.");
+            Tell(Texts.Get("StarsSunIsUp"));
             return;
         }
         if (StarFinder.PositionOf(name, now, location) is not { } sky) return;
         if (!(sky.Altitude >= StarGuide.MinAltitude && sky.Altitude <= StarGuide.MaxAltitude))
         {
-            Tell(string.Create(CultureInfo.InvariantCulture, $"{name} is at {sky.Altitude:F0}°, outside your altitude limits."));
+            Tell(Texts.Format("StarsOutsideLimits", name, sky.Altitude));
             return;
         }
         if (pointing.AxisPositions(sky) is not { } axes) return;
@@ -144,7 +144,7 @@ public sealed partial class ScopeSession
     {
         bool hadSyncs = pointing.Syncs.Count > 0;
         ForgetStarSyncs();
-        if (hadSyncs) Tell("The connection to the mount was lost, so sync on a star again before slewing.");
+        if (hadSyncs) Tell(Texts.Get("StarsSyncLost"));
     }
 
     /// <summary>Updates the suggestions now and every 30 seconds until the session closes. Never faults.</summary>
@@ -184,7 +184,7 @@ public sealed partial class ScopeSession
         GeoLocation? location = null;
         string? problem;
         try { (location, problem) = await services.Location.RequestAsync(starsCancel.Token); }
-        catch (Exception e) when (e is not OutOfMemoryException) { problem = $"Could not find this PC's location: {e.Message}"; }
+        catch (Exception e) when (e is not OutOfMemoryException) { problem = Texts.Format("StarsLocationFailed", e.Message); }
         if (IsClosing) return;
         if (location is { } found) UpdatePreferences(p => p with { Location = found });
         ChangeStarGuide(g => g.LocationProblem = problem);

@@ -70,7 +70,7 @@ public static class ImageRotationExtensions
     /// <summary>The degrees followed by a degree sign, for example "90&#176;".</summary>
     /// <param name="rotation">The rotation.</param>
     /// <returns>The title.</returns>
-    public static string Title(this ImageRotation rotation) => $"{(int)rotation}\u00B0";
+    public static string Title(this ImageRotation rotation) => Texts.Format("Rotation", (int)rotation);
 
     /// <summary>A further 90 degrees clockwise.</summary>
     /// <param name="rotation">The rotation.</param>

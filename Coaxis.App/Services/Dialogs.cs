@@ -53,7 +53,7 @@ internal static class Dialogs
     {
         var dialog = new ContentDialog
         {
-            Title = title, CloseButtonText = "Done", DefaultButton = ContentDialogButton.Close,
+            Title = title, CloseButtonText = Texts.Get("DialogDone"), DefaultButton = ContentDialogButton.Close,
             Content = new ScrollViewer { Content = panel, Padding = new Thickness(0, 0, 16, 0), HorizontalScrollMode = ScrollMode.Disabled },
         };
         dialog.Resources["ContentDialogMaxWidth"] = 640.0;
@@ -67,7 +67,7 @@ internal static class Dialogs
     /// <returns>A task that completes when the user has closed it.</returns>
     public static async Task TellAsync(string title, string text, FrameworkElement over) => await ShowAsync(new ContentDialog
     {
-        Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, CloseButtonText = "Close",
+        Title = title, Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, CloseButtonText = Texts.Get("DialogClose"),
         DefaultButton = ContentDialogButton.Close,
     }, over);
 }

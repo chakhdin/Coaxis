@@ -25,8 +25,8 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <TextBlock x:Name="TopLabel" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" Margin="0,-8,0,0" />
-                    <TextBlock Text="0%" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,-8" />
-                    <Canvas x:Name="Chart" Grid.Column="1" Width="412" Height="140" HorizontalAlignment="Left" AutomationProperties.Name="Error on arrival, by date" />
+                    <TextBlock Text="{local:ResourceText Key=HistoryZeroPercent}" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,-8" />
+                    <Canvas x:Name="Chart" Grid.Column="1" Width="412" Height="140" HorizontalAlignment="Left" AutomationProperties.Name="{local:ResourceText Key=HistoryErrorOnArrivalByDate}" />
                     <TextBlock x:Name="FirstDate" Grid.Row="1" Grid.Column="1" Style="{StaticResource SecondaryText}" />
                     <TextBlock x:Name="LastDate" Grid.Row="1" Grid.Column="1" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" />
                 </Grid>
@@ -55,23 +55,23 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Spacing="4">
-                                    <TextBlock Text="Before" Style="{StaticResource HeadlineText}" />
-                                    <Image Tag="before" Stretch="Uniform" AutomationProperties.Name="Picture before" />
+                                    <TextBlock Text="{local:ResourceText Key=HistoryBefore}" Style="{StaticResource HeadlineText}" />
+                                    <Image Tag="before" Stretch="Uniform" AutomationProperties.Name="{local:ResourceText Key=HistoryPictureBefore}" />
                                     <TextBlock Text="{Binding Before}" Style="{StaticResource BodyText}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Spacing="4" Loaded="OnAfterLoaded">
-                                    <TextBlock Text="After" Style="{StaticResource HeadlineText}" />
-                                    <Image Tag="after" Stretch="Uniform" AutomationProperties.Name="Picture after" />
+                                    <TextBlock Text="{local:ResourceText Key=HistoryAfter}" Style="{StaticResource HeadlineText}" />
+                                    <Image Tag="after" Stretch="Uniform" AutomationProperties.Name="{local:ResourceText Key=HistoryPictureAfter}" />
                                     <TextBlock Text="{Binding After}" Style="{StaticResource BodyText}" />
                                     <TextBlock Text="{Binding SeeingAfter}" Loaded="OnSeeingAfterLoaded" Style="{StaticResource SecondaryText}" />
                                 </StackPanel>
                             </Grid>
-                            <Button Content="Delete…">
+                            <Button Content="{local:ResourceText Key=HistoryDeleteAsk}">
                                 <Button.Flyout>
                                     <Flyout>
                                         <StackPanel Spacing="10">
-                                            <TextBlock Text="Delete this session?" Style="{StaticResource BodyText}" />
-                                            <Button Content="Delete" Click="OnDelete" />
+                                            <TextBlock Text="{local:ResourceText Key=HistoryDeleteThisSession}" Style="{StaticResource BodyText}" />
+                                            <Button Content="{local:ResourceText Key=HistoryDelete}" Click="OnDelete" />
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>

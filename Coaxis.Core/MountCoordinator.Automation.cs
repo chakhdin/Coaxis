@@ -15,7 +15,7 @@ namespace Coaxis.Core;
 internal sealed class AutomationError : Exception
 {
     /// <summary>Swift's <c>AutomationError.starLost</c> message.</summary>
-    internal const string StarLostMessage = "Lost the star. Move it back into view and try again.";
+    internal static string StarLostMessage => Texts.Get("StarLost");
 
     /// <summary>Creates the error.</summary>
     /// <param name="message">The text shown in <see cref="MountState.Message"/>.</param>
@@ -314,14 +314,14 @@ public sealed partial class MountCoordinator
         bool measuresBacklash = compensatesBacklash;
         foreach (MountAxis axis in AllAxes)
         {
-            SetActivity(MountActivity.Calibrating($"Moving {AxisName(axis)}\u2026"), token);
+            SetActivity(MountActivity.Calibrating(Texts.Format("MountCalibratingAxis", AxisName(axis))), token);
             (responses[axis], double? slack) = await CalibrateAxisAsync(axis, measuresBacklash, token);
             if (slack is double s) backlash[axis] = s;
         }
         (double zoom, CameraLens lens) = optics();
         var result = new MountCalibration(responses, tuning.CalibrationRate, zoom, lens) { Backlash = measuresBacklash ? backlash : null };
         if (!result.IsUsable)
-            throw new AutomationError("The two axes moved the star in nearly the same direction. Check the star stays in view and try again.");
+            throw new AutomationError(Texts.Get("MountAxesParallel"));
         token.ThrowIfCancellationRequested();
         calibration = result;
         ResetGears();
@@ -330,7 +330,7 @@ public sealed partial class MountCoordinator
         RaiseChange();
         await RunRecenterAsync(token);
         token.ThrowIfCancellationRequested();
-        Mutate(s => s with { Message = "Mount calibrated." + (measuresBacklash ? " " + BacklashText(backlash) : "") });
+        Mutate(s => s with { Message = measuresBacklash ? Texts.Format("MountCalibratedBacklash", BacklashText(backlash)) : Texts.Get("MountCalibrated") });
     }
 
     /// <summary>The measured backlash, for the user.</summary>
@@ -338,13 +338,10 @@ public sealed partial class MountCoordinator
     /// <returns>A sentence such as "Backlash: azimuth 5.0 arcmin, altitude none."</returns>
     internal static string BacklashText(IReadOnlyDictionary<MountAxis, double> backlash)
     {
-        IEnumerable<string> parts = AllAxes.Select(axis =>
-        {
-            string amount = !backlash.TryGetValue(axis, out double arcsec) ? "not measured"
-                : arcsec > 0 ? string.Create(CultureInfo.InvariantCulture, $"{arcsec / 60:F1} arcmin") : "none";
-            return $"{AxisName(axis)} {amount}";
-        });
-        return $"Backlash: {string.Join(", ", parts)}.";
+        IEnumerable<string> parts = AllAxes.Select(axis => !backlash.TryGetValue(axis, out double arcsec)
+            ? Texts.Format("BacklashNotMeasured", AxisName(axis))
+            : arcsec > 0 ? Texts.Format("BacklashAmount", AxisName(axis), arcsec / 60) : Texts.Format("BacklashNone", AxisName(axis)));
+        return Texts.Format("Backlash", string.Join(Texts.Get("ListSeparator"), parts));
     }
 
     /// <summary>Pixels per second (at the calibration rate) that <paramref name="axis"/> moves the star.</summary>
@@ -371,7 +368,7 @@ public sealed partial class MountCoordinator
             duration *= 3;
         }
         if (!(rough.Length >= 0.02 * last.MinDimension))
-            throw new AutomationError($"The star did not move when the {AxisName(axis)} motor ran. Is the mount powered and the clutch locked?");
+            throw new AutomationError(Texts.Format("MountAxisDidNotMove", AxisName(axis)));
         // Second move in the same direction (no backlash) measures the speed.
         double target = tuning.CalibrationMove * last.MinDimension;
         double t2 = SwiftMath.Min(SwiftMath.Max(duration * target / rough.Length, 0.3), 4);
@@ -420,10 +417,10 @@ public sealed partial class MountCoordinator
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
     private async Task RunRecenterAsync(CancellationToken token)
     {
-        MountCalibration cal = calibration ?? throw new AutomationError("Calibrate the mount first, so it knows which way to move.");
+        MountCalibration cal = calibration ?? throw new AutomationError(Texts.Get("MountCalibrateFirst"));
         (double zoom, CameraLens lens) = optics();
         Dictionary<MountAxis, Point2> responses = cal.ScaledResponses(zoom, lens)
-            ?? throw new AutomationError("The lens changed since the mount was calibrated. Calibrate the mount again.");
+            ?? throw new AutomationError(Texts.Get("MountLensChanged"));
         TuningOptions t = tuning;
         var errors = new List<double>();
         bool searched = false;
@@ -445,12 +442,12 @@ public sealed partial class MountCoordinator
             bool crossing = compensatesBacklash && gears.Values.Any(g => g.IsUncertain);
             if (!crossing) errors.Add(error);
             if (errors.Count >= 4 && error > 0.8 * errors[errors.Count - 3])
-                throw new AutomationError("Recentering is not converging. Calibrate the mount again.");
+                throw new AutomationError(Texts.Get("RecenterNotConverging"));
             IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(fix.Offset, responses, cal.Rate, cal.Rate, 0.3, 4);
             if (pulses.Count == 0) return;
             foreach (MountPulse p in pulses) await CorrectAsync(p, cal.Rate, token);
         }
-        throw new AutomationError($"Could not center the star in {t.MaxIterations} moves.");
+        throw new AutomationError(Texts.Format("RecenterTooManyMoves", t.MaxIterations));
     }
 
     #endregion
@@ -487,17 +484,17 @@ public sealed partial class MountCoordinator
     {
         IMountController c = controller ?? throw MountException.NotConnected();
         // Deviation: never send a goto for a NaN or infinite target (AuxMount turns it into position 0).
-        if (positions.Values.Any(p => !double.IsFinite(p))) throw new AutomationError($"Could not work out where {name} is.");
+        if (positions.Values.Any(p => !double.IsFinite(p))) throw new AutomationError(Texts.Format("SlewUnknownPosition", name));
         SetActivity(MountActivity.Slewing(name), token);
         await InMotionAsync(() => GoToAsync(c, positions, name, token));
         token.ThrowIfCancellationRequested();
-        Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, $"Arrived at {name}"));
+        Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, Texts.Format("LogArrived", name)));
         await clock.SleepAsync(tuning.Settle, token);
         // The old sighting says nothing about the new star; search around where we arrived.
         if (lastFix is StarFix f) lastFix = new StarFix(Point2.Zero, f.FrameWidth, f.FrameHeight);
         if (state.IsCalibrated && lastFix is not null) await RunRecenterAsync(token);
         token.ThrowIfCancellationRequested();
-        Mutate(s => s with { Message = $"Arrived at {name}." });
+        Mutate(s => s with { Message = Texts.Format("SlewArrived", name) });
     }
 
     /// <summary>Turns both axes to their positions and waits until they are there; stops them when that fails or is cancelled.</summary>
@@ -529,7 +526,7 @@ public sealed partial class MountCoordinator
                 }
                 if (done) break;
                 if (clock.Now - start > tuning.SlewTimeout)
-                    throw new AutomationError($"The mount did not reach {name}. Check nothing is in its way.");
+                    throw new AutomationError(Texts.Format("SlewNotReached", name));
             }
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -586,12 +583,12 @@ public sealed partial class MountCoordinator
             view += await MoveViewAsync(places[k] - view, responses, rate, token);
             if (await MeasureAsync(token) is StarFix fix)
             {
-                Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, $"Found the star at search step {k + 1}"));
+                Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, Texts.Format("LogStarFound", k + 1)));
                 return fix;
             }
         }
         await MoveViewAsync(Point2.Zero - view, responses, rate, token);
-        throw new AutomationError("Could not find the star nearby. Move it back into view and try again.");
+        throw new AutomationError(Texts.Get("StarNotFoundNearby"));
     }
 
     /// <summary>Moves the view by <paramref name="delta"/> image pixels (the star moves by minus delta).</summary>
@@ -667,7 +664,7 @@ public sealed partial class MountCoordinator
         IMountController c = controller ?? throw MountException.NotConnected();
         token.ThrowIfCancellationRequested();
         if (!double.IsFinite(seconds) || seconds < 0)
-            throw new AutomationError("Could not work out how long to move the mount. Calibrate the mount again.");
+            throw new AutomationError(Texts.Get("MountMoveUnknown"));
         await InMotionAsync(() => MoveForAsync(c, axis, direction, rate, seconds, token));
         if (settles) await clock.SleepAsync(tuning.Settle, token);
     }
@@ -727,7 +724,7 @@ public sealed partial class MountCoordinator
     /// <summary>The axis name used in messages.</summary>
     /// <param name="axis">The axis.</param>
     /// <returns>"azimuth" or "altitude".</returns>
-    private static string AxisName(MountAxis axis) => axis == MountAxis.Azimuth ? "azimuth" : "altitude";
+    private static string AxisName(MountAxis axis) => axis == MountAxis.Azimuth ? Texts.Get("AxisAzimuth") : Texts.Get("AxisAltitude");
 
     #endregion
 }

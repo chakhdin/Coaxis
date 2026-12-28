@@ -53,9 +53,9 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="12">
                             <StackPanel Width="150" Spacing="4" VerticalAlignment="Bottom">
-                                <TextBlock Text="Steadiness" Style="{StaticResource SecondaryText}" />
+                                <TextBlock Text="{local:ResourceText Key=StatusSteadiness}" Style="{StaticResource SecondaryText}" />
                                 <ProgressBar x:Name="Steadiness" Maximum="1" Value="{x:Bind Status.Steadiness, Mode=OneWay}"
-                                             AutomationProperties.Name="Steadiness" />
+                                             AutomationProperties.Name="{local:ResourceText Key=StatusSteadiness}" />
                             </StackPanel>
                             <Border x:Name="Badge" local:Show.Text="{x:Bind Status.Seeing, Mode=OneWay}" BorderThickness="1" CornerRadius="10" Padding="8,2" VerticalAlignment="Bottom">
                                 <TextBlock Text="{x:Bind Status.Seeing, Mode=OneWay}" Style="{StaticResource BodyText}" FontSize="12" />
@@ -84,21 +84,21 @@
         <Border Style="{StaticResource Overlay}" Width="240" HorizontalAlignment="Left" Visibility="{x:Bind Status.HasFocus, Mode=OneWay}">
             <StackPanel Spacing="4">
                 <Grid>
-                    <TextBlock Text="Focus: star size" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" />
-                    <Button Content="Reset" Command="{x:Bind Status.ResetFocusCommand}" HorizontalAlignment="Right" Padding="8,2" FontSize="12"
-                            AutomationProperties.Name="Reset best focus" />
+                    <TextBlock Text="{local:ResourceText Key=StatusFocusStarSize}" Style="{StaticResource SecondaryText}" VerticalAlignment="Center" />
+                    <Button Content="{local:ResourceText Key=StatusReset}" Command="{x:Bind Status.ResetFocusCommand}" HorizontalAlignment="Right" Padding="8,2" FontSize="12"
+                            AutomationProperties.Name="{local:ResourceText Key=StatusResetBestFocus}" />
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Text="{x:Bind Status.FocusSize, Mode=OneWay}" Style="{StaticResource HeadlineText}" FontSize="20" />
                     <TextBlock Text="{x:Bind Status.FocusBest, Mode=OneWay}" Style="{StaticResource SecondaryText}" VerticalAlignment="Bottom" Margin="0,0,0,3" />
-                    <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource AppGood}" AutomationProperties.Name="At best focus"
+                    <FontIcon Glyph="&#xE73E;" FontSize="14" Foreground="{ThemeResource AppGood}" AutomationProperties.Name="{local:ResourceText Key=StatusAtBestFocus}"
                               Visibility="{x:Bind Status.IsAtBestFocus, Mode=OneWay}" />
                 </StackPanel>
                 <Grid x:Name="Trend" Width="216" Height="26" HorizontalAlignment="Left">
                     <Line x:Name="TrendBest" X2="216" Stroke="{ThemeResource AppGood}" StrokeThickness="1" StrokeDashArray="3,3" />
                     <Polyline x:Name="TrendLine" Stroke="{ThemeResource AppText}" StrokeThickness="1.5" />
                 </Grid>
-                <TextBlock Text="Turn the focuser until the size is smallest." Style="{StaticResource SecondaryText}" />
+                <TextBlock Text="{local:ResourceText Key=StatusFocusNote}" Style="{StaticResource SecondaryText}" />
             </StackPanel>
         </Border>
     </StackPanel>
