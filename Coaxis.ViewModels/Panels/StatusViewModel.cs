@@ -114,7 +114,8 @@ public sealed class StatusViewModel : PanelViewModel
         MountActivityKind.Calibrating => Texts.Get("StatusCalibratingMount"),
         MountActivityKind.Recentering => Texts.Get("StatusRecentering"),
         MountActivityKind.Searching => Texts.Get("StatusSearching"),
-        MountActivityKind.Slewing => MountViewModel.TextOf(mount.Activity),
+        MountActivityKind.Slewing => MountViewModel.TextOf(mount),
+        MountActivityKind.Idle when mount.Stopping == MountStopping.Asked => MountViewModel.TextOf(mount),
         _ => MountViewModel.ProblemOf(mount) is { } problem ? problem : simulated ? Texts.Get("StatusSimulatedStar") : null,
     };
 

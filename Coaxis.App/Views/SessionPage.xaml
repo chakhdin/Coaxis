@@ -27,6 +27,14 @@
                 <Border x:Name="JogPlace" />
                 <Border x:Name="StatusPlace" MaxWidth="460" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
                 <local:StarInset x:Name="Inset" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                <!-- Stops when it is pressed, not when it is released. -->
+                <Button x:Name="StopMount" Margin="12" Padding="24,10" MinWidth="150" HorizontalAlignment="Left" VerticalAlignment="Bottom" ClickMode="Press"
+                        BorderBrush="{ThemeResource AppDanger}" BorderThickness="3" AutomationProperties.Name="{local:ResourceText Key=JogPadStopMount}">
+                    <StackPanel>
+                        <TextBlock Text="{local:ResourceText Key=MountStop}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="{local:ResourceText Key=SessionStopKey}" FontSize="13" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </Grid>
 
             <!-- Narrow window: guidance and controls below the picture. -->

@@ -92,8 +92,11 @@ public sealed partial class ScopeSession
     /// <summary>True once <see cref="ShutdownAsync"/> was called; nothing may be started any more.</summary>
     private bool IsClosing => shutdown is not null;
 
-    /// <summary>True when the mount is not moving the scope. When the link was lost during a move, nobody knows.</summary>
-    private bool MountIsIdle => Mount.Activity.Kind == MountActivityKind.Idle && !Mount.WasLostWhileMoving;
+    /// <summary>
+    /// True when the mount is not moving the scope. Before it has confirmed a stop, or when the link was lost during a move,
+    /// nobody knows.
+    /// </summary>
+    private bool MountIsIdle => Mount.Activity.Kind == MountActivityKind.Idle && Mount.Stopping == MountStopping.None && !Mount.WasLostWhileMoving;
 
     /// <summary>Collimating by the screws (the wizard, or calibrated instructions) and not done yet.</summary>
     private bool IsCollimating => calibrator is not null || (calibrations.ContainsKey(AnalysisMode) && !detector.IsCollimated);
@@ -202,7 +205,10 @@ public sealed partial class ScopeSession
         _ = coordinator.SetJogRate(clamped);
     }
 
-    /// <summary>Stops all motion and whatever was moving the mount.</summary>
+    /// <summary>
+    /// The user's stop: stops all motion and whatever was moving the mount. The app recenters by itself again only after
+    /// <see cref="SetKeepCentered"/> or <see cref="SetAutoRecenter"/> turns that on.
+    /// </summary>
     public void StopMount()
     {
         services.Ui.VerifyAccess();
@@ -339,10 +345,15 @@ public sealed partial class ScopeSession
     /// <summary>The coordinator's state, calibration or log changed. Called on the UI thread, for every log line.</summary>
     private void MountChanged()
     {
-        bool wasMoving = !MountIsIdle;
+        bool wasIdle = MountIsIdle, wasStopped = Mount.IsAutoRecenterStopped;
         if (coordinator.State.Connection.Kind == MountConnectionKind.Reconnecting && Mount.Connection.IsConnected) LoseStarSyncs();
         Mount = coordinator.State;
-        if (wasMoving && MountIsIdle) ResetEstimate(); // measure only frames taken after the move
+        if (Mount.IsAutoRecenterStopped && !wasStopped) SaveAutoRecenter(false); // also after a restart it waits for the user
+        if (wasIdle != MountIsIdle)
+        {
+            ResetEstimate(); // measure only frames taken after the move
+            RefreshGuidance();
+        }
         if (!ReferenceEquals(coordinator.Log, MountLog)) UpdateMountLog();
         SaveMountCalibration();
     }
@@ -406,7 +417,7 @@ public sealed partial class ScopeSession
     /// <summary>Recenters before a screw-calibration measurement, when the mount can. Frames taken while it moves are not measured.</summary>
     private void RecenterForScrewStep()
     {
-        if (AutoRecenter && !IsClosing && coordinator.CanRecenter) _ = coordinator.Recenter();
+        if (AutoRecenter && !IsClosing) _ = coordinator.RecenterByItself();
     }
 
     /// <summary>Finds the star in frames taken after this call.</summary>

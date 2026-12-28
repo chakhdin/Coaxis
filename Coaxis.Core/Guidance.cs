@@ -754,13 +754,18 @@ public sealed record GuidanceState
     [JsonRequired]
     public bool IsCollimated { get; init; }
 
+    /// <summary>Guidance waits until the mount stands still; there are no instructions meanwhile (omitted from JSON when false).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsPaused { get; init; }
+
     /// <summary>Value equality that compares the instructions element by element.</summary>
     /// <param name="other">The other state.</param>
     /// <returns>True when every field is equal.</returns>
     public bool Equals(GuidanceState? other) =>
         other is not null && Mode == other.Mode && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase)
         && CalibrationStep.Equals(other.CalibrationStep) && MeasurementProgress.Equals(other.MeasurementProgress)
-        && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt;
+        && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt
+        && IsPaused == other.IsPaused;
 
     /// <summary>Hash consistent with <see cref="Equals(GuidanceState?)"/>.</summary>
     /// <returns>The hash code.</returns>

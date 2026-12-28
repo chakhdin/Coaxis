@@ -40,7 +40,11 @@ public sealed class MountViewModel : PanelViewModel
         FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));
         ConnectCommand = Command(session.ConnectMount, () => session.CanConnectMount);
         DisconnectCommand = Command(session.DisconnectMount, () => Mount.Connection.Kind is MountConnectionKind.Connected or MountConnectionKind.Reconnecting);
-        StopCommand = Command(session.StopMount);
+        StopCommand = Command(() =>
+        {
+            EndJog(); // an arrow still held must not start the mount again
+            session.StopMount();
+        });
         CalibrateCommand = Command(session.CalibrateMount, () => IsConnected && !IsBusy);
         RecenterCommand = Command(session.Recenter, () => IsConnected && !IsBusy && IsCalibrated);
         RecenterOrStopCommand = Command(() => { if (IsRecentering) session.StopMount(); else session.Recenter(); }, () => IsConnected && IsCalibrated);
@@ -103,20 +107,24 @@ public sealed class MountViewModel : PanelViewModel
         set { if (value != Mount.UsesPulseGuiding) Session.SetPulseGuiding(value); }
     }
 
-    /// <summary>The mount's last message, or null.</summary>
-    public string? Message => Mount.Message;
+    /// <summary>The mount's last message, or null. After a stop <see cref="Problem"/> says why instead.</summary>
+    public string? Message => Mount.StopReason is null ? Mount.Message : null;
 
-    /// <summary>True while anything moves the mount.</summary>
-    public bool IsMoving => Mount.Activity.Kind != MountActivityKind.Idle;
+    /// <summary>Whether the large Stop button is shown: whenever there is a mount to stop.</summary>
+    public bool CanStop => Mount.Connection.Kind is MountConnectionKind.Connected or MountConnectionKind.Connecting or MountConnectionKind.Reconnecting;
 
-    /// <summary>True while an arrow moves the mount. Shown beside the arrows' title, so that they stay in place.</summary>
-    public bool IsJogging => Mount.Activity.Kind == MountActivityKind.Jogging;
+    /// <summary>True while anything moves the mount, and until it has confirmed that it stopped.</summary>
+    public bool IsMoving => Mount.Activity.Kind != MountActivityKind.Idle || Mount.Stopping != MountStopping.None || Mount.WasLostWhileMoving;
+
+    /// <summary>True while an arrow moves the mount or it comes to a stop. Shown beside the arrows' title, so that they stay in place.</summary>
+    public bool IsJogging => Mount.Activity.Kind == MountActivityKind.Jogging
+        || (Mount.Activity.Kind == MountActivityKind.Idle && Mount.Stopping == MountStopping.Asked);
 
     /// <summary>True while the app itself moves the mount: calibrating, recentering, searching or slewing.</summary>
-    public bool IsAutomating => IsMoving && !IsJogging;
+    public bool IsAutomating => Mount.Activity.Kind is not (MountActivityKind.Idle or MountActivityKind.Jogging);
 
     /// <summary>What the mount is doing; empty when idle.</summary>
-    public string Activity => TextOf(Mount.Activity);
+    public string Activity => TextOf(Mount);
 
     /// <summary>Whether the app knows how the axes move the star.</summary>
     public bool IsCalibrated => Mount.IsCalibrated;
@@ -199,7 +207,7 @@ public sealed class MountViewModel : PanelViewModel
     private MountState Mount => Session.Mount;
 
     /// <summary>True while the mount moves by itself.</summary>
-    private bool IsBusy => IsRecentering || Mount.Activity.Kind == MountActivityKind.Calibrating;
+    private bool IsBusy => IsRecentering || Mount.Activity.Kind == MountActivityKind.Calibrating || Mount.Stopping == MountStopping.NotConfirmed;
 
     /// <summary>True while the mount brings the star to the middle or goes to one.</summary>
     private bool IsRecentering => Mount.Activity.Kind is MountActivityKind.Recentering or MountActivityKind.Searching or MountActivityKind.Slewing;
@@ -256,12 +264,20 @@ public sealed class MountViewModel : PanelViewModel
     /// <param name="mount">The state.</param>
     /// <returns>The text, or null when all is well.</returns>
     internal static string? ProblemOf(MountState mount) => mount.Connection.Kind == MountConnectionKind.Reconnecting
-            ? mount.WasLostWhileMoving ? Texts.Format("MountLostMoving", mount.Connection.Text) : Texts.Format("MountLost", mount.Connection.Text)
+            ? mount.WasLostWhileMoving || mount.Stopping == MountStopping.NotConfirmed ? Texts.Format("MountLostMoving", mount.Connection.Text) : Texts.Format("MountLost", mount.Connection.Text)
         : mount.Connection.Kind == MountConnectionKind.Failed ? mount.Connection.Text
         : !mount.Connection.IsConnected ? null
+        : mount.Stopping == MountStopping.NotConfirmed ? MountCoordinator.MayBeMoving
+        : mount.StopReason is { } reason ? Texts.Format("MountRecenteringStopped", reason)
         : !mount.CanMoveAxes ? mount.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove")
         : mount.IsTrackingLost ? Texts.Get("MountNotTracking")
         : mount.CalibrationProblem.Text();
+
+    /// <summary>What a mount is doing.</summary>
+    /// <param name="mount">The state.</param>
+    /// <returns>The text; empty when idle.</returns>
+    internal static string TextOf(MountState mount) =>
+        mount.Activity.Kind == MountActivityKind.Idle && mount.Stopping != MountStopping.None ? Texts.Get("MountActivityStopping") : TextOf(mount.Activity);
 
     /// <summary>What an activity is called.</summary>
     /// <param name="activity">The activity.</param>

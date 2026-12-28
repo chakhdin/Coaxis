@@ -112,7 +112,7 @@
     <value>Speed</value>
   </data>
   <data name="MountKeyboardNote" xml:space="preserve">
-    <value>With the keyboard: hold an arrow key to move, press Space to stop and R to recenter.</value>
+    <value>With the keyboard: hold an arrow key to move, press Esc to stop and R to recenter. Esc stops the mount wherever the focus is.</value>
   </data>
   <data name="MountFindAStarToCollimateOn" xml:space="preserve">
     <value>Find a Star to Collimate On</value>
@@ -432,5 +432,9 @@
   </data>
   <data name="MountUsePulseGuiding" xml:space="preserve">
     <value>Use Pulse Guiding</value>
+  </data>
+  <data name="SessionStopKey" xml:space="preserve">
+    <value>Esc</value>
+    <comment>The name of the key that stops the mount, as printed on the keyboard.</comment>
   </data>
 </root>

@@ -309,7 +309,7 @@
     <value>The mount may still be moving. Connect again to stop it, or use the hand control.</value>
   </data>
   <data name="MountMayBeMoving" xml:space="preserve">
-    <value>The mount may still be moving. Press Stop, or use the hand control.</value>
+    <value>The mount has not confirmed that it stopped, so it may still be moving. The app keeps trying to stop it. Use the hand control, or switch off its power.</value>
   </data>
   <data name="TrackingOff" xml:space="preserve">
     <value>Tracking off for the artificial star. If the scope still drifts, turn tracking off on the hand control.</value>
@@ -809,5 +809,14 @@
   <data name="AlpacaSearchFailed" xml:space="preserve">
     <value>Could not search the network: {0}</value>
     <comment>{0} is a message from Windows.</comment>
+  </data>
+  <data name="StoppedByUser" xml:space="preserve">
+    <value>You stopped the mount.</value>
+  </data>
+  <data name="RecenterWrongWay" xml:space="preserve">
+    <value>The star moved the wrong way, so recentering stopped. Calibrate the mount again.</value>
+  </data>
+  <data name="RecenterTooFar" xml:space="preserve">
+    <value>Recentering stopped, because it would have taken the mount more than {0}° from where you last confirmed its position. Check that the right star is in view.</value>
   </data>
 </root>

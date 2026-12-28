@@ -37,7 +37,7 @@ public sealed partial class GuidanceView : UserControl
         Keep.Visibility = Show.If(Guidance.KeepCommand.CanExecute(null));
         Done.Visibility = Show.If(Guidance.DoneCommand.CanExecute(null));
         Fine.Visibility = Show.If(Guidance.SwitchToFineCommand.CanExecute(null));
-        Cancel.Visibility = Show.If(calibrating);
+        Cancel.Visibility = Show.If(Guidance.CancelCommand.CanExecute(null)); // also while the wizard is paused
         Heading.Style = (Style)Application.Current.Resources[Guidance.Panel == GuidancePanel.Collimated ? "GoodHeadlineText" : "HeadlineText"];
         Text.Style = (Style)Application.Current.Resources[Guidance.HasFailed ? "WarningText" : "BodyText"];
     }

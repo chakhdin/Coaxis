@@ -35,6 +35,9 @@ public sealed partial class MainWindow : Window
     /// <summary>Keeps the display on.</summary>
     private readonly DisplayAwake awake = new();
 
+    /// <summary>Hears the Esc key; null until there is a session.</summary>
+    private EscapeKey? escape;
+
     /// <summary>Ends the session; null until there is one.</summary>
     private ClosingGuard? guard;
 
@@ -86,6 +89,7 @@ public sealed partial class MainWindow : Window
         Root.Children.Clear();
         var page = new SessionPage(session);
         Root.Children.Add(page);
+        escape ??= new EscapeKey(page.OnEscape);
         // Without the focus the window does not hear that a key or button went up.
         Activated += (_, e) => { if (e.WindowActivationState == WindowActivationState.Deactivated) page.EndJog(); };
         session.Activate();

@@ -32,6 +32,9 @@ internal sealed class FakeMount : IMountController
     /// <summary>When true, no stop is confirmed and connecting fails, as when the cable is out.</summary>
     public bool LinkDown { get; set; }
 
+    /// <summary>When true, the driver refuses every stop, so whatever moves goes on.</summary>
+    public bool RefusesStops { get; set; }
+
     /// <summary>Whether gotos finish.</summary>
     public bool Arrives { get; set; } = true;
 
@@ -98,6 +101,7 @@ internal sealed class FakeMount : IMountController
     public Task StopAsync(MountAxis axis, CancellationToken cancellationToken)
     {
         Record("stop");
+        if (RefusesStops) return Task.FromException(MountException.Refused("busy"));
         return Follower?.StopAsync(axis, cancellationToken) ?? Answer();
     }
 
@@ -105,6 +109,7 @@ internal sealed class FakeMount : IMountController
     public async Task<bool> StopAllAsync()
     {
         Record("stop all");
+        if (RefusesStops) return false;
         if (Follower is not null) await Follower.StopAllAsync().ConfigureAwait(false);
         await Answer().ConfigureAwait(false); // like the real mount, it must not need the UI thread
         return !LinkDown;

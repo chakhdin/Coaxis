@@ -27,6 +27,9 @@ public enum GuidancePanel
 
     /// <summary>The scope is collimated.</summary>
     Collimated,
+
+    /// <summary>The mount moves, so nothing is measured and no screw may be turned.</summary>
+    Paused,
 }
 
 /// <summary>One screw to turn.</summary>
@@ -72,7 +75,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     {
         CalibrateCommand = Command(session.StartScrewCalibration);
         KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful);
-        DoneCommand = Command(session.ConfirmScrewTurned, () => Phase?.Kind == CalibrationPhaseKind.AwaitingTurn);
+        DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating && Phase!.Kind == CalibrationPhaseKind.AwaitingTurn);
         CancelCommand = Command(session.CancelScrewCalibration, () => Phase is not null);
         SwitchToFineCommand = Command(() => session.SetAnalysisMode(AnalysisMode.Fine),
             () => Panel == GuidancePanel.Collimated && Guidance.Mode == AnalysisMode.Coarse);
@@ -81,7 +84,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     }
 
     /// <summary>Which panel is shown.</summary>
-    public GuidancePanel Panel => Phase is not null ? GuidancePanel.Calibrating
+    public GuidancePanel Panel => Guidance.IsPaused ? GuidancePanel.Paused
+        : Phase is not null ? GuidancePanel.Calibrating
         : Guidance.IsCollimated ? GuidancePanel.Collimated
         : Guidance.CalibrationDoubt is not null ? GuidancePanel.Doubtful
         : Guidance.IsCalibrated ? GuidancePanel.Instructions : GuidancePanel.Uncalibrated;
@@ -89,6 +93,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The panel's title.</summary>
     public string Title => Panel switch
     {
+        GuidancePanel.Paused => Texts.Get("GuidanceTitlePaused"),
         GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
         GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? Texts.Get("GuidanceTitleGotWorse") : Texts.Get("GuidanceTitleMayHaveMoved"),
@@ -96,8 +101,8 @@ public sealed class GuidanceViewModel : PanelViewModel
         _ => Texts.Get("GuidanceTitleUncalibrated"),
     };
 
-    /// <summary>What the wizard asks or does; null outside it.</summary>
-    public string? Text => Phase switch
+    /// <summary>What the wizard asks or does; null outside it and while guidance is paused.</summary>
+    public string? Text => Panel == GuidancePanel.Paused ? null : Phase switch
     {
         null => null,
         { Kind: CalibrationPhaseKind.MeasuringBaseline } => Texts.Get("GuidanceHoldSteady"),
@@ -110,6 +115,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The smaller text below, or null.</summary>
     public string? Hint => Panel switch
     {
+        GuidancePanel.Paused => Texts.Get("GuidanceHintPaused"),
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
             CalibrationPhaseKind.MeasuringBaseline => Texts.Get("GuidanceHintPickScrew"),
@@ -132,7 +138,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     public ScrewID? Screw => Phase?.Screw;
 
     /// <summary>True while the wizard measures (shows progress).</summary>
-    public bool IsMeasuring => Phase?.IsMeasuring == true;
+    public bool IsMeasuring => Panel == GuidancePanel.Calibrating && Phase!.IsMeasuring;
 
     /// <summary>How much of the measurement is done, 0 to 1.</summary>
     public double MeasurementProgress => Guidance.MeasurementProgress;

@@ -513,9 +513,31 @@ public sealed class GearPlay
 /// <param name="Duration">How long, in seconds.</param>
 public sealed record MountPulse(MountAxis Axis, MoveDirection Direction, int Rate, double Duration);
 
-/// <summary>Plans the pulses that bring a star back to the frame center.</summary>
+/// <summary>Plans the pulses that bring a star back to the frame center, and checks what they did.</summary>
 public static class RecenterPlanner
 {
+    /// <summary>
+    /// How far a star moved in a way that the pulses sent cannot explain: against the pulse of an axis, or along an axis
+    /// that got none. A star that lags behind, as while the gears cross their slack, or that goes further than planned
+    /// does not count.
+    /// </summary>
+    /// <param name="moved">How the star moved, pixels.</param>
+    /// <param name="sent">The pulses, as signed seconds at the rate of the responses; an axis that is missing got none.</param>
+    /// <param name="responses">Pixels/second per axis.</param>
+    /// <returns>Pixels, 0 or more; 0 when a response is missing or the axes are parallel.</returns>
+    public static double Astray(Point2 moved, IReadOnlyDictionary<MountAxis, double> sent, IReadOnlyDictionary<MountAxis, Point2> responses)
+    {
+        if (Solve(moved, responses) is not { } seen) return 0;
+        return Math.Max(Wrong(MountAxis.Azimuth, seen.Azimuth), Wrong(MountAxis.Altitude, seen.Altitude));
+
+        double Wrong(MountAxis axis, double seconds)
+        {
+            double asked = sent.GetValueOrDefault(axis);
+            double wrong = asked == 0 ? Math.Abs(seconds) : Math.Max(0, -seconds * Math.Sign(asked));
+            return wrong * responses[axis].Length;
+        }
+    }
+
     /// <summary>Pulses that move the star by <c>-offset</c> (back to the frame center).</summary>
     /// <param name="offset">Star offset from the frame center, pixels.</param>
     /// <param name="responses">Pixels/second per axis at <paramref name="referenceRate"/>.</param>
@@ -530,13 +552,8 @@ public static class RecenterPlanner
         int maxRate = 6, double minPulse = 0.4, double maxPulse = 2.0, Func<MountAxis, int, double>? speedOf = null)
     {
         speedOf ??= static (_, rate) => SlewRate.Speed(rate);
-        if (!responses.TryGetValue(MountAxis.Azimuth, out var ra) || !responses.TryGetValue(MountAxis.Altitude, out var rb))
-            return Array.Empty<MountPulse>();
-        double det = Cross(ra, rb);
-        if (!(Math.Abs(det) > 1e-9)) return Array.Empty<MountPulse>();
-        // Solve ra*ta + rb*tb = -offset for seconds at the reference rate.
-        var target = offset * -1;
-        var times = new[] { (MountAxis.Azimuth, Cross(target, rb) / det), (MountAxis.Altitude, Cross(ra, target) / det) };
+        if (Solve(offset * -1, responses) is not { } seconds) return Array.Empty<MountPulse>();
+        var times = new[] { (MountAxis.Azimuth, seconds.Azimuth), (MountAxis.Altitude, seconds.Altitude) };
         var pulses = new List<MountPulse>();
         foreach (var (axis, t) in times)
         {
@@ -556,6 +573,17 @@ public static class RecenterPlanner
             pulses.Add(new MountPulse(axis, t >= 0 ? MoveDirection.Positive : MoveDirection.Negative, chosen, duration));
         }
         return pulses;
+    }
+
+    /// <summary>How long each axis has to run to move the star by a shift.</summary>
+    /// <param name="shift">The shift, pixels.</param>
+    /// <param name="responses">Pixels/second per axis.</param>
+    /// <returns>Signed seconds, or null when a response is missing or the axes are parallel.</returns>
+    private static (double Azimuth, double Altitude)? Solve(Point2 shift, IReadOnlyDictionary<MountAxis, Point2> responses)
+    {
+        if (!responses.TryGetValue(MountAxis.Azimuth, out var ra) || !responses.TryGetValue(MountAxis.Altitude, out var rb)) return null;
+        double det = Cross(ra, rb);
+        return Math.Abs(det) > 1e-9 ? (Cross(shift, rb) / det, Cross(ra, shift) / det) : null;
     }
 
     /// <summary>Two-dimensional cross product, x1*y2 - y1*x2.</summary>
@@ -854,6 +882,19 @@ internal static class SwiftCaseJson
             : throw new JsonException($"Missing or invalid integer '{key}'.");
 }
 
+/// <summary>How far a stop has come.</summary>
+public enum MountStopping
+{
+    /// <summary>No stop is under way.</summary>
+    None,
+
+    /// <summary>The mount was told to stop and has not answered yet.</summary>
+    Asked,
+
+    /// <summary>The mount did not confirm that it stopped, so it may still be moving.</summary>
+    NotConfirmed,
+}
+
 /// <summary>The mount state shown in the UI.</summary>
 public sealed record MountState
 {
@@ -886,6 +927,15 @@ public sealed record MountState
 
     /// <summary>The connection was lost while the mount moved, and no stop has been confirmed since.</summary>
     public bool WasLostWhileMoving { get; init; }
+
+    /// <summary>Whether a stop is still to be confirmed. The mount stands still only when this is None and <see cref="Activity"/> is idle.</summary>
+    public MountStopping Stopping { get; init; }
+
+    /// <summary>The app may not recenter by itself, because the mount was stopped. It stays so until the user turns that on again.</summary>
+    public bool IsAutoRecenterStopped { get; init; }
+
+    /// <summary>Why the mount was stopped, as a whole sentence; null once the user has given another command.</summary>
+    public string? StopReason { get; init; }
 
     /// <summary>Whether the mount keeps the star centered by itself.</summary>
     public bool KeepCentered { get; init; }

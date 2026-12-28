@@ -2100,6 +2100,138 @@ public class MountCoordinatorTests
         await rig.AssertStill();
     }
 
+    // ---------------------------------------------------------------- Keeping the mount from wandering off
+
+    /// <summary>
+    /// With the usual limit, a star that keeps drifting is followed for 2 degrees and no further. The distance counts from
+    /// the last place that the user confirmed, by an arrow for example.
+    /// </summary>
+    /// <param name="confirms">Whether the user moves the mount by an arrow after 1 degree.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FollowsADriftOnlySoFar(bool confirms)
+    {
+        await using Rig rig = await CalibratedRig();
+        MountCoordinator c = rig.Coordinator;
+        await c.SetKeepCentered(true);
+        const double step = 100; // pixels; 400 arcseconds
+        int rounds = 0;
+        while (c.State.KeepCentered)
+        {
+            Assert.InRange(++rounds, 1, 40);
+            if (confirms && rounds == 10)
+            {
+                await c.Jog(JogDirection.Left);
+                await c.Jog(null);
+                await WaitFor("the arrow's stop", () => c.CanRecenter);
+            }
+            rig.Field.Move(new Point2(step, 0));
+            await c.Observe(await rig.Measure());
+            rig.Clock.Advance(2);
+            int before = rig.AutomationChanges;
+            await c.Observe(await rig.Measure());
+            await WaitFor("a recenter", () => rig.AutomationChanges > before);
+            await WaitFor("its end", () => !c.IsAutomating);
+        }
+        // Each round leaves the star up to the centered tolerance away, and the axes are not at right angles.
+        Assert.InRange(rounds * step / 0.25, confirms ? 10000 : 6400, confirms ? 11600 : 8000);
+        Assert.StartsWith("Recentering stopped, because it would have taken the mount more than 2°", c.State.StopReason);
+        Assert.True(c.State.IsAutoRecenterStopped);
+        await rig.AssertStill();
+    }
+
+    /// <summary>What a star did after some pulses, and how much of it they cannot explain.</summary>
+    /// <param name="x">The star's shift, pixels.</param>
+    /// <param name="y">The star's shift, pixels.</param>
+    /// <param name="azimuth">Seconds sent to the azimuth axis, which moves the star 10 pixels to the right each.</param>
+    /// <param name="altitude">Seconds sent to the altitude axis, which moves the star 10 pixels down each.</param>
+    /// <param name="astray">The unexplained part, pixels.</param>
+    [Theory]
+    [InlineData(20, 0, 2, 0, 0)] // as planned
+    [InlineData(35, 0, 2, 0, 0)] // too far, but the right way
+    [InlineData(0, 0, 2, 3, 0)] // both gears still cross their slack
+    [InlineData(0, 30, 2, 3, 0)] // one of them does
+    [InlineData(-20, 0, 2, 0, 20)] // backwards
+    [InlineData(0, 20, 2, 0, 20)] // sideways
+    [InlineData(20, -5, 2, 3, 5)] // one axis backwards
+    public void AstrayIsWhatThePulsesCannotExplain(double x, double y, double azimuth, double altitude, double astray)
+    {
+        var responses = new Dictionary<MountAxis, Point2> { [MountAxis.Azimuth] = new(10, 0), [MountAxis.Altitude] = new(0, 10) };
+        var sent = new Dictionary<MountAxis, double> { [MountAxis.Azimuth] = azimuth, [MountAxis.Altitude] = altitude };
+        Assert.Equal(astray, RecenterPlanner.Astray(new Point2(x, y), sent, responses), 9);
+    }
+
+    /// <summary>A star hidden by a hand is not searched for when the app itself recenters, only when the user asks.</summary>
+    /// <param name="byUser">Whether the user asks.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnlyTheUserSearchesForAStarHiddenInTheMiddle(bool byUser)
+    {
+        await using Rig rig = await CalibratedRig();
+        MountCoordinator c = rig.Coordinator;
+        await c.Observe(await rig.Seen());
+        rig.Field.SetHidden(true);
+        int moves = rig.Controller.Calls("MoveAsync");
+        await (byUser ? c.Recenter() : c.RecenterByItself());
+        await WaitFor("the end", () => !c.IsAutomating);
+        Assert.Equal(byUser, rig.Controller.Calls("MoveAsync") > moves);
+        Assert.Equal(byUser ? "Could not find the star nearby. Move it back into view and try again." : "Lost the star. Move it back into view and try again.", c.State.StopReason);
+    }
+
+    /// <summary>A recentering that could not even start stops nothing: the app may still recenter by itself later.</summary>
+    [Fact]
+    public async Task ARefusedRecenterIsNoStop()
+    {
+        await using var rig = new Rig();
+        await rig.Connect();
+        await rig.Coordinator.Recenter(); // not calibrated
+        await WaitFor("the refusal", () => rig.Coordinator.State.Message is not null && !rig.Coordinator.IsAutomating);
+        Assert.False(rig.Coordinator.State.IsAutoRecenterStopped);
+        Assert.Null(rig.Coordinator.State.StopReason);
+    }
+
+    /// <summary>An arrow pressed while the mount still works on a stop moves it only after the stop.</summary>
+    [Fact]
+    public async Task AnArrowWaitsForTheStopBefore()
+    {
+        await using var rig = new Rig();
+        MountCoordinator c = rig.Coordinator;
+        c.Tuning = c.Tuning with { JogTimeout = 1e9 };
+        await rig.Connect();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Controller.OnStopAll = () => gate.Task;
+        Task stop = c.Stop();
+        await c.Jog(JogDirection.Right);
+        await Settle(null, 20);
+        Assert.Equal(MountStopping.Asked, c.State.Stopping);
+        Assert.Equal(0, rig.Controller.Calls("MoveAsync"));
+        rig.Controller.OnStopAll = null;
+        gate.SetResult();
+        await stop;
+        await WaitFor("the move", () => rig.Controller.Calls("MoveAsync:done") == 1);
+        Assert.Equal(new[] { "StopAllAsync:done", "MoveAsync:done" }, MotorCommands(rig).TakeLast(2));
+    }
+
+    /// <summary>Stop pressed while the app reconnects also keeps Keep Centered from coming back.</summary>
+    [Fact]
+    public async Task StopWhileReconnectingTurnsKeepCenteredOff()
+    {
+        await using Rig rig = await CalibratedRig();
+        MountCoordinator c = rig.Coordinator;
+        c.Tuning = c.Tuning with { ReconnectFor = 1e12 };
+        await c.SetKeepCentered(true);
+        rig.Mount.FailNextConnects(int.MaxValue);
+        await rig.Mount.SimulateConnectionLossAsync();
+        await WaitFor("the drop", () => c.State.Connection.Kind == MountConnectionKind.Reconnecting);
+        await c.Stop();
+        rig.Mount.FailNextConnects(0);
+        await WaitFor("the reconnection", () => c.State.Message == "Reconnected to the mount.");
+        Assert.False(c.State.KeepCentered);
+        Assert.True(c.State.IsAutoRecenterStopped);
+    }
+
     // ---------------------------------------------------------------- A mount that may still be moving
 
     /// <summary>The motor commands that reached the mount, in order.</summary>
@@ -2421,7 +2553,7 @@ public class MountCoordinatorTests
     {
         await using var rig = new Rig();
         MountCoordinator c = rig.Coordinator;
-        c.Tuning = c.Tuning with { SearchStep = 10 }; // 5400 px apart: about 45 s at rate 5
+        c.Tuning = c.Tuning with { SearchStep = 10, MaxDistance = 1e9 }; // 5400 px apart: about 45 s at rate 5
         await rig.Connect();
         await c.SetCalibration(TestCalibration());
         await c.Observe(await rig.Seen()); // seen in the middle

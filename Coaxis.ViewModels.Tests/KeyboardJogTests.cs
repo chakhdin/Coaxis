@@ -97,6 +97,40 @@ public class KeyboardJogTests
         await WaitFor(() => s.Mount.Activity.Kind == MountActivityKind.Idle);
     });
 
+    /// <summary>
+    /// Esc stops a moving mount whatever has the focus, also a text box, and leaves the key to the control. While nothing
+    /// moves it only closes what is open: automatic recentering stays on.
+    /// </summary>
+    /// <param name="use">What the focused control uses.</param>
+    [Theory]
+    [InlineData(KeyUse.None)]
+    [InlineData(KeyUse.Arrows)]
+    [InlineData(KeyUse.Text)]
+    public Task EscapeStopsWhateverHasTheFocus(KeyUse use) => Run(async (s, mount, keys) =>
+    {
+        Assert.False(keys.KeyDown(JogKey.Escape, use));
+        await Task.Delay(20);
+        Assert.DoesNotContain("stop all", mount.Calls);
+        Assert.True(s.AutoRecenter);
+        s.Jog(JogDirection.Left);
+        await WaitFor(() => s.Mount.Activity.Kind == MountActivityKind.Jogging);
+        Assert.False(keys.KeyDown(JogKey.Escape, use));
+        await WaitFor(() => mount.Calls.Contains("stop all") && s.Mount is { Activity.Kind: MountActivityKind.Idle, Stopping: MountStopping.None });
+        Assert.False(s.AutoRecenter);
+    });
+
+    /// <summary>Esc also ends a jog by keyboard, before the mount has shown that it moves.</summary>
+    [Fact]
+    public Task EscapeEndsAHeldArrow() => Run(async (_, mount, keys) =>
+    {
+        keys.KeyDown(JogKey.Left, KeyUse.None);
+        keys.KeyDown(JogKey.Escape, KeyUse.None);
+        Assert.Equal(new JogDirection?[] { JogDirection.Left, null }, asked);
+        keys.KeyDown(JogKey.Left, KeyUse.None, isRepeat: true);
+        Assert.Equal(2, asked.Count);
+        await WaitFor(() => mount.Calls.Contains("stop all"));
+    });
+
     /// <summary>Space also ends a jog by keyboard, so the held arrow does not start it again.</summary>
     [Fact]
     public Task SpaceEndsAHeldArrow() => Run((_, _, keys) =>

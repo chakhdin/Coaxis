@@ -57,6 +57,9 @@ public sealed partial class SessionPage : UserControl
         Panels.Children.Add(new CameraView(session));
         Panels.Children.Add(new SettingsView(session));
         mountView.FindStarAsked += ShowStarGuide;
+        StopMount.Command = mount.StopCommand;
+        mount.PropertyChanged += (_, _) => ShowStop();
+        ShowStop();
         ShowTab();
         Live.LayoutChanged += PlaceArrows;
         StatusPlace.SizeChanged += (_, _) => PlaceArrows();
@@ -81,6 +84,12 @@ public sealed partial class SessionPage : UserControl
         try { await Dialogs.ShowPanelAsync(Texts.Get("SessionStars"), view, this); }
         finally { view.Guide.Dispose(); }
     }
+
+    /// <summary>Shows the large Stop button while there is a mount to stop.</summary>
+    private void ShowStop() => StopMount.Visibility = Show.If(mount.CanStop);
+
+    /// <summary>Esc went down, whatever has the focus: stops a moving mount.</summary>
+    internal void OnEscape() => keyboard.KeyDown(JogKey.Escape, KeyUse.None);
 
     /// <summary>Marks the session's mode.</summary>
     private void ShowMode() => (session.AnalysisMode == AnalysisMode.Coarse ? Coarse : Fine).IsChecked = true;

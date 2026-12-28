@@ -119,6 +119,10 @@ public class PanelTests
         Assert.Equal("The connection was lost while the mount moved, so it may still be moving. Cable out.",
             StatusViewModel.NoteFor(new MountState { Connection = MountConnection.Reconnecting("Cable out."), WasLostWhileMoving = true }, false));
         var connected = new MountState { Connection = MountConnection.Connected("EQ6") };
+        Assert.Equal("Stopping…", StatusViewModel.NoteFor(connected with { Stopping = MountStopping.Asked }, true));
+        Assert.Equal(MountCoordinator.MayBeMoving, StatusViewModel.NoteFor(connected with { Stopping = MountStopping.NotConfirmed, StopReason = "Why." }, true));
+        Assert.Equal("Why. Automatic recentering is off until you turn it on again in the Mount panel.",
+            StatusViewModel.NoteFor(connected with { StopReason = "Why.", IsTrackingLost = true }, true));
         Assert.Equal("The mount is not tracking the stars.", StatusViewModel.NoteFor(connected with { IsTrackingLost = true }, false));
         Assert.Contains("Use Pulse Guiding", StatusViewModel.NoteFor(connected with { CanMoveAxes = false, OffersPulseGuiding = true }, false));
         Assert.DoesNotContain("Use Pulse Guiding", StatusViewModel.NoteFor(connected with { CanMoveAxes = false }, false));

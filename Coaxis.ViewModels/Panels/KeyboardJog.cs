@@ -28,6 +28,9 @@ public enum JogKey
 
     /// <summary>Recenters the star.</summary>
     R,
+
+    /// <summary>Stops the mount, whatever has the focus, also a text box.</summary>
+    Escape,
 }
 
 /// <summary>What the control with the focus does with keys itself.</summary>
@@ -43,7 +46,7 @@ public enum KeyUse
     Text,
 }
 
-/// <summary>Moves the scope with the keyboard: hold an arrow to move, Space stops, R recenters. UI thread only.</summary>
+/// <summary>Moves the scope with the keyboard: hold an arrow to move, Esc or Space stops, R recenters. UI thread only.</summary>
 /// <param name="mount">The mount panel.</param>
 public sealed class KeyboardJog(MountViewModel mount)
 {
@@ -54,17 +57,22 @@ public sealed class KeyboardJog(MountViewModel mount)
     /// <param name="key">The key.</param>
     /// <param name="use">What the focused control uses.</param>
     /// <param name="isRepeat">Whether it was down already and Windows repeats it.</param>
-    /// <returns>True when the key was used, so that no control may use it too.</returns>
+    /// <returns>True when the key was used, so that no control may use it too. Always false for Esc, which also closes what is open.</returns>
     public bool KeyDown(JogKey key, KeyUse use, bool isRepeat = false)
     {
+        if (key == JogKey.Escape)
+        {
+            // Not while the mount stands still: closing a list or a dialog must not turn off automatic recentering.
+            if (!isRepeat && (mount.IsMoving || held is not null)) Stop();
+            return false;
+        }
         if (!mount.IsConnected || use == KeyUse.Text) return false;
         switch (key)
         {
             case JogKey.Space:
                 // Before anything else that Space can do: stopping must not depend on which button has the focus.
                 if (!mount.IsMoving && held is null) return false;
-                Release();
-                mount.StopCommand.Execute(null);
+                Stop();
                 return true;
             case JogKey.R:
                 if (mount.IsMoving || !mount.RecenterCommand.CanExecute(null)) return false;
@@ -101,5 +109,12 @@ public sealed class KeyboardJog(MountViewModel mount)
         if (held is null) return;
         held = null;
         mount.EndJog();
+    }
+
+    /// <summary>Ends a move and stops the mount.</summary>
+    private void Stop()
+    {
+        Release();
+        mount.StopCommand.Execute(null);
     }
 }

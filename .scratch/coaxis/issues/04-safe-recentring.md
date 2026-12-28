@@ -12,10 +12,41 @@ Spec: `.scratch/coaxis/spec.md`.
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** needs-verification
 
-- [ ] Session tests cover star lost, wrong-way movement, maximum total distance reached by many small moves, and Stop in every mount state. In each the simulated mount ends up stopped.
-- [ ] A stop command that the driver refuses is repeated and reported; the app never shows the mount as stopped without confirmation.
-- [ ] No screw instruction is shown while the mount moves.
+- [x] Session tests cover star lost, wrong-way movement, maximum total distance reached by many small moves, and Stop in every mount state. In each the simulated mount ends up stopped.
+- [x] A stop command that the driver refuses is repeated and reported; the app never shows the mount as stopped without confirmation.
+- [x] No screw instruction is shown while the mount moves.
 - [ ] The shortcut works whatever control has the focus.
 - [ ] Needs manual verification: Stop button and shortcut with an ASCOM simulator while it recentres and calibrates.
+
+## Comments
+
+28/12/2026, closed:
+The mount can no longer wander off, and the user can stop it at any time.
+
+What was done:
+- Largest distance: the app's own moves may take the axes at most 2 degrees (net, `Tuning.MaxDistance`) from the last position the user confirmed. A successful recentring does not reset it. An arrow move, Calibrate Mount, Recenter by hand, turning automatic recentring on, a slew and a new connection count as confirming.
+- Recentring ends when the star is lost after a move, or moves the wrong way compared with the mount calibration (`RecenterPlanner.Astray`; backlash and overshoot do not count).
+- Large Stop button on the picture, and the Esc key. Both stop the mount in every state, mount calibration included.
+- After a stop or a failed recentring, automatic recentring stays off, also after a restart, until the user turns it on again. The app shows the reason.
+- A stop that the mount does not confirm is reported and repeated every second. Until it is confirmed the mount is never shown as stopped, and no other move is sent.
+- Guidance is paused while the mount moves or its stop is not confirmed: no screw instruction, and the panel says why.
+- Help and texts updated.
+
+Key decisions:
+- Searching for a lost star is only possible at the start of a recentring, never after a move of that recentring.
+- A request that is refused before anything moves does not turn automatic recentring off. Neither does a lost connection: it resumes after reconnecting, unless the user stopped it.
+- Esc was chosen because Space types a space or presses a button when such a control has the focus. A keyboard hook on the app's own thread sees Esc first. It acts only while the mount moves, and never keeps the key from the control. Space works as before.
+
+Checked: `Coaxis.sln` builds without warnings, and all its tests except the Windows-only ones pass. `Coaxis.App` was only read, not compiled, so the keyboard hook has never run. The checkbox on the shortcut and the focus is therefore left open; tests cover only what Esc does once the app receives it.
+
+**Needs manual verification** (Windows):
+- `Coaxis.App` builds and starts.
+- Stop button and Esc with an ASCOM simulator while it recentres, calibrates, slews and moves by an arrow.
+- Esc stops the mount with the focus in a text box, an open list, a dialog and the star guide. With nothing moving, Esc only does what it normally does there.
+- The Stop button is large, does not cover the arrows, and looks right in both themes and in a narrow window.
+- After a stop, the reason is shown, automatic recentring is off, also after a restart, and can be turned on again.
+- The guidance panel says that it is paused while the mount moves, and Cancel stays available during the screw calibration.
+- "Stopping" is shown until the mount confirms, and a driver that refuses the stop gives a warning.
+- The help topic "Moving the Telescope".

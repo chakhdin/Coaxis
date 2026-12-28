@@ -136,7 +136,7 @@ public sealed class StarGuideViewModel : PanelViewModel
     private MountState Mount => Session.Mount;
 
     /// <summary>True when nothing moves the mount.</summary>
-    private bool IsIdle => Mount.Activity.Kind == MountActivityKind.Idle;
+    private bool IsIdle => Mount.Activity.Kind == MountActivityKind.Idle && Mount.Stopping == MountStopping.None;
 
     /// <summary>Call when the page opens: asks for the location, because the PC may have been moved since the last time.</summary>
     /// <returns>A task that completes when the location is known or refused; it never faults.</returns>

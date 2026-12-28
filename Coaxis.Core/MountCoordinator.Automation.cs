@@ -19,7 +19,11 @@ internal sealed class AutomationError : Exception
 
     /// <summary>Creates the error.</summary>
     /// <param name="message">The text shown in <see cref="MountState.Message"/>.</param>
-    public AutomationError(string message) : base(message) { }
+    /// <param name="isRefusal">Whether the automation did not even start, because something is missing for it.</param>
+    public AutomationError(string message, bool isRefusal = false) : base(message) => IsRefusal = isRefusal;
+
+    /// <summary>Whether the automation did not even start. Such an error stops nothing.</summary>
+    public bool IsRefusal { get; }
 
     /// <summary>Swift's <c>AutomationError.starLost</c> (a new instance each time, so no stack trace is shared).</summary>
     /// <returns>The error.</returns>
@@ -46,11 +50,26 @@ public sealed partial class MountCoordinator
 
     /// <summary>Learns how each axis moves the star, then recenters. Does nothing but set the message when not connected.</summary>
     /// <returns>A task that completes once the calibration has started (it runs on in the background); it never faults.</returns>
-    public Task Calibrate() => OnScheduler(() => Run(RunCalibrationAsync));
+    public Task Calibrate() => OnScheduler(() =>
+    {
+        if (Run(RunCalibrationAsync, CalibratingAxis(AllAxes[0]))) ConfirmPosition();
+    });
 
-    /// <summary>Puts the star back in the middle (searching for it first when it is out of view and there is a clue).</summary>
+    /// <summary>
+    /// The user asks to put the star back in the middle (searching for it first when it is out of view and there is a clue).
+    /// </summary>
     /// <returns>A task that completes once the recenter has started; it never faults.</returns>
-    public Task Recenter() => OnScheduler(RecenterCore);
+    public Task Recenter() => OnScheduler(() =>
+    {
+        if (Run(token => RunRecenterAsync(searches: true, token), MountActivity.Recentering(1))) ConfirmPosition();
+    });
+
+    /// <summary>
+    /// The app itself wants the star back in the middle, for example before a measurement. Does nothing while
+    /// <see cref="CanRecenter"/> is false or after a stop, until <see cref="AllowAutoRecenter"/>.
+    /// </summary>
+    /// <returns>A task that completes once the recenter has started; it never faults.</returns>
+    public Task RecenterByItself() => OnScheduler(() => { if (CanRecenter) RecenterCore(); });
 
     /// <summary>
     /// Feed every analyzed frame; recenters when the star has drifted past the keep-centered threshold (when on)
@@ -82,7 +101,10 @@ public sealed partial class MountCoordinator
         ArgumentNullException.ThrowIfNull(positions);
         ArgumentNullException.ThrowIfNull(name);
         var copy = new Dictionary<MountAxis, double>(positions);
-        return OnScheduler(() => Run(token => RunSlewAsync(copy, name, token)));
+        return OnScheduler(() =>
+        {
+            if (Run(token => RunSlewAsync(copy, name, token), MountActivity.Slewing(name))) ConfirmPosition();
+        });
     }
 
     /// <summary>
@@ -128,41 +150,59 @@ public sealed partial class MountCoordinator
 
     #region Running an automation
 
-    /// <summary>Starts a recenter (also used by the keep-centered observer).</summary>
-    private void RecenterCore() => Run(RunRecenterAsync);
+    /// <summary>
+    /// Starts a recenter that the user did not ask for, unless the mount was stopped. It searches only for a star that was
+    /// last seen near an edge: any other is more likely hidden by a hand or a cloud.
+    /// </summary>
+    private void RecenterCore()
+    {
+        if (state.IsAutoRecenterStopped) return;
+        bool leftByAnEdge = lastFix is StarFix last && last.EdgeFraction >= tuning.SearchEdge;
+        Run(token => RunRecenterAsync(leftByAnEdge, token), MountActivity.Recentering(1));
+    }
 
     /// <summary>
     /// Starts an automation in the activity slot: ends a jog, cancels the previous automation and waits for it to
-    /// send its last stop, then runs <paramref name="body"/>. Errors become the message (cancellation is silent);
-    /// only the latest automation clears the slot and sets the activity idle.
+    /// send its last stop, then runs <paramref name="body"/>. Errors become the message (cancellation is silent), and
+    /// keep the app from recentering by itself; only the latest automation clears the slot and sets the activity idle.
     /// </summary>
     /// <param name="body">The automation; gets the token that Stop, Disconnect, a drop or a newer automation cancel.</param>
-    private void Run(Func<CancellationToken, Task> body)
+    /// <param name="first">What it does first; shown at once, so that it can be stopped before the mount moves.</param>
+    /// <returns>False when it was not started, because there is no connection or a stop is not confirmed; the message says so.</returns>
+    private bool Run(Func<CancellationToken, Task> body, MountActivity first)
     {
         if (controller is null || !state.Connection.IsConnected)
         {
             Mutate(s => s with { Message = MountException.NotConnected().Message });
-            return;
+            return false;
+        }
+        if (IsStopOwed)
+        {
+            Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
+            return false;
         }
         EndJog();
-        Task? previous = activity, jogs = jogCommands;
+        Task? previous = activity, jogs = jogCommands, stop = lastStop;
         Cancel(ref activityCancel);
         activityId++;
         int id = activityId;
         Mutate(s => s with { Message = null });
         var cancel = new CancellationTokenSource();
         activityCancel = cancel;
-        activity = RunActivityAsync(previous, jogs, body, id, cancel.Token);
+        activity = RunActivityAsync(previous, jogs, stop, body, id, cancel.Token);
+        Mutate(s => s with { Activity = first });
+        return true;
     }
 
     /// <summary>The body of an automation task; never throws.</summary>
     /// <param name="previous">The cancelled automation, awaited first, or null.</param>
     /// <param name="jogs">The arrow commands sent before, awaited too, or null.</param>
+    /// <param name="stop">The last stop of both axes, awaited too, or null.</param>
     /// <param name="body">The automation.</param>
     /// <param name="id">This automation's id.</param>
     /// <param name="token">Its cancellation token.</param>
     /// <returns>A task that never faults.</returns>
-    private async Task RunActivityAsync(Task? previous, Task? jogs, Func<CancellationToken, Task> body, int id, CancellationToken token)
+    private async Task RunActivityAsync(Task? previous, Task? jogs, Task? stop, Func<CancellationToken, Task> body, int id, CancellationToken token)
     {
         try
         {
@@ -174,6 +214,7 @@ public sealed partial class MountCoordinator
             // The same goes for an activity cancelled by Stop or an arrow, and for the arrow's own stop.
             if (automationMotion is { } motion) await motion;
             if (jogs is not null) await jogs;
+            if (stop is not null) await stop;
             try
             {
                 token.ThrowIfCancellationRequested();
@@ -185,7 +226,13 @@ public sealed partial class MountCoordinator
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
-                if (activityId == id) Mutate(s => s with { Message = e.Message });
+                if (activityId == id)
+                {
+                    // A lost connection has its own message, and the app goes on after reconnecting.
+                    if (e is not (AutomationError { IsRefusal: true } or MountException { Kind: MountErrorKind.NotConnected })) StopAutoRecenter(e.Message);
+                    if (IsStopOwed) Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
+                    else Mutate(s => s with { Message = e.Message });
+                }
             }
             if (activityId != id) return;
             activity = null;
@@ -246,7 +293,7 @@ public sealed partial class MountCoordinator
         {
             if (candidate is double v && (threshold is not double m || v < m)) threshold = v;
         }
-        if (threshold is not double limit || !CanRecenter)
+        if (threshold is not double limit || !CanRecenter || state.IsAutoRecenterStopped)
         {
             driftSince = null;
             lostSince = null;
@@ -313,14 +360,14 @@ public sealed partial class MountCoordinator
         if (state.IsTrackingLost) await SetTrackingCoreAsync(true); // the user is at the telescope and asks for it
         await ReadMountAsync(c);
         token.ThrowIfCancellationRequested();
-        if (state.IsTrackingLost) throw new AutomationError(Texts.Get("MountNotTracking"));
+        if (state.IsTrackingLost) throw NotTracking();
         MountPointing? pointing = reading?.Pointing;
         var responses = new Dictionary<MountAxis, Point2>();
         var backlash = new Dictionary<MountAxis, double>();
         bool measuresBacklash = compensatesBacklash;
         foreach (MountAxis axis in AllAxes)
         {
-            SetActivity(MountActivity.Calibrating(Texts.Format("MountCalibratingAxis", AxisName(axis))), token);
+            SetActivity(CalibratingAxis(axis), token);
             (responses[axis], double? slack) = await CalibrateAxisAsync(axis, measuresBacklash, token);
             if (slack is double s) backlash[axis] = s;
         }
@@ -337,10 +384,15 @@ public sealed partial class MountCoordinator
         foreach (GearPlay g in gears.Values) g.Engage(MoveDirection.Negative); // each axis ended with the star moving back
         RefreshCalibrationStateCore();
         RaiseChange();
-        await RunRecenterAsync(token);
+        await RunRecenterAsync(searches: false, token);
         token.ThrowIfCancellationRequested();
         Mutate(s => s with { Message = measuresBacklash ? Texts.Format("MountCalibratedBacklash", BacklashText(backlash)) : Texts.Get("MountCalibrated") });
     }
+
+    /// <summary>What is shown while an axis is calibrated.</summary>
+    /// <param name="axis">The axis.</param>
+    /// <returns>The activity.</returns>
+    private static MountActivity CalibratingAxis(MountAxis axis) => MountActivity.Calibrating(Texts.Format("MountCalibratingAxis", AxisName(axis)));
 
     /// <summary>The measured backlash, for the user.</summary>
     /// <param name="backlash">Arcseconds for each axis that could be measured.</param>
@@ -420,38 +472,44 @@ public sealed partial class MountCoordinator
         return null;
     }
 
-    /// <summary>Swift's <c>runRecenter()</c>: measures and pulses until the star is centered (searching once if it is gone).</summary>
+    /// <summary>
+    /// Swift's <c>runRecenter()</c>: measures and pulses until the star is centered. A star that is gone at the start may be
+    /// searched for. One that is lost after a move ends the recentering, since that move may have been the cause.
+    /// </summary>
+    /// <param name="searches">Whether to search for a star that is gone at the start.</param>
     /// <param name="token">The automation's token.</param>
     /// <returns>A task.</returns>
-    /// <exception cref="AutomationError">When there is no usable calibration, the star is lost, or it does not converge.</exception>
+    /// <exception cref="AutomationError">When there is no usable calibration, the star is lost or moves the wrong way, it does not converge, or the mount would go too far.</exception>
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
-    private async Task RunRecenterAsync(CancellationToken token)
+    private async Task RunRecenterAsync(bool searches, CancellationToken token)
     {
-        MountCalibration cal = calibration ?? throw new AutomationError(Texts.Get("MountCalibrateFirst"));
+        MountCalibration cal = calibration ?? throw new AutomationError(Texts.Get("MountCalibrateFirst"), isRefusal: true);
         IMountController c = controller ?? throw MountException.NotConnected();
         if (!state.CanMoveAxes) throw CannotMoveAxes();
         await ReadMountAsync(c); // the mount may have been pointed elsewhere since the last heartbeat
         token.ThrowIfCancellationRequested();
-        if (state.CalibrationProblem.Text() is { } problem) throw new AutomationError(problem);
-        if (state.IsTrackingLost) throw new AutomationError(Texts.Get("MountNotTracking"));
+        if (state.CalibrationProblem.Text() is { } problem) throw new AutomationError(problem, isRefusal: true);
+        if (state.IsTrackingLost) throw NotTracking();
         (double zoom, CameraLens lens) = optics();
         Dictionary<MountAxis, Point2> responses = cal.ScaledResponses(zoom, lens)
-            ?? throw new AutomationError(Texts.Get("MountLensChanged"));
+            ?? throw new AutomationError(Texts.Get("MountLensChanged"), isRefusal: true);
         TuningOptions t = tuning;
         var errors = new List<double>();
-        bool searched = false;
+        StarFix? before = null; // where the star was before the last pulses
+        IReadOnlyList<MountPulse> pulses = Array.Empty<MountPulse>();
         for (int iteration = 1; iteration <= t.MaxIterations; iteration++)
         {
             SetActivity(MountActivity.Recentering(iteration), token);
             StarFix? found = await MeasureAsync(token);
-            if (found is null && !searched)
+            if (found is null && searches && iteration == 1)
             {
-                searched = true;
                 found = await SearchAsync(responses, cal.Rate, token);
                 SetActivity(MountActivity.Recentering(iteration), token);
             }
             StarFix fix = found ?? throw AutomationError.StarLost();
             lastFix = fix;
+            if (before is StarFix from && WentAstray(from, fix, pulses, responses, cal.Rate)) throw new AutomationError(Texts.Get("RecenterWrongWay"));
+            before = fix;
             double error = fix.Offset.Length;
             if (error <= t.CenteredTolerance * fix.MinDimension) return;
             // While the gears may still be crossing their slack, a star that stays put says nothing.
@@ -459,12 +517,34 @@ public sealed partial class MountCoordinator
             if (!crossing) errors.Add(error);
             if (errors.Count >= 4 && error > 0.8 * errors[errors.Count - 3])
                 throw new AutomationError(Texts.Get("RecenterNotConverging"));
-            IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(fix.Offset, responses, cal.Rate, cal.Rate, 0.3, 4, SpeedOf);
+            pulses = RecenterPlanner.Plan(fix.Offset, responses, cal.Rate, cal.Rate, 0.3, 4, SpeedOf);
             if (pulses.Count == 0) return;
             foreach (MountPulse p in pulses) await CorrectAsync(p, cal.Rate, token);
         }
         throw new AutomationError(Texts.Format("RecenterTooManyMoves", t.MaxIterations));
     }
+
+    /// <summary>Whether the star clearly moved another way than the calibration says it should after some pulses.</summary>
+    /// <param name="from">Where the star was before them.</param>
+    /// <param name="to">Where it is now.</param>
+    /// <param name="pulses">The pulses; at most one for each axis.</param>
+    /// <param name="responses">Pixels per second per axis at <paramref name="rate"/>.</param>
+    /// <param name="rate">The reference rate.</param>
+    /// <returns>True when it did.</returns>
+    private bool WentAstray(StarFix from, StarFix to, IReadOnlyList<MountPulse> pulses, Dictionary<MountAxis, Point2> responses, int rate)
+    {
+        var sent = pulses.ToDictionary(p => p.Axis, p => SecondsAt(p, rate));
+        Point2 expected = Point2.Zero;
+        foreach (var (axis, seconds) in sent) expected += responses[axis] * seconds;
+        double least = Math.Max(tuning.WrongWayMove * to.MinDimension, tuning.WrongWayPart * expected.Length);
+        return RecenterPlanner.Astray(to.Offset - from.Offset, sent, responses) > least;
+    }
+
+    /// <summary>How long a pulse would take at another rate.</summary>
+    /// <param name="p">The pulse.</param>
+    /// <param name="rate">The rate, 1 to 9.</param>
+    /// <returns>Seconds, negative for the negative direction.</returns>
+    private double SecondsAt(MountPulse p, int rate) => p.Duration * SpeedOf(p.Axis, p.Rate) / SpeedOf(p.Axis, rate) * (int)p.Direction;
 
     #endregion
 
@@ -500,7 +580,7 @@ public sealed partial class MountCoordinator
     {
         IMountController c = controller ?? throw MountException.NotConnected();
         // Deviation: never send a goto for a NaN or infinite target.
-        if (positions.Values.Any(p => !double.IsFinite(p))) throw new AutomationError(Texts.Format("SlewUnknownPosition", name));
+        if (positions.Values.Any(p => !double.IsFinite(p))) throw new AutomationError(Texts.Format("SlewUnknownPosition", name), isRefusal: true);
         SetActivity(MountActivity.Slewing(name), token);
         await InMotionAsync(() => GoToAsync(c, positions, name, token));
         token.ThrowIfCancellationRequested();
@@ -508,7 +588,7 @@ public sealed partial class MountCoordinator
         await clock.SleepAsync(tuning.Settle, token);
         // The old sighting says nothing about the new star; search around where we arrived.
         if (lastFix is StarFix f) lastFix = new StarFix(Point2.Zero, f.FrameWidth, f.FrameHeight);
-        if (state.IsCalibrated && lastFix is not null) await RunRecenterAsync(token);
+        if (state.IsCalibrated && lastFix is not null) await RunRecenterAsync(searches: true, token);
         token.ThrowIfCancellationRequested();
         Mutate(s => s with { Message = Texts.Format("SlewArrived", name) });
     }
@@ -621,9 +701,8 @@ public sealed partial class MountCoordinator
         foreach (MountPulse p in pulses)
         {
             await CorrectAsync(p, rate, token);
-            double speed = SpeedOf(p.Axis, p.Rate) / SpeedOf(p.Axis, rate);
             Point2 r = responses.TryGetValue(p.Axis, out Point2 v) ? v : Point2.Zero;
-            moved -= r * (p.Duration * speed * (int)p.Direction);
+            moved -= r * SecondsAt(p, rate);
         }
         return moved;
     }
@@ -640,7 +719,11 @@ public sealed partial class MountCoordinator
 
     /// <summary>The error for a mount that cannot be moved at the speed needed.</summary>
     /// <returns>The error; it mentions pulse guiding only when the driver supports it.</returns>
-    private AutomationError CannotMoveAxes() => new(state.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove"));
+    private AutomationError CannotMoveAxes() => new(state.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove"), isRefusal: true);
+
+    /// <summary>The error for a mount that should track and does not.</summary>
+    /// <returns>The error.</returns>
+    private static AutomationError NotTracking() => new(Texts.Get("MountNotTracking"), isRefusal: true);
 
     /// <summary>Notes that an axis started moving or stopped, to know where its gears stand.</summary>
     /// <param name="axis">The axis.</param>
@@ -683,7 +766,7 @@ public sealed partial class MountCoordinator
     /// <param name="settles">Whether to wait afterwards; false when another move of the axis follows at once.</param>
     /// <returns>A task.</returns>
     /// <exception cref="MountException">NotConnected when there is no controller, or a controller error.</exception>
-    /// <exception cref="AutomationError">When <paramref name="seconds"/> is not a usable time.</exception>
+    /// <exception cref="AutomationError">When <paramref name="seconds"/> is not a usable time, the move would go too far, or a stop is not confirmed; nothing moves then.</exception>
     /// <exception cref="OperationCanceledException">When cancelled (after the stop).</exception>
     private async Task PulseAsync(MountAxis axis, MoveDirection direction, int rate, double seconds, CancellationToken token, bool settles = true)
     {
@@ -691,6 +774,13 @@ public sealed partial class MountCoordinator
         token.ThrowIfCancellationRequested();
         if (!double.IsFinite(seconds) || seconds < 0)
             throw new AutomationError(Texts.Get("MountMoveUnknown"));
+        if (IsStopOwed) throw new AutomationError(MayBeMoving);
+        double turn = SpeedOf(axis, rate) * seconds * (int)direction;
+        Point2 next = travelled + (axis == MountAxis.Azimuth ? new Point2(turn, 0) : new Point2(0, turn));
+        // The way back is always open.
+        if (next.Length > tuning.MaxDistance && next.Length > travelled.Length)
+            throw new AutomationError(Texts.Format("RecenterTooFar", tuning.MaxDistance / 3600));
+        travelled = next;
         await InMotionAsync(() => MoveForAsync(c, axis, direction, rate, seconds, token));
         if (settles) await clock.SleepAsync(tuning.Settle, token);
     }
@@ -730,7 +820,7 @@ public sealed partial class MountCoordinator
             catch (Exception stopError) when (stopError is not OutOfMemoryException)
             {
                 ResetGears();
-                // Swift's try?: the original error is the one reported.
+                await SafeStopAllAsync(c); // a stop must not be lost; the original error is the one reported
             }
             throw;
         }

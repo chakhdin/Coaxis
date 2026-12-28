@@ -91,10 +91,11 @@ public sealed partial class ScopeSession
         RecenterForScrewStep(); // measure the baseline with the star centred
     }
 
-    /// <summary>The user finished turning the screw the wizard asked for; ignored at any other time.</summary>
+    /// <summary>The user finished turning the screw the wizard asked for; ignored at any other time and while guidance is paused.</summary>
     public void ConfirmScrewTurned()
     {
         services.Ui.VerifyAccess();
+        if (Guidance.IsPaused) return;
         if (calibrator is not { Phase: { Kind: CalibrationPhaseKind.AwaitingTurn, Screw: { } screw } } wizard) return;
         (source as SyntheticFrameSource)?.TurnScrew(screw, wizard.Step);
         wizard.ConfirmTurn();
@@ -158,11 +159,19 @@ public sealed partial class ScopeSession
         OnPropertyChanged(nameof(SoundCues));
     }
 
-    /// <summary>Turns recentering while collimating on or off.</summary>
+    /// <summary>Turns recentering while collimating on or off. A stop turns it off, and only this turns it on again.</summary>
     /// <param name="enabled">Whether to recenter.</param>
     public void SetAutoRecenter(bool enabled)
     {
         services.Ui.VerifyAccess();
+        SaveAutoRecenter(enabled);
+        if (enabled) _ = coordinator.AllowAutoRecenter();
+    }
+
+    /// <summary>Changes and keeps whether to recenter while collimating.</summary>
+    /// <param name="enabled">Whether to recenter.</param>
+    private void SaveAutoRecenter(bool enabled)
+    {
         UpdatePreferences(p => p with { AutoRecenter = enabled });
         OnPropertyChanged(nameof(AutoRecenter));
     }
@@ -251,6 +260,8 @@ public sealed partial class ScopeSession
             Mode = AnalysisMode,
             IsCalibrated = calibration is not null,
             CalibrationStep = ScrewCalibrator.StepFor(AnalysisMode),
+            // With neither a wizard that goes on nor a calibration there is nothing to pause.
+            IsPaused = !MountIsIdle && (calibrator is null ? calibration is not null : calibrator.Phase.Kind != CalibrationPhaseKind.Failed),
         };
         if (calibrator is not null)
         {
@@ -262,6 +273,11 @@ public sealed partial class ScopeSession
             return;
         }
         g = g with { IsCollimated = detector.IsCollimated };
+        if (g.IsPaused)
+        {
+            Guidance = g;
+            return;
+        }
         if (!g.IsCollimated && calibration is not null) g = g with { CalibrationDoubt = calibrationMonitor.Doubt(AnalysisMode) };
         if (!g.IsCollimated && g.CalibrationDoubt is null && calibration is not null && Estimate is { SampleCount: >= 5 } e && e.Mode == AnalysisMode)
             g = g with { Instructions = GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration) };

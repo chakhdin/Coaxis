@@ -32,8 +32,9 @@ public record struct StarFix(Point2 Offset, int FrameWidth, int FrameHeight)
 /// (port of Swift <c>MountCoordinator</c>, a <c>@MainActor</c> class).
 /// <para>
 /// Safety: every timed move ends with an explicit stop (also when cancelled), jogs stop by themselves unless
-/// refreshed (dead-man), and <see cref="Stop"/>/<see cref="DisconnectAsync"/> stop both axes. If the
-/// connection drops by itself (cable or network lost, driver closed, or it stops answering the heartbeat), the
+/// refreshed (dead-man), and <see cref="Stop"/>/<see cref="DisconnectAsync"/> stop both axes. A stop that the mount does
+/// not confirm is repeated until it does, and nothing else moves the mount before that. After <see cref="Stop"/> or a
+/// recentering that failed, the app recenters by itself only once the user allows it again. If the connection drops by itself (cable or network lost, driver closed, or it stops answering the heartbeat), the
 /// coordinator reconnects with backoff and restores tracking on or off and keep-centered.
 /// </para>
 /// <para>
@@ -126,6 +127,29 @@ public sealed partial class MountCoordinator
 
         /// <summary>Square rings tried around the first guess: 2 rings = 24 places; 0 to about 10 (the places grow as (2r+1) squared). Default 2.</summary>
         public int SearchRings { get; init; } = 2;
+
+        /// <summary>
+        /// How far the app's own moves may take the axes from the last place the user confirmed, in arcseconds; more
+        /// than 0. Default 7200 (2 degrees): enough for a whole search around a view of half a degree and for the drift of
+        /// a long session, too little to bring the telescope near its pier or to leave the part of the sky that
+        /// <see cref="MountCalibration.MaxDeclinationChange"/> allows.
+        /// </summary>
+        public double MaxDistance { get; init; } = 7200;
+
+        /// <summary>
+        /// A star that moves the wrong way by more than this fraction of the frame stops the recentering; 0 to 1. Default
+        /// 0.02: above the star's shimmer, and half of the smallest move that recentering makes (<see cref="CenteredTolerance"/>).
+        /// </summary>
+        public double WrongWayMove { get; init; } = 0.02;
+
+        /// <summary>
+        /// The wrong movement must also be more than this fraction of the move that was asked for; 0 to 1. Default 0.3, so
+        /// that a long move that is slightly off its direction does not count.
+        /// </summary>
+        public double WrongWayPart { get; init; } = 0.3;
+
+        /// <summary>Seconds between the repeats of a stop that the mount did not confirm; more than 0. Default 1.</summary>
+        public double StopRetry { get; init; } = 1;
 
         /// <summary>A slew to a star gives up (and stops) after this long, seconds; more than 0. Default 180.</summary>
         public double SlewTimeout { get; init; } = 180;
@@ -229,6 +253,21 @@ public sealed partial class MountCoordinator
 
     /// <summary>Whether the message shown says that tracking was turned off; <see cref="Mutate"/> clears it with the message.</summary>
     private bool showsTrackingOff;
+
+    /// <summary>Stop commands that the mount has not answered yet.</summary>
+    private int stopsPending;
+
+    /// <summary>The last stop of both axes that was asked for, which later moves wait for; null before the first one. Never faults.</summary>
+    private Task? lastStop;
+
+    /// <summary>Whether <see cref="RepeatStopAsync"/> runs.</summary>
+    private bool isRepeatingStop;
+
+    /// <summary>
+    /// How far the app's own moves have taken the axes from the last place the user confirmed, arcseconds: X is the
+    /// azimuth axis, Y the altitude axis.
+    /// </summary>
+    private Point2 travelled;
 
     /// <summary>What the mount last said about itself; null when not connected or not known.</summary>
     private MountReading? reading;
@@ -355,7 +394,8 @@ public sealed partial class MountCoordinator
         get
         {
             MountState s = state;
-            return s.Connection.IsConnected && s.IsCalibrated && !s.IsTrackingLost && s.Activity.Kind == MountActivityKind.Idle;
+            return s.Connection.IsConnected && s.IsCalibrated && !s.IsTrackingLost && s.Activity.Kind == MountActivityKind.Idle
+                && s.Stopping == MountStopping.None;
         }
     }
 
@@ -433,7 +473,8 @@ public sealed partial class MountCoordinator
         controller = c;
         Mutate(s => s with { IsSimulated = simulated });
         Mutate(s => s with { Connection = MountConnection.Connecting });
-        Mutate(s => s with { Message = null });
+        Mutate(s => s with { Message = null, StopReason = null });
+        travelled = Point2.Zero;
         wantsTrackingOff = stopTracking;
         reading = null;
         RefreshCalibrationStateCore(); // another mount says nothing about where this one points
@@ -483,16 +524,22 @@ public sealed partial class MountCoordinator
     /// <returns>A task that never faults.</returns>
     private Task TearDownAsync()
     {
+        stopsPending++; // so that the mount never looks stopped in between
         CancelActivity();
         EndJog();
         Mutate(s => s with { KeepCentered = false });
         IMountController? c = controller;
-        if (c is null) return pendingTeardown ?? Task.CompletedTask;
+        if (c is null)
+        {
+            StopAnswered();
+            return pendingTeardown ?? Task.CompletedTask;
+        }
         controller = null;
         StopConnectionTasks();
         // Without a link no stop can be confirmed; whether one is needed was settled when it dropped.
         Task teardown = FinishTearDownAsync(c, linkWasUp: state.Connection.IsConnected);
         pendingTeardown = teardown;
+        StopAnswered();
         return teardown;
     }
 
@@ -757,7 +804,7 @@ public sealed partial class MountCoordinator
         }
         if (!state.Connection.IsConnected) return;
         bool keepCentered = state.KeepCentered;
-        if (state.Activity.Kind != MountActivityKind.Idle) stopsOwed.Add(state.IsSimulated);
+        if (state.Activity.Kind != MountActivityKind.Idle || stopsPending > 0) stopsOwed.Add(state.IsSimulated);
         Mutate(s => s with { WasLostWhileMoving = IsStopOwed });
         CancelActivity();
         Cancel(ref jogWatchdogCancel);
@@ -838,7 +885,7 @@ public sealed partial class MountCoordinator
                     if (!IsCurrent(generation, c, token)) return;
                     await TryReadAsync(c);
                     if (!IsCurrent(generation, c, token)) return;
-                    Mutate(s => s with { KeepCentered = keepCentered && s.IsCalibrated && !s.IsTrackingLost });
+                    Mutate(s => s with { KeepCentered = keepCentered && s.IsCalibrated && !s.IsTrackingLost && !s.IsAutoRecenterStopped });
                     Mutate(s => s with { Message = IsStopOwed ? MayBeMoving : Texts.Get("MountReconnected") }, warnsOfMoving: IsStopOwed);
                     reconnectCancel = null;
                     StartHeartbeat(c);
@@ -885,19 +932,87 @@ public sealed partial class MountCoordinator
 
     #region Stop
 
-    /// <summary>Cancels any automation and stops both axes.</summary>
+    /// <summary>
+    /// The user's stop: cancels any automation, stops both axes and keeps the app from recentering by itself until
+    /// <see cref="AllowAutoRecenter"/> or <see cref="SetKeepCentered"/>.
+    /// </summary>
     /// <returns>A task that completes when the stop-all was attempted; it never faults.</returns>
-    public Task Stop() => OnScheduler(StopCore);
+    public Task Stop() => OnScheduler(() =>
+    {
+        Task stop = StopCore();
+        if (controller is not null) StopAutoRecenter(Texts.Get("StoppedByUser"));
+        return stop;
+    });
+
+    /// <summary>Cancels any automation and stops both axes, for a reason of the app's own. The app may still recenter by itself afterwards.</summary>
+    /// <returns>A task that completes when the stop-all was attempted; it never faults.</returns>
+    public Task StopMoving() => OnScheduler(StopCore);
 
     /// <summary>Swift's <c>stop()</c>, on the scheduler.</summary>
     /// <returns>The stop-all, already sent (callers need not await it); never faults.</returns>
     private Task StopCore()
     {
+        stopsPending++; // so that the mount never looks stopped in between
         jogEpoch++; // arrow moves still queued behind a slow command are not sent
         CancelActivity();
         EndJog();
         IMountController? c = controller;
-        return c is null ? Task.CompletedTask : SafeStopAllAsync(c);
+        Task stop = c is null ? Task.CompletedTask : lastStop = SafeStopAllAsync(c);
+        StopAnswered();
+        return stop;
+    }
+
+    /// <summary>A stop command has been answered, well or not: shows what that means for the mount.</summary>
+    private void StopAnswered()
+    {
+        stopsPending--;
+        Mutate(s => s);
+    }
+
+    /// <summary>
+    /// The mount did not confirm a stop: says so, and repeats the stop until it is confirmed. Ends with the link too; the
+    /// next connection then sends the stop that is owed.
+    /// </summary>
+    /// <param name="c">The controller.</param>
+    /// <returns>A task that never faults.</returns>
+    private async Task RepeatStopAsync(IMountController c)
+    {
+        if (isRepeatingStop || !MayRepeat()) return;
+        isRepeatingStop = true;
+        try
+        {
+            jogEpoch++; // nothing that still waits may move the mount now
+            EndJog();
+            Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
+            while (MayRepeat())
+            {
+                await clock.SleepAsync(tuning.StopRetry, CancellationToken.None);
+                if (MayRepeat()) await SafeStopAllAsync(c);
+            }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // A background task must not throw out.
+        }
+        finally { isRepeatingStop = false; }
+
+        bool MayRepeat() => ReferenceEquals(controller, c) && state.Connection.IsConnected && IsStopOwed;
+    }
+
+    /// <summary>Keeps the app from recentering by itself until the user allows it again.</summary>
+    /// <param name="reason">Why, as a whole sentence for the user.</param>
+    private void StopAutoRecenter(string reason)
+    {
+        driftSince = null;
+        lostSince = null;
+        Mutate(s => s with { KeepCentered = false, IsAutoRecenterStopped = true, StopReason = reason });
+    }
+
+    /// <summary>The user takes the place where the mount points for the right one; the largest distance counts from here.</summary>
+    private void ConfirmPosition()
+    {
+        travelled = Point2.Zero;
+        Mutate(s => s with { StopReason = null });
     }
 
     /// <summary>
@@ -925,18 +1040,26 @@ public sealed partial class MountCoordinator
         Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
         Task<bool> stop;
         try { stop = c.StopAllAsync(); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(false); }
+        catch (Exception e) when (e is not OutOfMemoryException) { stop = Task.FromResult(false); }
+        StopAutoRecenter(Texts.Get("SleptStopped"));
         _ = ConfirmAsync();
         return stop;
 
-        // Waits for the stop and, when it was confirmed, notes that none is owed any more. Never throws, except when memory runs out.
+        // Waits for the stop. Notes that none is owed any more, or repeats it when it was not confirmed. Never throws, except when memory runs out.
         async Task ConfirmAsync()
         {
-            try { if (!await stop.ConfigureAwait(false)) return; }
-            catch (Exception e) when (e is not OutOfMemoryException) { return; }
+            bool confirmed = false;
+            try { confirmed = await stop.ConfigureAwait(false); }
+            catch (Exception e) when (e is not OutOfMemoryException) { } // as good as not confirmed
+            if (!confirmed)
+            {
+                await OnScheduler(() => RepeatStopAsync(c)).ConfigureAwait(false);
+                return;
+            }
             await OnScheduler(() =>
             {
                 stopsOwed.Remove(simulated);
+                Mutate(s => s);
                 // Null: the cancelled automation's own stop was confirmed first.
                 if (state.Message is null || showsMovingWarning)
                     Mutate(s => s with { Message = wasCentering ? Texts.Get("SleptStoppedCenteringOff") : Texts.Get("SleptStopped") });
@@ -994,7 +1117,13 @@ public sealed partial class MountCoordinator
             EndJog();
             return;
         }
+        if (IsStopOwed)
+        {
+            Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
+            return; // the repeated stop would end the move, and it must not start again after it
+        }
         if (activity is not null) CancelActivity(); // manual control overrides automation
+        ConfirmPosition();
         var move = AxisMove(d);
         jogDeadline = clock.Now + tuning.JogTimeout;
         if (jogMove is { } current && current == move) return;
@@ -1059,6 +1188,7 @@ public sealed partial class MountCoordinator
     {
         IMountController? c = controller;
         if (c is null) return;
+        if (direction is null) stopsPending++;
         jogCommands = SendAfterAsync(jogCommands, c, axis, direction, rate, jogEpoch);
     }
 
@@ -1077,6 +1207,8 @@ public sealed partial class MountCoordinator
             if (previous is not null) await previous;
             // An automation that the arrow interrupted sends its last stop first, or that stop would end this move.
             if (automationMotion is { } motion) await motion;
+            // The same goes for a stop of both axes that the mount is still working on.
+            if (direction is not null && lastStop is { } stop) await stop;
             try
             {
                 if (direction is MoveDirection d && rate > 0)
@@ -1098,6 +1230,7 @@ public sealed partial class MountCoordinator
             catch (Exception e) when (e is not OutOfMemoryException)
             {
                 ResetGears();
+                if (!ReferenceEquals(controller, c)) return; // letting the mount go stops both axes itself
                 Mutate(s => s with { Message = e.Message });
                 if (direction is null) await SafeStopAllAsync(c); // a stop must not be lost
             }
@@ -1106,13 +1239,24 @@ public sealed partial class MountCoordinator
         {
             // A background task must not throw out.
         }
+        finally { if (direction is null) StopAnswered(); }
     }
 
     #endregion
 
     #region Calibration state
 
-    /// <summary>Turns keep-centered on or off (the recentering itself is driven by the automation half).</summary>
+    /// <summary>
+    /// The user lets the app recenter by itself again after a stop, and so confirms where the mount points now. The caller
+    /// decides when that happens, by <see cref="Observe"/> or <see cref="RecenterByItself"/>.
+    /// </summary>
+    /// <returns>A task that completes when applied; it never faults.</returns>
+    public Task AllowAutoRecenter() => OnScheduler(AllowAutoRecenterCore);
+
+    /// <summary>
+    /// Turns keep-centered on or off (the recentering itself is driven by the automation half). Turning it on also does
+    /// what <see cref="AllowAutoRecenter"/> does.
+    /// </summary>
     /// <param name="enabled">Whether to keep the star centered.</param>
     /// <returns>A task that completes when applied; it never faults.</returns>
     public Task SetKeepCentered(bool enabled) => OnScheduler(() => SetKeepCenteredCore(enabled));
@@ -1156,10 +1300,18 @@ public sealed partial class MountCoordinator
     /// <returns>A task that completes when applied; it faults only when the optics delegate throws.</returns>
     public Task RefreshCalibrationState() => OnScheduler(RefreshCalibrationStateCore);
 
+    /// <summary><see cref="AllowAutoRecenter"/>, on the scheduler.</summary>
+    private void AllowAutoRecenterCore()
+    {
+        ConfirmPosition();
+        Mutate(s => s with { IsAutoRecenterStopped = false });
+    }
+
     /// <summary>Swift's <c>setKeepCentered(_:)</c>, on the scheduler.</summary>
     /// <param name="enabled">Whether to keep the star centered.</param>
     private void SetKeepCenteredCore(bool enabled)
     {
+        if (enabled) AllowAutoRecenterCore();
         Mutate(s => s with { KeepCentered = enabled });
         driftSince = null;
         if (enabled && !state.IsCalibrated)
@@ -1213,12 +1365,20 @@ public sealed partial class MountCoordinator
     {
         MountState old = state;
         MountState next = change(old);
+        next = next with { Stopping = StoppingIn(next) };
         if (warnsOfMoving || next.Message != old.Message) showsMovingWarning = warnsOfMoving;
         if (next.Message != old.Message) showsTrackingOff = false;
         if (next == old) return;
         state = next;
         RaiseChange();
     }
+
+    /// <summary>Whether a stop is still to be confirmed. Once the app has let the mount go, only a stop still on its way counts.</summary>
+    /// <param name="s">The state.</param>
+    /// <returns>How far the stop has come.</returns>
+    private MountStopping StoppingIn(MountState s) =>
+        stopsOwed.Contains(s.IsSimulated) && s.Connection.Kind is not (MountConnectionKind.Disconnected or MountConnectionKind.Failed) ? MountStopping.NotConfirmed
+        : stopsPending > 0 ? MountStopping.Asked : MountStopping.None;
 
     /// <summary>Raises <see cref="OnChange"/>; a throwing handler is ignored so that it cannot break the coordinator.</summary>
     private void RaiseChange()
@@ -1261,12 +1421,17 @@ public sealed partial class MountCoordinator
         cancel = null;
     }
 
-    /// <summary>Stop-all that never throws, even when the controller breaks its contract.</summary>
+    /// <summary>
+    /// Stop-all that never throws, even when the controller breaks its contract. When it is not confirmed,
+    /// <see cref="RepeatStopAsync"/> goes on with it.
+    /// </summary>
     /// <param name="c">The controller.</param>
     /// <returns>True when both stops were confirmed; a task that never faults.</returns>
     private async Task<bool> SafeStopAllAsync(IMountController c)
     {
         bool stopped = false, simulated = state.IsSimulated;
+        stopsPending++;
+        Mutate(s => s);
         try
         {
             stopped = await c.StopAllAsync();
@@ -1278,9 +1443,12 @@ public sealed partial class MountCoordinator
         if (!stopped)
         {
             stopsOwed.Add(simulated);
+            StopAnswered();
+            _ = RepeatStopAsync(c);
             return false;
         }
         stopsOwed.Remove(simulated);
+        StopAnswered();
         Mutate(s => s with { WasLostWhileMoving = false });
         if (showsMovingWarning) Mutate(s => s with { Message = null });
         return true;
