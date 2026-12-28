@@ -26,6 +26,7 @@ public class AsiDriverTests
 
     /// <summary>ZWO's library is next to the program and answers.</summary>
     [Fact]
+    [Trait("Category", "WindowsOnly")]
     public void TheLibraryLoads() => Assert.InRange(AsiNative.ASIGetNumOfConnectedCameras(), 0, 16);
 
     /// <summary>A driver that is not open says so instead of calling the SDK, and can be closed.</summary>
