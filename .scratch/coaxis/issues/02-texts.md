@@ -39,3 +39,19 @@ Needs manual verification:
 - Window title Coaxis, and the dialogs for a new profile, deleting a profile and closing while the mount may move.
 - The altitude steppers in Stars show a degree sign.
 - Narrator reads the arrows, Stop, Recenter and the steppers' buttons.
+
+28/12/2026, comment:
+Review of 1f1fd02:
+
+Checked against the issue, the spec (Interface: visible text separate from the code) and every rule in the coding standards. The old wording was compared with the resource files by a script, and so was the number of values passed for each text's placeholders: no differences.
+
+Found and fixed:
+- The mount coordinator still compared the shown message with the 'may still be moving' texts to decide whether to clear or replace it, which the new Texts rule forbids. It now keeps a flag for that. Existing tests cover it; behaviour is unchanged.
+- The session compared the status message in the same way to clear a refused camera setting. It now keeps a flag too.
+- About 70 texts had placeholders that a translator could not guess, such as '{0}, {1}, {2}', without the comment that the standards ask for. They now have one.
+
+Not changed: the four Texts.resx files carry David Mercer's notice, because their wording comes from Collimation Buddy.
+
+Build and all tests outside WindowsOnly pass on Linux. Coaxis.App was only read, not built.
+
+Needs manual verification: unchanged, the list in the comment above.

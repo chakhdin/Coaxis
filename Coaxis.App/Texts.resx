@@ -309,6 +309,7 @@
   </data>
   <data name="CrashDetails" xml:space="preserve">
     <value>Coaxis had a problem and has to close. The details are in {0}.</value>
+    <comment>{0} is a file.</comment>
   </data>
   <data name="ShutdownReason" xml:space="preserve">
     <value>Stopping the telescope mount and saving.</value>
@@ -321,6 +322,7 @@
   </data>
   <data name="GuidanceApplyTo" xml:space="preserve">
     <value>Apply to {0}</value>
+    <comment>{0} is a screw, such as Screw A.</comment>
   </data>
   <data name="LocationRefused" xml:space="preserve">
     <value>Windows does not let this app use your location. Turn on Location services, and access for desktop apps, in Windows Settings &gt; Privacy &amp; security &gt; Location.</value>
@@ -339,15 +341,19 @@
   </data>
   <data name="CameraDidNotStart" xml:space="preserve">
     <value>The USB camera did not start ({0}). Close other programs that use it.</value>
+    <comment>{0} is a status from Windows, in English.</comment>
   </data>
   <data name="CameraInUse" xml:space="preserve">
     <value>The USB camera cannot be used now. Close other programs that use it, or plug it in again (0x{0:X8}).</value>
+    <comment>{0} is an error code from Windows.</comment>
   </data>
   <data name="StarsSyncOn" xml:space="preserve">
     <value>Sync on {0}</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="StarsSlewTo" xml:space="preserve">
     <value>Slew to {0}</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="SessionStars" xml:space="preserve">
     <value>Stars</value>
@@ -363,9 +369,11 @@
   </data>
   <data name="AboutWebsiteOf" xml:space="preserve">
     <value>{0} website</value>
+    <comment>{0} is the name of a program or catalogue.</comment>
   </data>
   <data name="AboutLicenseOf" xml:space="preserve">
     <value>{0} license: {1}</value>
+    <comment>{0} is the name of a program, {1} the name of its license.</comment>
   </data>
   <data name="JogUp" xml:space="preserve">
     <value>Move star up</value>
@@ -381,12 +389,15 @@
   </data>
   <data name="StepperLower" xml:space="preserve">
     <value>Lower {0}</value>
+    <comment>{0} is what the button changes: MountSpeed, StarsLowest or StarsHighest.</comment>
   </data>
   <data name="StepperRaise" xml:space="preserve">
     <value>Raise {0}</value>
+    <comment>{0} is what the button changes: MountSpeed, StarsLowest or StarsHighest.</comment>
   </data>
   <data name="DiagramScrew" xml:space="preserve">
     <value>Screw {0}</value>
+    <comment>{0} is the screw's letter.</comment>
   </data>
   <data name="DiagramScrews" xml:space="preserve">
     <value>Secondary screws</value>
@@ -396,9 +407,11 @@
   </data>
   <data name="HistoryPoint" xml:space="preserve">
     <value>{0} · {1}</value>
+    <comment>{0} is a percentage, {1} a date.</comment>
   </data>
   <data name="HistoryRow" xml:space="preserve">
     <value>{0}, {1}, {2}</value>
+    <comment>A session, read out by a screen reader: {0} is the date, {1} the readings, {2} how long it took or that it was not collimated.</comment>
   </data>
   <data name="SettingsName" xml:space="preserve">
     <value>Name</value>

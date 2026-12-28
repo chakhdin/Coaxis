@@ -85,7 +85,15 @@ public sealed partial class ScopeSession : ObservableObject
         HistoryStore History);
 
     /// <summary>An error or notice for the user, or null.</summary>
-    public string? StatusMessage { get => statusMessage; private set => SetProperty(ref statusMessage, value); }
+    public string? StatusMessage
+    {
+        get => statusMessage;
+        private set
+        {
+            statusIsSettingsProblem = false;
+            SetProperty(ref statusMessage, value);
+        }
+    }
 
     /// <summary>Whether the enlarged star is shown over the picture.</summary>
     public bool ShowStarInset => preferences.ShowStarInset;

@@ -50,8 +50,8 @@ public sealed partial class ScopeSession
     /// <summary>Settings waiting for the camera, or null.</summary>
     private CameraSettings? pendingSettings;
 
-    /// <summary>Why the camera refused the last settings, until it takes some; null when it did not.</summary>
-    private string? settingsProblem;
+    /// <summary>True while <see cref="StatusMessage"/> says why the camera refused the last settings; any other message ends it.</summary>
+    private bool statusIsSettingsProblem;
 
     /// <summary>The generation whose settings are being applied, or null.</summary>
     private int? applyingIn;
@@ -344,8 +344,7 @@ public sealed partial class ScopeSession
                 var (applied, capabilities) = await CallSource(() => camera.ApplyAsync(next, token));
                 if (gen != generation) return;
                 CameraCapabilities = capabilities;
-                if (settingsProblem is not null && StatusMessage == settingsProblem) ClearStatus();
-                settingsProblem = null;
+                if (statusIsSettingsProblem) ClearStatus();
                 if (pendingSettings is null)
                 {
                     CameraSettings = applied;
@@ -355,7 +354,8 @@ public sealed partial class ScopeSession
             catch (Exception e) when (e is not OutOfMemoryException)
             {
                 if (gen != generation) return;
-                StatusMessage = settingsProblem = e.Message;
+                StatusMessage = e.Message;
+                statusIsSettingsProblem = true;
             }
         }
         if (applyingIn == gen) applyingIn = null;

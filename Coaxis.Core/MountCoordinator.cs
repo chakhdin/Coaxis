@@ -224,6 +224,9 @@ public sealed partial class MountCoordinator
     /// </summary>
     private readonly HashSet<bool> stopsOwed = new();
 
+    /// <summary>Whether the message shown is <see cref="LeftMoving"/> or <see cref="MayBeMoving"/>; kept by <see cref="Mutate"/>.</summary>
+    private bool showsMovingWarning;
+
     /// <summary>
     /// Day mode asked for tracking off: redone after a reconnect. Follows the current observing mode through
     /// <see cref="SetTrackingAsync"/>, even while disconnected or reconnecting.
@@ -429,7 +432,7 @@ public sealed partial class MountCoordinator
             }
             if (stopTracking) await SetTrackingCoreAsync(false);
             if (!ReferenceEquals(controller, c) || session != mine) return;
-            if (IsStopOwed) Mutate(s => s with { Message = MayBeMoving });
+            if (IsStopOwed) Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
             StartHeartbeat(c);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -740,7 +743,7 @@ public sealed partial class MountCoordinator
                     if (wantsTrackingOff) await SetTrackingCoreAsync(false);
                     if (!IsCurrent(generation, c, token)) return;
                     Mutate(s => s with { KeepCentered = keepCentered && s.IsCalibrated });
-                    Mutate(s => s with { Message = IsStopOwed ? MayBeMoving : Texts.Get("MountReconnected") });
+                    Mutate(s => s with { Message = IsStopOwed ? MayBeMoving : Texts.Get("MountReconnected") }, warnsOfMoving: IsStopOwed);
                     reconnectCancel = null;
                     StartHeartbeat(c);
                     return;
@@ -822,7 +825,7 @@ public sealed partial class MountCoordinator
         jogEpoch++;
         CancelActivity();
         EndJog();
-        Mutate(s => s with { Message = MayBeMoving });
+        Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
         Task<bool> stop;
         try { stop = c.StopAllAsync(); }
         catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(false); }
@@ -838,7 +841,7 @@ public sealed partial class MountCoordinator
             {
                 stopsOwed.Remove(simulated);
                 // Null: the cancelled automation's own stop was confirmed first.
-                if (state.Message is not { } message || message == MayBeMoving || message == LeftMoving)
+                if (state.Message is null || showsMovingWarning)
                     Mutate(s => s with { Message = wasCentering ? Texts.Get("SleptStoppedCenteringOff") : Texts.Get("SleptStopped") });
             }).ConfigureAwait(false);
         }
@@ -1099,10 +1102,12 @@ public sealed partial class MountCoordinator
     /// when it changed. Call on the scheduler only.
     /// </summary>
     /// <param name="change">Makes the new state from the current one.</param>
-    private void Mutate(Func<MountState, MountState> change)
+    /// <param name="warnsOfMoving">Whether the new message warns that the mount may still be moving.</param>
+    private void Mutate(Func<MountState, MountState> change, bool warnsOfMoving = false)
     {
         MountState old = state;
         MountState next = change(old);
+        if (warnsOfMoving || next.Message != old.Message) showsMovingWarning = warnsOfMoving;
         if (next == old) return;
         state = next;
         RaiseChange();
@@ -1169,7 +1174,7 @@ public sealed partial class MountCoordinator
             return false;
         }
         stopsOwed.Remove(simulated);
-        if (state.Message == LeftMoving || state.Message == MayBeMoving) Mutate(s => s with { Message = null });
+        if (showsMovingWarning) Mutate(s => s with { Message = null });
         return true;
     }
 
@@ -1179,7 +1184,7 @@ public sealed partial class MountCoordinator
     /// <summary>Tells the user that a mount without a connection may still be moving, if that is so.</summary>
     private void WarnIfLeftMoving()
     {
-        if (IsStopOwed) Mutate(s => s with { Message = LeftMoving });
+        if (IsStopOwed) Mutate(s => s with { Message = LeftMoving }, warnsOfMoving: true);
     }
 
     /// <summary>Disconnect that never throws, even when the controller breaks its contract.</summary>

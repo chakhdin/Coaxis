@@ -267,12 +267,14 @@
   </data>
   <data name="ExposureFraction" xml:space="preserve">
     <value>1/{0} s</value>
+    <comment>An exposure time below a second, such as 1/250 s.</comment>
   </data>
   <data name="Minutes" xml:space="preserve">
     <value>{0} min</value>
   </data>
   <data name="ScrewTitle" xml:space="preserve">
     <value>Screw {0}</value>
+    <comment>{0} is the screw's letter.</comment>
   </data>
   <data name="ScrewTighten" xml:space="preserve">
     <value>Tighten {0}</value>
@@ -288,6 +290,7 @@
   </data>
   <data name="GuidanceMeasuringScrew" xml:space="preserve">
     <value>Measuring the effect of screw {0}…</value>
+    <comment>{0} is the screw's letter.</comment>
   </data>
   <data name="GuidanceTitleCalibrating" xml:space="preserve">
     <value>Calibrating screws</value>
@@ -363,18 +366,21 @@
   </data>
   <data name="StatusSeeing" xml:space="preserve">
     <value>Seeing: {0}</value>
+    <comment>{0} is Good, Fair or Poor (SeeingGood and so on in Coaxis.Core).</comment>
   </data>
   <data name="StatusFramesPerSecond" xml:space="preserve">
     <value>{0} fps</value>
   </data>
   <data name="StatusRecording" xml:space="preserve">
     <value>REC {0}</value>
+    <comment>{0} is the number of frames saved.</comment>
   </data>
   <data name="StatusFocusSize" xml:space="preserve">
     <value>{0} px</value>
   </data>
   <data name="StatusFocusBest" xml:space="preserve">
     <value>best {0}</value>
+    <comment>{0} is the smallest size of the star so far, in pixels.</comment>
   </data>
   <data name="StatusWaitingForFrames" xml:space="preserve">
     <value>Waiting for frames…</value>
@@ -435,18 +441,22 @@
   </data>
   <data name="MountMotors" xml:space="preserve">
     <value>Motors {0}</value>
+    <comment>{0} is MountMotorVersions in Coaxis.Core.</comment>
   </data>
   <data name="MountActivityCalibrating" xml:space="preserve">
     <value>Calibrating: {0}</value>
+    <comment>{0} is MountCalibratingAxis in Coaxis.Core.</comment>
   </data>
   <data name="MountActivityRecentering" xml:space="preserve">
     <value>Recentering (move {0})…</value>
+    <comment>{0} counts the moves.</comment>
   </data>
   <data name="MountActivitySearching" xml:space="preserve">
     <value>Searching for the star ({0} of {1})…</value>
   </data>
   <data name="MountActivitySlewing" xml:space="preserve">
     <value>Going to {0}…</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="MountStopRecentering" xml:space="preserve">
     <value>Stop recentering</value>
@@ -525,24 +535,30 @@
   </data>
   <data name="SettingsDeleteQuestion" xml:space="preserve">
     <value>Delete “{0}”?</value>
+    <comment>{0} is the name of a telescope profile.</comment>
   </data>
   <data name="SettingsCollimation" xml:space="preserve">
     <value>Collimation ({0})</value>
+    <comment>{0} is ModeCoarse or ModeFine.</comment>
   </data>
   <data name="SettingsToleranceCoarse" xml:space="preserve">
     <value>Collimated when the shadow offset stays under {0} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.</value>
+    <comment>{0} is a percentage.</comment>
   </data>
   <data name="SettingsToleranceFine" xml:space="preserve">
     <value>Collimated when the ring asymmetry stays under {0} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.</value>
+    <comment>{0} is a percentage.</comment>
   </data>
   <data name="SettingsSavedFrames" xml:space="preserve">
     <value>{0} of {1} frames</value>
   </data>
   <data name="SettingsNoteRecording" xml:space="preserve">
     <value>Saves what the camera sees, about 3 frames a second, in {0}. A minute of a real star in Coarse and in Fine mode helps tune when the app says "Collimated".</value>
+    <comment>{0} is a folder.</comment>
   </data>
   <data name="SettingsVersion" xml:space="preserve">
     <value>Coaxis {0}</value>
+    <comment>{0} is the version number.</comment>
   </data>
   <data name="SettingsRecalibrateScrews" xml:space="preserve">
     <value>Recalibrate Screws</value>
@@ -564,6 +580,7 @@
   </data>
   <data name="StarsSyncedOn" xml:space="preserve">
     <value>Synced on {0}.</value>
+    <comment>{0} is the name of a star, or several with ListSeparator between them.</comment>
   </data>
   <data name="StarsDetail" xml:space="preserve">
     <value>{0}° high · {1} · {2} · mag {3}</value>
@@ -574,6 +591,7 @@
   </data>
   <data name="StarsTime" xml:space="preserve">
     <value>{0} (UTC{1})</value>
+    <comment>{0} is the date and time, {1} the difference from UTC, such as +02:00.</comment>
   </data>
   <data name="ListSeparator" xml:space="preserve">
     <value>, </value>
@@ -623,9 +641,11 @@
   </data>
   <data name="HistoryReadings" xml:space="preserve">
     <value>{0} → {1}</value>
+    <comment>{0} is the first reading (HistoryReading), {1} the last as a percentage.</comment>
   </data>
   <data name="HistoryCollimated" xml:space="preserve">
     <value>✓ {0}</value>
+    <comment>{0} is how long it took (Minutes).</comment>
   </data>
   <data name="HistoryNotCollimated" xml:space="preserve">
     <value>not collimated</value>
@@ -638,6 +658,7 @@
   </data>
   <data name="HistoryReading" xml:space="preserve">
     <value>{0} {1}</value>
+    <comment>{0} is ModeCoarse or ModeFine, {1} a percentage.</comment>
   </data>
   <data name="HistorySeeingGood" xml:space="preserve">
     <value>Seeing good</value>
@@ -666,18 +687,22 @@
   </data>
   <data name="RecordingFailed" xml:space="preserve">
     <value>Could not start recording: {0}</value>
+    <comment>{0} is a whole sentence: the reason.</comment>
   </data>
   <data name="StarsNeedsLocation" xml:space="preserve">
     <value>The star positions need this PC's location.</value>
   </data>
   <data name="StarsSyncedOnFirst" xml:space="preserve">
     <value>Synced on {0}. Slews to stars nearby should land close; sync on a second star in another part of the sky to make the rest reliable.</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="StarsOutsideLimits" xml:space="preserve">
     <value>{0} is at {1:F0}°, outside your altitude limits.</value>
+    <comment>{0} is the name of a star, {1} its height.</comment>
   </data>
   <data name="StarsLocationFailed" xml:space="preserve">
     <value>Could not find this PC's location: {0}</value>
+    <comment>{0} is a message from Windows.</comment>
   </data>
   <data name="StarsConnectFirst" xml:space="preserve">
     <value>Connect to the mount first.</value>

@@ -39,5 +39,6 @@
   </data>
   <data name="ZwoError" xml:space="preserve">
     <value>The ZWO camera reported error {0}.</value>
+    <comment>{0} is an error number.</comment>
   </data>
 </root>

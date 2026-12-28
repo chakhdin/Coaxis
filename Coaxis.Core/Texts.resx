@@ -61,6 +61,7 @@
   </data>
   <data name="LogConnecting" xml:space="preserve">
     <value>Connecting to {0}:{1}…</value>
+    <comment>{0} is the address of the mount, {1} the port number.</comment>
   </data>
   <data name="MountConnectCancelled" xml:space="preserve">
     <value>cancelled</value>
@@ -70,24 +71,29 @@
   </data>
   <data name="MountMotorVersions" xml:space="preserve">
     <value>AZM {0}, ALT {1}</value>
+    <comment>{0} and {1} are the version numbers of the azimuth and altitude motors.</comment>
   </data>
   <data name="LogMotors" xml:space="preserve">
     <value>Motors: {0}</value>
+    <comment>{0} is MountMotorVersions.</comment>
   </data>
   <data name="LogDisconnected" xml:space="preserve">
     <value>Disconnected</value>
   </data>
   <data name="LogStopFailed" xml:space="preserve">
     <value>Stop {0} failed: {1}</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} the reason.</comment>
   </data>
   <data name="MountConnectNoStream" xml:space="preserve">
     <value>the connector returned no stream</value>
   </data>
   <data name="LogTimeout" xml:space="preserve">
     <value>Timeout: {0}</value>
+    <comment>{0} is the command that got no answer.</comment>
   </data>
   <data name="LogConnectionError" xml:space="preserve">
     <value>Connection error: {0}</value>
+    <comment>{0} is a message from Windows.</comment>
   </data>
   <data name="LogConnectionLost" xml:space="preserve">
     <value>Connection lost</value>
@@ -112,12 +118,15 @@
   </data>
   <data name="LogAxisStop" xml:space="preserve">
     <value>{0} stop</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort.</comment>
   </data>
   <data name="LogAxisForward" xml:space="preserve">
     <value>{0} + rate {1}</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} the speed from 1 to 9; + is the direction.</comment>
   </data>
   <data name="LogAxisBackward" xml:space="preserve">
     <value>{0} − rate {1}</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} the speed from 1 to 9; − is the direction.</comment>
   </data>
   <data name="LogStopAll" xml:space="preserve">
     <value>Stop all</value>
@@ -127,6 +136,7 @@
   </data>
   <data name="LogAxisGoto" xml:space="preserve">
     <value>{0} goto {1:F4}</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} the position as a part of a full circle.</comment>
   </data>
   <data name="SimulatedPing" xml:space="preserve">
     <value>ping</value>
@@ -159,9 +169,11 @@
   </data>
   <data name="SpokenTurnsWhole" xml:space="preserve">
     <value>{0} full turns</value>
+    <comment>{0} is one of SpokenNumbers, or digits above fifteen.</comment>
   </data>
   <data name="SpokenTurnsMixed" xml:space="preserve">
     <value>{0} and {1} turns</value>
+    <comment>{0} is one of SpokenNumbers, or digits above fifteen; {1} is one of SpokenSixteenths.</comment>
   </data>
   <data name="SpokenTurnsHalf" xml:space="preserve">
     <value>half a turn</value>
@@ -171,6 +183,7 @@
   </data>
   <data name="SpokenTurnsFraction" xml:space="preserve">
     <value>{0} of a turn</value>
+    <comment>{0} is one of SpokenSixteenths.</comment>
   </data>
   <data name="SpokenNumbers" xml:space="preserve">
     <value>one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen</value>
@@ -191,6 +204,7 @@
   </data>
   <data name="ScrewNoChange" xml:space="preserve">
     <value>Turning screw {0} made no measurable change. Make sure it was screw {0} and turn it a little more, then try again.</value>
+    <comment>{0} is the screw's letter.</comment>
   </data>
   <data name="ScrewsSameDirection" xml:space="preserve">
     <value>The three screws moved the pattern in the same direction. Check the screw order (A, B, C clockwise from the front) and try again.</value>
@@ -203,12 +217,15 @@
   </data>
   <data name="SpokenTightenThenSay" xml:space="preserve">
     <value>Tighten screw {0} by {1}, then say Done.</value>
+    <comment>{0} is the screw's letter, {1} an amount such as SpokenTurnsQuarter.</comment>
   </data>
   <data name="SpokenTightenThenTap" xml:space="preserve">
     <value>Tighten screw {0} by {1}, then tap Done.</value>
+    <comment>{0} is the screw's letter, {1} an amount such as SpokenTurnsQuarter.</comment>
   </data>
   <data name="SpokenCalibrationFailed" xml:space="preserve">
     <value>Calibration failed. {0}</value>
+    <comment>{0} is a whole sentence or more: ScrewNoChange or ScrewsSameDirection.</comment>
   </data>
   <data name="SpokenCollimatedCoarse" xml:space="preserve">
     <value>Collimated. For the final touch, focus close to the star and switch to Fine mode.</value>
@@ -227,21 +244,26 @@
   </data>
   <data name="SpokenTightenBig" xml:space="preserve">
     <value>Screw {0}, tighten {1}. That's a big correction. Do about half, then check again.</value>
+    <comment>{0} is the screw's letter, {1} an amount such as SpokenTurnsQuarter.</comment>
   </data>
   <data name="SpokenTighten" xml:space="preserve">
     <value>Screw {0}, tighten {1}.</value>
+    <comment>{0} is the screw's letter, {1} an amount such as SpokenTurnsQuarter.</comment>
   </data>
   <data name="SpokenLoosenBig" xml:space="preserve">
     <value>Screw {0}, loosen {1}. That's a big correction. Do about half, then check again.</value>
+    <comment>{0} is the screw's letter, {1} an amount such as SpokenTurnsQuarter.</comment>
   </data>
   <data name="SpokenLoosen" xml:space="preserve">
     <value>Screw {0}, loosen {1}.</value>
+    <comment>{0} is the screw's letter, {1} an amount such as SpokenTurnsQuarter.</comment>
   </data>
   <data name="StarLost" xml:space="preserve">
     <value>Lost the star. Move it back into view and try again.</value>
   </data>
   <data name="MountCalibratingAxis" xml:space="preserve">
     <value>Moving {0}…</value>
+    <comment>{0} is AxisAzimuth or AxisAltitude.</comment>
   </data>
   <data name="MountAxesParallel" xml:space="preserve">
     <value>The two axes moved the star in nearly the same direction. Check the star stays in view and try again.</value>
@@ -255,6 +277,7 @@
   </data>
   <data name="BacklashNotMeasured" xml:space="preserve">
     <value>{0} not measured</value>
+    <comment>{0} is AxisAzimuth or AxisAltitude.</comment>
   </data>
   <data name="BacklashAmount" xml:space="preserve">
     <value>{0} {1:F1} arcmin</value>
@@ -262,6 +285,7 @@
   </data>
   <data name="BacklashNone" xml:space="preserve">
     <value>{0} none</value>
+    <comment>{0} is AxisAzimuth or AxisAltitude.</comment>
   </data>
   <data name="Backlash" xml:space="preserve">
     <value>Backlash: {0}.</value>
@@ -269,6 +293,7 @@
   </data>
   <data name="MountAxisDidNotMove" xml:space="preserve">
     <value>The star did not move when the {0} motor ran. Is the mount powered and the clutch locked?</value>
+    <comment>{0} is AxisAzimuth or AxisAltitude.</comment>
   </data>
   <data name="MountCalibrateFirst" xml:space="preserve">
     <value>Calibrate the mount first, so it knows which way to move.</value>
@@ -284,15 +309,19 @@
   </data>
   <data name="SlewUnknownPosition" xml:space="preserve">
     <value>Could not work out where {0} is.</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="LogArrived" xml:space="preserve">
     <value>Arrived at {0}</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="SlewArrived" xml:space="preserve">
     <value>Arrived at {0}.</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="SlewNotReached" xml:space="preserve">
     <value>The mount did not reach {0}. Check nothing is in its way.</value>
+    <comment>{0} is the name of a star.</comment>
   </data>
   <data name="LogStarFound" xml:space="preserve">
     <value>Found the star at search step {0}</value>
@@ -326,21 +355,25 @@
   </data>
   <data name="TrackingOffFailed" xml:space="preserve">
     <value>Could not turn tracking off: {0}</value>
+    <comment>{0} is a whole sentence: the reason.</comment>
   </data>
   <data name="LogAxisPosition" xml:space="preserve">
     <value>{0} {1:F4}°</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} an angle.</comment>
   </data>
   <data name="LogNoPosition" xml:space="preserve">
     <value>Position: n/a</value>
   </data>
   <data name="LogPosition" xml:space="preserve">
     <value>Position: {0}</value>
+    <comment>{0} lists both axes, each as LogAxisPosition.</comment>
   </data>
   <data name="MountStoppedAnswering" xml:space="preserve">
     <value>SkyPortal stopped answering.</value>
   </data>
   <data name="LogReconnecting" xml:space="preserve">
     <value>Connection lost: {0} Reconnecting…</value>
+    <comment>{0} is a whole sentence: why the connection was lost.</comment>
   </data>
   <data name="LogReconnectedOne" xml:space="preserve">
     <value>Reconnected after 1 attempt</value>
@@ -353,6 +386,7 @@
   </data>
   <data name="MountReconnectFailed" xml:space="preserve">
     <value>Lost the connection ({0}) and could not reconnect.</value>
+    <comment>{0} is a whole sentence: why the connection was lost.</comment>
   </data>
   <data name="MountReconnectAttempt" xml:space="preserve">
     <value>{0} Attempt {1}…</value>
@@ -418,6 +452,7 @@
   </data>
   <data name="Location" xml:space="preserve">
     <value>{0}, {1}</value>
+    <comment>{0} is LatitudeNorth or LatitudeSouth, {1} LongitudeEast or LongitudeWest.</comment>
   </data>
   <data name="SyncMotorRatio" xml:space="preserve">
     <value>The {0} motor turned {1}° per degree of sky between the synced stars (1° expected). Check the mount is level and that the right stars were centred, then sync again.</value>
