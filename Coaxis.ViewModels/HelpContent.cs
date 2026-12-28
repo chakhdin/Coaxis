@@ -71,10 +71,14 @@ public static class HelpContent
         new(Texts.Get("HelpMovingTheTelescope"), new[]
         {
             Texts.Get("HelpMovingTheTelescope1"),
+            Texts.Get("HelpMovingTheTelescope10"),
             Texts.Get("HelpMovingTheTelescope2"),
+            Texts.Get("HelpMovingTheTelescope8"),
+            Texts.Get("HelpMovingTheTelescope9"),
             Texts.Get("HelpMovingTheTelescope3"),
             Texts.Get("HelpMovingTheTelescope4"),
             Texts.Get("HelpMovingTheTelescope5"),
+            Texts.Get("HelpMovingTheTelescope11"),
             Texts.Get("HelpMovingTheTelescope6"),
             Texts.Get("HelpMovingTheTelescope7"),
         }),

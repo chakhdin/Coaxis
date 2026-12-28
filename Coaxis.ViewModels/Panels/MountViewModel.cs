@@ -1,6 +1,6 @@
 // Coaxis.ViewModels/Panels/MountViewModel.cs
 // Purpose:
-//   The mount panel: connecting, moving, centering and the protocol log.
+//   The mount panel: picking a mount, connecting, moving, centering and the protocol log.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -33,10 +33,12 @@ public sealed class MountViewModel : PanelViewModel
     /// <summary>Creates the panel.</summary>
     /// <param name="session">The session.</param>
     public MountViewModel(ScopeSession session)
-        : base(session, nameof(ScopeSession.Mount), nameof(ScopeSession.MountLog), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AutoRecenter))
+        : base(session, nameof(ScopeSession.Mount), nameof(ScopeSession.MountChoice), nameof(ScopeSession.MountLog), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AutoRecenter))
     {
         Jogging = session.Jog;
-        ConnectCommand = Command(session.ConnectMount, () => Mount.Connection.Kind is MountConnectionKind.Disconnected or MountConnectionKind.Failed);
+        PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
+        FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));
+        ConnectCommand = Command(session.ConnectMount, () => session.CanConnectMount);
         DisconnectCommand = Command(session.DisconnectMount, () => Mount.Connection.Kind is MountConnectionKind.Connected or MountConnectionKind.Reconnecting);
         StopCommand = Command(session.StopMount);
         CalibrateCommand = Command(session.CalibrateMount, () => IsConnected && !IsBusy);
@@ -49,7 +51,29 @@ public sealed class MountViewModel : PanelViewModel
     /// <summary>The connection.</summary>
     public string ConnectionTitle => TitleOf(Mount);
 
-    /// <summary>The motors' versions or what went wrong, or null.</summary>
+    /// <summary>The picked mount's name, or that there is none yet.</summary>
+    public string ChosenMount => Session.MountChoice is { } m ? Texts.Format("MountChosen", m.Name) : Texts.Get("MountNoneChosen");
+
+    /// <summary>Whether to show how a mount is picked: not for the simulated one, nor while connected.</summary>
+    public bool CanChoose => !Session.UsesSimulatedStar && Session.CanChooseMount;
+
+    /// <summary>The Alpaca server's address as typed; blank searches the network.</summary>
+    public string AlpacaAddress { get; set; } = "";
+
+    /// <summary>The Alpaca mounts found last.</summary>
+    public IReadOnlyList<MountChoice> FoundMounts { get; private set; } = Array.Empty<MountChoice>();
+
+    /// <summary>How picking a mount went, or null.</summary>
+    public string? ChoiceMessage { get; private set; }
+
+    /// <summary>The found mount that is picked, or null; setting it picks one.</summary>
+    public MountChoice? SelectedMount
+    {
+        get => FoundMounts.FirstOrDefault(m => m.IsSameMount(Session.MountChoice));
+        set { if (value is not null && !value.IsSameMount(Session.MountChoice)) Session.ChooseMount(value); }
+    }
+
+    /// <summary>The connected mount's name or what went wrong, or null.</summary>
     public string? ConnectionDetail => DetailOf(Mount);
 
     /// <summary>How to connect.</summary>
@@ -65,6 +89,19 @@ public sealed class MountViewModel : PanelViewModel
 
     /// <summary>The disconnect button: "Cancel" while reconnecting.</summary>
     public string DisconnectTitle => Mount.Connection.Kind == MountConnectionKind.Reconnecting ? Texts.Get("MountCancel") : Texts.Get("MountDisconnect");
+
+    /// <summary>Why the mount needs the user's attention, or null.</summary>
+    public string? Problem => IsConnected ? ProblemOf(Mount) : null;
+
+    /// <summary>Whether pulse guiding is offered, because the driver cannot move the axes as needed.</summary>
+    public bool OffersPulseGuiding => IsConnected && Mount.OffersPulseGuiding;
+
+    /// <summary>Whether the mount is moved by pulse guiding.</summary>
+    public bool UsesPulseGuiding
+    {
+        get => Mount.UsesPulseGuiding;
+        set { if (value != Mount.UsesPulseGuiding) Session.SetPulseGuiding(value); }
+    }
 
     /// <summary>The mount's last message, or null.</summary>
     public string? Message => Mount.Message;
@@ -124,6 +161,12 @@ public sealed class MountViewModel : PanelViewModel
 
     /// <summary>The newest log lines, newest first; show each with <see cref="Display.LogLine"/>.</summary>
     public IReadOnlyList<MountLogEntry> LogLines => Keep(ref logLines, Session.MountLog.TakeLast(LogLength).Reverse());
+
+    /// <summary>Picks a mount in ASCOM's own dialog.</summary>
+    public IAsyncRelayCommand PickAscomCommand { get; }
+
+    /// <summary>Looks for Alpaca mounts.</summary>
+    public IAsyncRelayCommand FindAlpacaCommand { get; }
 
     /// <summary>Connects.</summary>
     public IRelayCommand ConnectCommand { get; }
@@ -204,10 +247,21 @@ public sealed class MountViewModel : PanelViewModel
     /// <returns>The text, or null.</returns>
     internal static string? DetailOf(MountState mount) => mount.Connection.Kind switch
     {
-        MountConnectionKind.Connected => mount.IsSimulated ? null : Texts.Format("MountMotors", mount.Connection.Text),
+        MountConnectionKind.Connected => mount.IsSimulated ? null : mount.Connection.Text,
         MountConnectionKind.Failed or MountConnectionKind.Reconnecting => mount.Connection.Text,
         _ => null,
     };
+
+    /// <summary>What is wrong with the mount.</summary>
+    /// <param name="mount">The state.</param>
+    /// <returns>The text, or null when all is well.</returns>
+    internal static string? ProblemOf(MountState mount) => mount.Connection.Kind == MountConnectionKind.Reconnecting
+            ? mount.WasLostWhileMoving ? Texts.Format("MountLostMoving", mount.Connection.Text) : Texts.Format("MountLost", mount.Connection.Text)
+        : mount.Connection.Kind == MountConnectionKind.Failed ? mount.Connection.Text
+        : !mount.Connection.IsConnected ? null
+        : !mount.CanMoveAxes ? mount.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove")
+        : mount.IsTrackingLost ? Texts.Get("MountNotTracking")
+        : mount.CalibrationProblem.Text();
 
     /// <summary>What an activity is called.</summary>
     /// <param name="activity">The activity.</param>
@@ -221,6 +275,28 @@ public sealed class MountViewModel : PanelViewModel
         MountActivityKind.Slewing => Texts.Format("MountActivitySlewing", activity.Text),
         _ => "",
     };
+
+    /// <summary>Picks a mount in ASCOM's own dialog.</summary>
+    /// <returns>A task that completes when the dialog has closed; it never faults.</returns>
+    private async Task PickAscomAsync()
+    {
+        ChoiceMessage = await Session.PickAscomMountAsync();
+        Refresh();
+    }
+
+    /// <summary>Looks for Alpaca mounts, and picks the only one found.</summary>
+    /// <returns>A task that completes when the search has ended; it never faults.</returns>
+    private async Task FindAlpacaAsync()
+    {
+        ChoiceMessage = Texts.Get("MountSearching");
+        Refresh();
+        (IReadOnlyList<MountChoice> found, string? problem) = await Session.FindAlpacaMountsAsync(AlpacaAddress);
+        if (IsDisposed) return;
+        FoundMounts = found;
+        ChoiceMessage = problem ?? (found.Count == 0 ? Texts.Get("MountNoneFound") : null);
+        if (found.Count == 1) SelectedMount = found[0];
+        Refresh();
+    }
 
     /// <summary>Repeats a jog until cancelled. Never faults.</summary>
     /// <param name="direction">The arrow.</param>

@@ -35,6 +35,9 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
     /// <summary>The real camera.</summary>
     public ScriptedFrameSource Camera { get; set; } = new();
 
+    /// <summary>Takes the place of <see cref="Camera"/>, for a test that needs a camera of another kind.</summary>
+    public IFrameSource? OtherCamera { get; set; }
+
     /// <summary>What the simulated star is; scripted unless a test wants the real one.</summary>
     public IFrameSource Star { get; set; } = new ScriptedFrameSource();
 
@@ -43,6 +46,15 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
 
     /// <summary>The real mount.</summary>
     public Func<IMountController> Mount { get; set; } = () => throw new InvalidOperationException("No mount in this test.");
+
+    /// <summary>A mount for tests that do not care which.</summary>
+    public static MountChoice SomeMount { get; } = new(MountDriverKind.Ascom, "Some.Telescope", 0, "Some mount");
+
+    /// <summary>What ASCOM's dialog gives.</summary>
+    public Func<Task<string?>> PickAscom { get; set; } = () => Task.FromResult<string?>(null);
+
+    /// <summary>What a search for Alpaca mounts gives for an address.</summary>
+    public Func<string?, Task<IReadOnlyList<MountChoice>>> FindAlpaca { get; set; } = _ => Task.FromResult<IReadOnlyList<MountChoice>>(Array.Empty<MountChoice>());
 
     /// <summary>Replaces the analysis.</summary>
     public Func<LumaImage, ImageOrientation, AnalysisMode, (LumaImage, AnalysisResult)>? Analyze { get; set; }
@@ -78,8 +90,8 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         return ScopeSession.CreateAsync(new SessionServices
         {
             Ui = Ui, Store = Store, HistoryDirectory = HistoryDirectory, RecordingsDirectory = RecordingsDirectory, AppVersion = "1.2",
-            CreateCamera = () => Camera, CreateSimulatedStar = () => Star, SimulatedByDefault = simulated, Time = Time,
-            MountClock = MountClock, CreateMount = () => Mount(), Feedback = this, Jpeg = this, Location = this, Analyze = Analyze,
+            CreateCamera = () => OtherCamera ?? Camera, CreateSimulatedStar = () => Star, SimulatedByDefault = simulated, Time = Time,
+            MountClock = MountClock, CreateMount = _ => Mount(), PickAscomMount = _ => PickAscom(), FindAlpacaMounts = (address, _) => FindAlpaca(address), Feedback = this, Jpeg = this, Location = this, Analyze = Analyze,
         });
     }
 

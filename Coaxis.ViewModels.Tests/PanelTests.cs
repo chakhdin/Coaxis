@@ -109,12 +109,20 @@ public class PanelTests
     [Fact]
     public Task StatusSaysWhatIsGoingOn() => Run(async f =>
     {
-        Assert.Equal("Calibrating mount…", StatusViewModel.NoteFor(MountActivity.Calibrating("up"), true));
-        Assert.Equal("Recentering…", StatusViewModel.NoteFor(MountActivity.Recentering(2), true));
-        Assert.Equal("Searching for the star…", StatusViewModel.NoteFor(MountActivity.Searching(1, 8), false));
-        Assert.Equal("Going to Vega…", StatusViewModel.NoteFor(MountActivity.Slewing("Vega"), false));
-        Assert.Equal("Simulated star", StatusViewModel.NoteFor(MountActivity.Jogging, true));
-        Assert.Null(StatusViewModel.NoteFor(MountActivity.Idle, false));
+        Assert.Equal("Calibrating mount…", StatusViewModel.NoteFor(new MountState { Activity = MountActivity.Calibrating("up") }, true));
+        Assert.Equal("Recentering…", StatusViewModel.NoteFor(new MountState { Activity = MountActivity.Recentering(2) }, true));
+        Assert.Equal("Searching for the star…", StatusViewModel.NoteFor(new MountState { Activity = MountActivity.Searching(1, 8) }, false));
+        Assert.Equal("Going to Vega…", StatusViewModel.NoteFor(new MountState { Activity = MountActivity.Slewing("Vega") }, false));
+        Assert.Equal("Simulated star", StatusViewModel.NoteFor(new MountState { Activity = MountActivity.Jogging }, true));
+        Assert.Null(StatusViewModel.NoteFor(new MountState { Activity = MountActivity.Idle }, false));
+        Assert.Equal("The connection to the mount was lost. Cable out.", StatusViewModel.NoteFor(new MountState { Connection = MountConnection.Reconnecting("Cable out.") }, false));
+        Assert.Equal("The connection was lost while the mount moved, so it may still be moving. Cable out.",
+            StatusViewModel.NoteFor(new MountState { Connection = MountConnection.Reconnecting("Cable out."), WasLostWhileMoving = true }, false));
+        var connected = new MountState { Connection = MountConnection.Connected("EQ6") };
+        Assert.Equal("The mount is not tracking the stars.", StatusViewModel.NoteFor(connected with { IsTrackingLost = true }, false));
+        Assert.Contains("Use Pulse Guiding", StatusViewModel.NoteFor(connected with { CanMoveAxes = false, OffersPulseGuiding = true }, false));
+        Assert.DoesNotContain("Use Pulse Guiding", StatusViewModel.NoteFor(connected with { CanMoveAxes = false }, false));
+        Assert.Contains("other side of its pier", StatusViewModel.NoteFor(connected with { CalibrationProblem = MountCalibrationProblem.PierSideChanged }, false));
 
         ScopeSession s = await f.StartAsync(simulated: true);
         using var vm = new StatusViewModel(s);

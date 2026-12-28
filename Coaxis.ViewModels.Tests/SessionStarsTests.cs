@@ -197,7 +197,7 @@ public class SessionStarsTests
         var (s, mount) = await Ready(f);
         string star = s.StarGuide.Suggestions[0].Name;
         if (synced) await s.SyncOnStarAsync(star);
-        mount.Lost.Publish("The WiFi dropped.");
+        mount.Lost.Publish("The cable is out.");
         await WaitFor(() => mount.Calls.Count(c => c == "connect") == 2 && s.Mount.Connection.IsConnected, "the reconnect");
         Assert.Empty(s.StarGuide.SyncedStars);
         Assert.Equal(synced ? "The connection to the mount was lost, so sync on a star again before slewing." : null, s.StarGuide.Message);

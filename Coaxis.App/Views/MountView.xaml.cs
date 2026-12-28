@@ -1,6 +1,6 @@
 // Coaxis.App/Views/MountView.xaml.cs
 // Purpose:
-//   Connecting to the mount, moving it and centering the star.
+//   Picking and connecting the mount, moving it and centering the star.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -14,6 +14,9 @@ namespace Coaxis.App.Views;
 /// <summary>The mount panel.</summary>
 public sealed partial class MountView : UserControl
 {
+    /// <summary>True while the controls are being set, so their changes are not the user's.</summary>
+    private bool isUpdating;
+
     /// <summary>The log lines on screen.</summary>
     private IReadOnlyList<MountLogEntry>? shownLog;
 
@@ -44,7 +47,23 @@ public sealed partial class MountView : UserControl
         ConnectButton.Visibility = Show.If(Mount.ConnectCommand.CanExecute(null));
         DisconnectButton.Visibility = Show.If(Mount.DisconnectCommand.CanExecute(null));
         Speed.Set(Mount.JogRate, SlewRate.Min, SlewRate.Max);
+        isUpdating = true;
+        try
+        {
+            if (Found.ItemsSource != Mount.FoundMounts) Found.ItemsSource = Mount.FoundMounts;
+            Found.SelectedItem = Mount.SelectedMount;
+            Found.Visibility = Show.If(Mount.FoundMounts.Count > 0);
+        }
+        finally { isUpdating = false; }
         if (Log.IsExpanded) ShowLog();
+    }
+
+    /// <summary>The user chose one of the mounts found.</summary>
+    /// <param name="sender">The list.</param>
+    /// <param name="e">Unused.</param>
+    private void OnFound(object sender, SelectionChangedEventArgs e)
+    {
+        if (!isUpdating) Mount.SelectedMount = Found.SelectedItem as MountChoice;
     }
 
     /// <summary>Opens the star guide.</summary>

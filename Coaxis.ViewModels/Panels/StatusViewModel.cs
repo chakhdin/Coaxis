@@ -66,8 +66,11 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>An error or notice, or null.</summary>
     public string? Message => Session.StatusMessage;
 
-    /// <summary>What the mount is doing, or that the star is simulated; null when there is a message or nothing to say.</summary>
-    public string? Note => Message is null ? NoteFor(Session.Mount.Activity, Session.UsesSimulatedStar) : null;
+    /// <summary>
+    /// What the mount is doing or what is wrong with it, or that the star is simulated; null when there is a message or
+    /// nothing to say.
+    /// </summary>
+    public string? Note => Message is null ? NoteFor(Session.Mount, Session.UsesSimulatedStar) : null;
 
     /// <summary>What is wrong with the picture.</summary>
     public IReadOnlyList<string> Warnings => Keep(ref warnings, WarningsFor(Session.LatestResult?.Quality ?? AnalysisQuality.None));
@@ -102,17 +105,17 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>The focus, shown only in Fine mode.</summary>
     private FocusReading? CurrentFocus => Session.AnalysisMode == AnalysisMode.Fine ? Session.Focus : null;
 
-    /// <summary>The text for an activity.</summary>
-    /// <param name="activity">What the mount is doing.</param>
+    /// <summary>The text for the mount's state.</summary>
+    /// <param name="mount">The state.</param>
     /// <param name="simulated">Whether the star is simulated.</param>
     /// <returns>The text, or null.</returns>
-    internal static string? NoteFor(MountActivity activity, bool simulated) => activity.Kind switch
+    internal static string? NoteFor(MountState mount, bool simulated) => mount.Activity.Kind switch
     {
         MountActivityKind.Calibrating => Texts.Get("StatusCalibratingMount"),
         MountActivityKind.Recentering => Texts.Get("StatusRecentering"),
         MountActivityKind.Searching => Texts.Get("StatusSearching"),
-        MountActivityKind.Slewing => MountViewModel.TextOf(activity),
-        _ => simulated ? Texts.Get("StatusSimulatedStar") : null,
+        MountActivityKind.Slewing => MountViewModel.TextOf(mount.Activity),
+        _ => MountViewModel.ProblemOf(mount) is { } problem ? problem : simulated ? Texts.Get("StatusSimulatedStar") : null,
     };
 
     /// <summary>Seeing that belongs to a mode.</summary>

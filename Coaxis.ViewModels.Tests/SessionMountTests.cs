@@ -45,6 +45,7 @@ public class SessionMountTests
         var mount = new FakeMount();
         f.Mount = () => mount;
         ScopeSession s = await f.StartAsync();
+        s.ChooseMount(SessionFixture.SomeMount);
         s.ConnectMount();
         await WaitFor(() => s.Mount.Connection.IsConnected, "the mount");
         return (s, mount);
@@ -242,6 +243,7 @@ public class SessionMountTests
         Assert.True(new SessionPreferences { ObservingMode = ObservingMode.Night }.Save(f.Store));
         var (s, mount) = await Connect(f);
         Assert.DoesNotContain("stop tracking", mount.Calls);
+        await WaitFor(() => mount.Calls.Contains("start tracking"));
         s.SetObservingMode(ObservingMode.Day);
         await WaitFor(() => mount.Calls.Contains("stop tracking"));
         s.DisconnectMount();
@@ -250,6 +252,146 @@ public class SessionMountTests
         await WaitFor(() => mount.Calls.Count(c => c == "stop tracking") == 2);
         await s.FlushAsync();
         Assert.Equal(ObservingMode.Day, SessionPreferences.Load(f.Store).ObservingMode);
+        s.SetObservingMode(ObservingMode.Night);
+        await WaitFor(() => mount.Calls[^1] == "start tracking");
+    });
+
+    /// <summary>
+    /// A real mount is calibrated on the star and recenters it. The calibration is kept with where the mount pointed, and
+    /// counts no longer after a change of pier side or a move in declination: the app then asks for a new one, and does
+    /// not move the mount by the old one.
+    /// </summary>
+    /// <param name="declination">The declination after the change; it was 20 degrees.</param>
+    /// <param name="side">The side of the pier after the change; it was east.</param>
+    /// <param name="problem">What the app says, in part; null when the calibration still counts.</param>
+    [Theory]
+    [InlineData(20 + MountCalibration.MaxDeclinationChange, MountPierSide.East, null)]
+    [InlineData(20 + MountCalibration.MaxDeclinationChange + 0.1, MountPierSide.East, "The declination has changed by more than 5°")]
+    [InlineData(20, MountPierSide.West, "The mount has changed to the other side of its pier.")]
+    public Task CalibrationFitsOnePartOfTheSky(double declination, MountPierSide side, string? problem) => Run(async f =>
+    {
+        Assert.True(new SessionPreferences { ObservingMode = ObservingMode.Night }.Save(f.Store));
+        var star = new SyntheticFrameSource(new SyntheticFrameSource.SceneSettings
+        {
+            Width = 480, Height = 270, OuterRadius = 35, InnerRadius = 13, FramesPerSecond = 100, StarOffset = new Point2(50, -30), SeeingJitter = 0.2,
+        });
+        f.OtherCamera = star;
+        var follower = new SimulatedMount(delta =>
+        {
+            star.MoveStar(delta);
+            return Task.CompletedTask;
+        }, clock: f.MountClock);
+        await follower.ConnectAsync(CancellationToken.None);
+        var mount = new FakeMount { Follower = follower, Reading = new(new(20, MountPierSide.East), true) };
+        f.Mount = () => mount;
+        ScopeSession s = await f.CreateAsync();
+        s.Coordinator.Tuning = s.Coordinator.Tuning with { Heartbeat = null }; // it would race the virtual clock ahead
+        s.ChooseMount(SessionFixture.SomeMount);
+        s.Activate();
+        s.ConnectMount();
+        await WaitFor(() => s.Mount.Connection.IsConnected && s.LatestResult?.StarCenter is not null);
+        s.CalibrateMount();
+        await WaitFor(() => s.Mount.IsCalibrated && s.Mount.Activity.Kind == MountActivityKind.Idle, "the calibration");
+        Assert.True(star.Scene.StarOffset.Length < 0.05 * 270, $"{star.Scene.StarOffset}");
+        Assert.Equal(new MountPointing(20, MountPierSide.East), s.ProfileMountCalibration!.Pointing);
+
+        mount.Reading = new(new(declination, side), true);
+        star.MoveStar(new Point2(60, 0));
+        int moves = mount.Calls.Count(c => c == "move");
+        using var panel = new Panels.MountViewModel(s);
+        s.Recenter();
+        if (problem is null)
+        {
+            await WaitFor(() => star.Scene.StarOffset.Length < 0.05 * 270 && s.Mount.Activity.Kind == MountActivityKind.Idle, "the recentering");
+            Assert.True(s.Mount.IsCalibrated);
+        }
+        else
+        {
+            await WaitFor(() => s.Mount.CalibrationProblem != MountCalibrationProblem.None && s.Mount.Activity.Kind == MountActivityKind.Idle, "the problem");
+            Assert.False(s.Mount.IsCalibrated);
+            Assert.StartsWith(problem, panel.Problem);
+            Assert.EndsWith("Calibrate the mount again.", panel.Problem);
+            Assert.Equal(moves, mount.Calls.Count(c => c == "move"));
+            Assert.True(panel.CalibrateCommand.CanExecute(null));
+            mount.Reading = new(new(20, MountPierSide.East), true); // back where it was
+            s.Recenter();
+            await WaitFor(() => s.Mount.IsCalibrated, "the calibration to count again");
+        }
+        Assert.Equal(ShutdownProblems.None, await s.ShutdownAsync());
+        await follower.DisconnectAsync();
+    });
+
+    /// <summary>The app notices by itself that the mount was pointed elsewhere, and stops keeping the star centred.</summary>
+    [Fact]
+    public Task PointingElsewhereIsNoticed() => Run(async f =>
+    {
+        Assert.True(new SessionPreferences { ObservingMode = ObservingMode.Night }.Save(f.Store));
+        Prepare(f, p => p with { MountCalibration = Calibration with { Pointing = new(20, MountPierSide.East) } });
+        var (s, mount) = await Connect(f);
+        mount.Reading = new(new(20, MountPierSide.East), true);
+        s.SetKeepCentered(true);
+        await WaitFor(() => s.Mount.KeepCentered);
+        mount.Reading = new(new(60, MountPierSide.East), true);
+        await WaitFor(() => s.Mount.CalibrationProblem == MountCalibrationProblem.DeclinationChanged, "a heartbeat");
+        Assert.False(s.Mount.KeepCentered);
+        Assert.NotNull(s.ProfileMountCalibration); // it counts again when the mount comes back
+        mount.Reading = new(new(20, MountPierSide.East), false);
+        await WaitFor(() => s.Mount.IsCalibrated && s.Mount.IsTrackingLost, "another heartbeat");
+        await s.ShutdownAsync();
+    });
+
+    /// <summary>
+    /// When the link drops while the mount moves, nothing is measured until the mount is known to have stopped, and the
+    /// status says why. After reconnecting, guidance goes on.
+    /// </summary>
+    [Fact]
+    public Task LostConnectionPausesGuidance() => Run(async f =>
+    {
+        f.MountClock = new SystemMountClock();
+        var (s, mount) = await Connect(f);
+        s.Coordinator.Tuning = s.Coordinator.Tuning with { ReconnectDelays = new[] { 0.01 } };
+        using var status = new Panels.StatusViewModel(s);
+        s.Jog(JogDirection.Up);
+        await WaitFor(() => mount.Calls.Contains("move"));
+        mount.LinkDown = true;
+        mount.Lost.Publish("The cable is out.");
+        await WaitFor(() => s.Mount.Connection.Kind == MountConnectionKind.Reconnecting);
+        await f.Feed(s, 3, interval: 0.5);
+        Assert.Null(s.Estimate);
+        Assert.StartsWith("The connection was lost while the mount moved, so it may still be moving. The cable is out.", status.Note);
+        mount.LinkDown = false;
+        await WaitFor(() => s.Mount.Connection.IsConnected && !s.Mount.WasLostWhileMoving, "the reconnection and the stop");
+        await f.Feed(s, 1, interval: 0.5);
+        Assert.Equal(1, s.Estimate!.SampleCount);
+        await s.ShutdownAsync();
+    });
+
+    /// <summary>
+    /// The picked mount is remembered with its way of moving. Another mount starts without the calibration; the same one
+    /// picked again keeps it.
+    /// </summary>
+    [Fact]
+    public Task PickedMountIsRemembered() => Run(async f =>
+    {
+        Prepare(f, p => p with { MountCalibration = Calibration });
+        ScopeSession s = await f.CreateAsync();
+        Assert.False(s.CanConnectMount);
+        s.ConnectMount(); // nothing picked: does nothing
+        f.PickAscom = () => Task.FromResult<string?>("EQMOD.Telescope");
+        Assert.Null(await s.PickAscomMountAsync());
+        Assert.True(s.CanConnectMount);
+        s.SetPulseGuiding(true);
+        Assert.Null(await s.PickAscomMountAsync());
+        Assert.Equal(new MountChoice(MountDriverKind.Ascom, "EQMOD.Telescope", 0, "EQMOD.Telescope", UsesPulseGuiding: true), s.MountChoice);
+        Assert.NotNull(s.ProfileMountCalibration);
+        await s.FlushAsync();
+        s = await f.CreateAsync();
+        Assert.True(s.MountChoice!.UsesPulseGuiding);
+        f.PickAscom = () => Task.FromException<string?>(new AscomException(AscomErrorKind.Unreachable, "no ASCOM"));
+        Assert.Equal("no ASCOM", await s.PickAscomMountAsync());
+        s.ChooseMount(SessionFixture.SomeMount);
+        Assert.Null(s.ProfileMountCalibration);
+        Assert.False(s.MountChoice!.UsesPulseGuiding);
     });
 
     /// <summary>While collimating, a star 8 % off centre is brought back, unless the user turned that off.</summary>
@@ -438,6 +580,7 @@ public class SessionMountTests
             mount = new FakeMount { ConnectGate = new TaskCompletionSource<string>() };
             f.Mount = () => mount;
             s = await f.StartAsync();
+            s.ChooseMount(SessionFixture.SomeMount);
             s.ConnectMount();
             await WaitFor(() => mount.Calls.Contains("connect"));
         }
@@ -460,7 +603,7 @@ public class SessionMountTests
                 await WaitFor(() => mount.Calls.Contains("goto"));
                 break;
             case Doing.Reconnecting:
-                mount.Lost.Publish("The WiFi dropped.");
+                mount.Lost.Publish("The cable is out.");
                 await WaitFor(() => s.Mount.Connection.Kind == MountConnectionKind.Reconnecting);
                 break;
         }
@@ -570,7 +713,7 @@ public class SessionMountTests
             await WaitFor(() => mount.Calls.Contains("move"));
         }
         mount.LinkDown = true;
-        mount.Lost.Publish("The WiFi dropped.");
+        mount.Lost.Publish("The cable is out.");
         await WaitFor(() => s.Mount.Connection.Kind == MountConnectionKind.Reconnecting);
         Assert.Equal(expected, await s.ShutdownAsync());
     });

@@ -24,7 +24,7 @@
     {
       "calls" : 0,
       "log" : [
-        "AZ goto 0.9800"
+        "RA/AZ goto 0.9800"
       ],
       "positions" : [
         0,
@@ -69,7 +69,7 @@
     {
       "calls" : 1,
       "log" : [
-        "AZ goto 0.0200"
+        "RA/AZ goto 0.0200"
       ],
       "positions" : [
         0.98,
@@ -114,7 +114,7 @@
     {
       "calls" : 2,
       "log" : [
-        "ALT goto 0.5000"
+        "DEC/ALT goto 0.5000"
       ],
       "positions" : [
         0.013333333333333334,

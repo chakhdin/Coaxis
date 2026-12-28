@@ -69,7 +69,7 @@ public sealed class SimulatedMount : IMountController
     /// <summary>Goto targets in arcseconds, or null when the axis has none.</summary>
     private readonly double?[] gotoTargets = new double?[2];
 
-    /// <summary>Goto speed in arcseconds per second (the fastest hand-control rate by default).</summary>
+    /// <summary>Goto speed in arcseconds per second (the fastest rate by default).</summary>
     private double gotoSpeed = SlewRate.Speed(9);
 
     /// <summary>Clock time of the last integration.</summary>
@@ -125,6 +125,17 @@ public sealed class SimulatedMount : IMountController
 
     /// <inheritdoc/>
     public IAsyncEnumerable<string> ConnectionLost => lost;
+
+    /// <inheritdoc/>
+    /// <remarks>Never: the simulated axes move at every rate.</remarks>
+    public bool CanPulseGuide => false;
+
+    /// <inheritdoc/>
+    /// <remarks>Without effect.</remarks>
+    public bool UsesPulseGuiding { get; set; }
+
+    /// <inheritdoc/>
+    public double Speed(MountAxis axis, int rate) => SlewRate.Speed(rate);
 
     /// <inheritdoc/>
     /// <remarks>
@@ -212,15 +223,25 @@ public sealed class SimulatedMount : IMountController
     }
 
     /// <inheritdoc/>
-    public Task StopTrackingAsync(CancellationToken cancellationToken)
+    /// <remarks>Only noted: the simulated star stands still either way.</remarks>
+    public Task SetTrackingAsync(bool on, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         lock (gate)
         {
             if (!connected) throw MountException.NotConnected();
-            Note(Texts.Get("LogTrackingOff"));
+            Note(on ? Texts.Get("LogTrackingOn") : Texts.Get("LogTrackingOff"));
         }
         return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>It has no sky, so it points nowhere in particular and never loses its tracking.</remarks>
+    public Task<MountReading> ReadAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        RequireConnected();
+        return Task.FromResult(new MountReading(null, true));
     }
 
     /// <inheritdoc/>
@@ -293,7 +314,7 @@ public sealed class SimulatedMount : IMountController
         if (image != Point2.Zero) await moveStar(image).ConfigureAwait(false);
     }
 
-    /// <summary>Test hook: drops the connection as if the WiFi went away; the motors stop and <see cref="ConnectionLost"/> yields once.</summary>
+    /// <summary>Test hook: drops the connection as if the link went away; the motors stop and <see cref="ConnectionLost"/> yields once.</summary>
     /// <returns>A task that completes when done.</returns>
     public async Task SimulateConnectionLossAsync()
     {
@@ -307,7 +328,7 @@ public sealed class SimulatedMount : IMountController
         }
     }
 
-    /// <summary>Test hook: false makes requests time out without the connection being reported closed (a silent WiFi drop).</summary>
+    /// <summary>Test hook: false makes requests time out without the connection being reported closed (a silent drop).</summary>
     /// <param name="on">Whether the mount answers.</param>
     public void SetAnswering(bool on)
     {

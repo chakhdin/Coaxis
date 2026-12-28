@@ -67,7 +67,7 @@ public class BacklashTests
         // 6 arcseconds move the star 1.5 pixels, about the error of the measured star.
         Assert.InRange(measured[MountAxis.Azimuth], azimuth * 0.95 - 6, azimuth * 1.05 + 6);
         Assert.InRange(measured[MountAxis.Altitude], altitude * 0.95 - 6, altitude * 1.05 + 6);
-        Assert.StartsWith("Mount calibrated. Backlash: azimuth ", rig.Coordinator.State.Message);
+        Assert.StartsWith("Mount calibrated. Backlash: RA/azimuth ", rig.Coordinator.State.Message);
         Assert.True((await rig.Measure()).Offset.Length <= Centered);
     }
 

@@ -24,7 +24,7 @@
     {
       "calls" : 0,
       "log" : [
-        "AZ + rate 4"
+        "RA/AZ + rate 4"
       ],
       "positions" : [
         0,
@@ -58,7 +58,7 @@
     {
       "calls" : 1,
       "log" : [
-        "AZ − rate 4"
+        "RA/AZ − rate 4"
       ],
       "positions" : [
         0.00018518518518518518,
@@ -92,7 +92,7 @@
     {
       "calls" : 2,
       "log" : [
-        "AZ stop"
+        "RA/AZ stop"
       ],
       "positions" : [
         0.9997222222222222,

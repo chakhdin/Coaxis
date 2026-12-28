@@ -1,6 +1,6 @@
 // Coaxis.ViewModels/Panels/StarGuideViewModel.cs
 // Purpose:
-//   The star guide: stars up now, syncing on one, and slewing.
+//   The star guide: stars up now. Syncing on one and slewing are here too, but version 1 does not show them.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -16,17 +16,11 @@ namespace Coaxis.ViewModels.Panels;
 /// <param name="Note">Something worth knowing, or null.</param>
 public sealed record StarRow(string Name, string Detail, string? Note);
 
-/// <summary>The star guide.</summary>
+/// <summary>The star guide. What it has for syncing and slewing is hidden in version 1 of the app.</summary>
 public sealed class StarGuideViewModel : PanelViewModel
 {
-    /// <summary>The safety notice at the top.</summary>
-    public static string SafetyText => Texts.Get("StarsNoteSafety");
-
     /// <summary>Explains the altitude limits.</summary>
     public static string AltitudeText => Texts.Get("StarsNoteAltitude");
-
-    /// <summary>Explains syncing.</summary>
-    public static string SyncText => Texts.Get("StarsNoteSync");
 
     /// <summary>Explains the location and the time.</summary>
     public static string LocationText => Texts.Get("StarsNoteLocation");

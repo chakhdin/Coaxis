@@ -24,7 +24,7 @@
     {
       "calls" : 0,
       "log" : [
-        "AZ − rate 9"
+        "RA/AZ − rate 9"
       ],
       "positions" : [
         0,
@@ -58,7 +58,7 @@
     {
       "calls" : 1,
       "log" : [
-        "AZ stop"
+        "RA/AZ stop"
       ],
       "positions" : [
         0.9972222222222222,
@@ -78,7 +78,7 @@
     {
       "calls" : 1,
       "log" : [
-        "ALT − rate 8"
+        "DEC/ALT − rate 8"
       ],
       "positions" : [
         0.9972222222222222,

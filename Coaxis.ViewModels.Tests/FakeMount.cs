@@ -29,7 +29,7 @@ internal sealed class FakeMount : IMountController
     /// <summary>How long a stop or disconnect takes to be answered.</summary>
     public TimeSpan AnswerDelay { get; set; }
 
-    /// <summary>When true, no stop is confirmed and connecting fails, as when the WiFi is gone.</summary>
+    /// <summary>When true, no stop is confirmed and connecting fails, as when the cable is out.</summary>
     public bool LinkDown { get; set; }
 
     /// <summary>Whether gotos finish.</summary>
@@ -37,6 +37,15 @@ internal sealed class FakeMount : IMountController
 
     /// <summary>Where the axes point, fractions of a turn; null makes reading fail.</summary>
     public (double Azimuth, double Altitude)? Axes { get; set; } = (0.25, 0.1);
+
+    /// <summary>What the mount says about itself.</summary>
+    public MountReading Reading { get; set; } = new(null, true);
+
+    /// <summary>The speed of every move, arcseconds per second; null for the usual speeds, 0 for none.</summary>
+    public double? OnlySpeed { get; set; }
+
+    /// <summary>Does the moves as well, so that a star follows; null when nothing needs to.</summary>
+    public SimulatedMount? Follower { get; set; }
 
     /// <summary>Where the last gotos sent the axes, fractions of a turn.</summary>
     public Dictionary<MountAxis, double> Targets { get; } = new();
@@ -54,11 +63,20 @@ internal sealed class FakeMount : IMountController
     public IAsyncEnumerable<string> ConnectionLost => Lost;
 
     /// <inheritdoc/>
+    public bool CanPulseGuide { get; set; }
+
+    /// <inheritdoc/>
+    public bool UsesPulseGuiding { get; set; }
+
+    /// <inheritdoc/>
+    public double Speed(MountAxis axis, int rate) => UsesPulseGuiding ? 7.5 : OnlySpeed ?? SlewRate.Speed(rate);
+
+    /// <inheritdoc/>
     public Task<string> ConnectAsync(CancellationToken cancellationToken)
     {
         Record("connect");
-        if (LinkDown) return Task.FromException<string>(MountException.ConnectionFailed("no WiFi"));
-        return ConnectGate?.Task ?? Task.FromResult("AZM 1.0, ALT 1.0");
+        if (LinkDown) return Task.FromException<string>(MountException.ConnectionFailed("no cable"));
+        return ConnectGate?.Task ?? Task.FromResult("Fake mount");
     }
 
     /// <inheritdoc/>
@@ -73,30 +91,34 @@ internal sealed class FakeMount : IMountController
     public Task MoveAsync(MountAxis axis, MoveDirection direction, int rate, CancellationToken cancellationToken)
     {
         Record("move");
-        return Task.CompletedTask;
+        return Follower?.MoveAsync(axis, direction, rate, cancellationToken) ?? Task.CompletedTask;
     }
 
     /// <inheritdoc/>
     public Task StopAsync(MountAxis axis, CancellationToken cancellationToken)
     {
         Record("stop");
-        return Answer();
+        return Follower?.StopAsync(axis, cancellationToken) ?? Answer();
     }
 
     /// <inheritdoc/>
     public async Task<bool> StopAllAsync()
     {
         Record("stop all");
+        if (Follower is not null) await Follower.StopAllAsync().ConfigureAwait(false);
         await Answer().ConfigureAwait(false); // like the real mount, it must not need the UI thread
         return !LinkDown;
     }
 
     /// <inheritdoc/>
-    public Task StopTrackingAsync(CancellationToken cancellationToken)
+    public Task SetTrackingAsync(bool on, CancellationToken cancellationToken)
     {
-        Record("stop tracking");
+        Record(on ? "start tracking" : "stop tracking");
         return Task.CompletedTask;
     }
+
+    /// <inheritdoc/>
+    public Task<MountReading> ReadAsync(CancellationToken cancellationToken) => Task.FromResult(Reading);
 
     /// <inheritdoc/>
     public Task<IReadOnlyDictionary<MountAxis, double>> PositionsAsync(CancellationToken cancellationToken) => Axes is { } a

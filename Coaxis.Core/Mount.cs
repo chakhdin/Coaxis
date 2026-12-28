@@ -121,7 +121,7 @@ public static class JogDirectionExtensions
     };
 }
 
-/// <summary>Celestron hand-control slew rates 1 to 9, as approximate speeds (arcsec/s).</summary>
+/// <summary>The app's slew rates 1 to 9, as speeds (arcsec/s). A real mount uses the nearest speed that its driver offers.</summary>
 public static class SlewRate
 {
     /// <summary>Slowest valid rate.</summary>
@@ -140,6 +140,71 @@ public static class SlewRate
     /// <param name="rate">The rate; values outside 0 to 9 are clamped.</param>
     /// <returns>Speed in arcsec/s, 0 to 14400.</returns>
     public static double Speed(int rate) => ArcsecPerSecond[Math.Clamp(rate, 0, 9)];
+
+    /// <summary>How much longer a move must take on a mount that is slower than a rate asks for.</summary>
+    /// <param name="rate">The rate, 1 to 9.</param>
+    /// <param name="speed">The mount's real speed at that rate, arcsec/s; more than 0.</param>
+    /// <returns>1 or more; 1 for a mount that is as fast or faster.</returns>
+    public static double Stretch(int rate, double speed) => Math.Max(1, Speed(rate) / speed);
+}
+
+/// <summary>On which side of its pier an equatorial mount points; the ASCOM "pointing state".</summary>
+[JsonConverter(typeof(RawValueEnumConverter<MountPierSide>))]
+public enum MountPierSide
+{
+    /// <summary>The mount does not say.</summary>
+    Unknown,
+
+    /// <summary>East of the pier, the normal pointing state.</summary>
+    East,
+
+    /// <summary>West of the pier, the pointing state "through the pole".</summary>
+    West,
+}
+
+/// <summary>Where a mount points, as far as it matters for its calibration.</summary>
+/// <param name="Declination">The declination in degrees, -90 to 90.</param>
+/// <param name="PierSide">The side of the pier.</param>
+public sealed record MountPointing(double Declination, MountPierSide PierSide);
+
+/// <summary>What a mount says about itself while it is idle.</summary>
+/// <param name="Pointing">Where it points, or null for a mount without a sky (the simulated one).</param>
+/// <param name="IsTracking">Whether it follows the stars.</param>
+public sealed record MountReading(MountPointing? Pointing, bool IsTracking);
+
+/// <summary>Why a mount calibration no longer fits the mount.</summary>
+public enum MountCalibrationProblem
+{
+    /// <summary>It fits.</summary>
+    None,
+
+    /// <summary>The mount has changed to the other side of its pier, which turns the picture and reverses an axis.</summary>
+    PierSideChanged,
+
+    /// <summary>The declination is too far from where the mount was calibrated.</summary>
+    DeclinationChanged,
+
+    /// <summary>It is not known where the mount pointed when it was calibrated.</summary>
+    PointingUnknown,
+
+    /// <summary>The mount was calibrated with axis moves and now uses pulse guiding, or the other way round.</summary>
+    MoveMethodChanged,
+}
+
+/// <summary>Display texts for <see cref="MountCalibrationProblem"/>.</summary>
+public static class MountCalibrationProblemExtensions
+{
+    /// <summary>What the user is told, which includes asking for a new calibration.</summary>
+    /// <param name="problem">The problem.</param>
+    /// <returns>The text, or null for <see cref="MountCalibrationProblem.None"/>.</returns>
+    public static string? Text(this MountCalibrationProblem problem) => problem switch
+    {
+        MountCalibrationProblem.PierSideChanged => Texts.Get("CalibrationPierSide"),
+        MountCalibrationProblem.DeclinationChanged => Texts.Format("CalibrationDeclination", MountCalibration.MaxDeclinationChange),
+        MountCalibrationProblem.PointingUnknown => Texts.Get("CalibrationPointingUnknown"),
+        MountCalibrationProblem.MoveMethodChanged => Texts.Get("CalibrationMoveMethod"),
+        _ => null,
+    };
 }
 
 /// <summary>
@@ -149,6 +214,14 @@ public static class SlewRate
 /// </summary>
 public sealed record MountCalibration
 {
+    /// <summary>
+    /// The change of declination, in degrees, beyond which the calibration no longer counts. A turn of the right
+    /// ascension axis moves the star in proportion to the cosine of the declination. Within 5 degrees that changes by at
+    /// most a quarter up to declination 70, which recentering corrects by measuring again after each move. Nearer the pole
+    /// it changes faster; there recentering may stop as not converging.
+    /// </summary>
+    public const double MaxDeclinationChange = 5;
+
     /// <summary>Backing store of <see cref="Responses"/>: a read-only wrapper around a private copy.</summary>
     private readonly IReadOnlyDictionary<MountAxis, Point2> responses =
         new System.Collections.ObjectModel.ReadOnlyDictionary<MountAxis, Point2>(new Dictionary<MountAxis, Point2>());
@@ -230,6 +303,29 @@ public sealed record MountCalibration
             : new System.Collections.ObjectModel.ReadOnlyDictionary<MountAxis, double>(new Dictionary<MountAxis, double>(value));
     }
 
+    /// <summary>Where the mount pointed when it was calibrated; null when it did not say.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MountPointing? Pointing { get; init; }
+
+    /// <summary>Whether it was calibrated with pulse guiding rather than axis moves.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsPulseGuided { get; init; }
+
+    /// <summary>Whether the calibration fits the mount as it is now.</summary>
+    /// <param name="now">Where the mount points; null when the mount does not say, and then only the way of moving counts.</param>
+    /// <param name="pulseGuiding">Whether the mount is moved by pulse guiding.</param>
+    /// <returns>The problem, or None. A side of the pier that is unknown, then or now, is not a problem.</returns>
+    public MountCalibrationProblem ProblemAt(MountPointing? now, bool pulseGuiding)
+    {
+        if (pulseGuiding != IsPulseGuided) return MountCalibrationProblem.MoveMethodChanged;
+        if (now is null) return MountCalibrationProblem.None;
+        if (Pointing is not { } then) return MountCalibrationProblem.PointingUnknown;
+        if (now.PierSide != MountPierSide.Unknown && then.PierSide != MountPierSide.Unknown && now.PierSide != then.PierSide)
+            return MountCalibrationProblem.PierSideChanged;
+        return Math.Abs(now.Declination - then.Declination) <= MaxDeclinationChange
+            ? MountCalibrationProblem.None : MountCalibrationProblem.DeclinationChanged;
+    }
+
     /// <summary>
     /// Responses scaled to the current zoom (Swift's <c>responses(zoom:lens:)</c>; renamed because C#
     /// cannot overload a property name).
@@ -279,6 +375,7 @@ public sealed record MountCalibration
     /// <returns>True when all fields are equal and both dictionaries hold the same entries.</returns>
     public bool Equals(MountCalibration? other) =>
         other is not null && Rate == other.Rate && Zoom.Equals(other.Zoom) && Lens == other.Lens && Date == other.Date
+        && Pointing == other.Pointing && IsPulseGuided == other.IsPulseGuided
         && Responses.Count == other.Responses.Count
         && Responses.All(kv => other.Responses.TryGetValue(kv.Key, out var v) && v == kv.Value)
         && Backlash?.Count == other.Backlash?.Count
@@ -425,12 +522,14 @@ public static class RecenterPlanner
     /// <param name="referenceRate">The rate the responses were measured at.</param>
     /// <param name="maxRate">Fastest rate to use (fine pointing near the center wants slow rates). Default 6.</param>
     /// <param name="minPulse">Preferred shortest pulse; shorter moves drop to a slower rate. Default 0.4 s.</param>
-    /// <param name="maxPulse">Longest pulse; bigger moves take several iterations. Default 2.0 s.</param>
+    /// <param name="maxPulse">Longest pulse at the speeds of <see cref="SlewRate"/>, longer on a slower mount; bigger moves take several iterations. Default 2.0 s.</param>
+    /// <param name="speedOf">The mount's real speed for an axis and a rate, arcsec/s, 0 when it cannot; null for the speeds of <see cref="SlewRate"/>.</param>
     /// <returns>Zero, one or two pulses (azimuth first); empty when a response is missing or the axes are parallel.</returns>
     public static IReadOnlyList<MountPulse> Plan(
         Point2 offset, IReadOnlyDictionary<MountAxis, Point2> responses, int referenceRate,
-        int maxRate = 6, double minPulse = 0.4, double maxPulse = 2.0)
+        int maxRate = 6, double minPulse = 0.4, double maxPulse = 2.0, Func<MountAxis, int, double>? speedOf = null)
     {
+        speedOf ??= static (_, rate) => SlewRate.Speed(rate);
         if (!responses.TryGetValue(MountAxis.Azimuth, out var ra) || !responses.TryGetValue(MountAxis.Altitude, out var rb))
             return Array.Empty<MountPulse>();
         double det = Cross(ra, rb);
@@ -438,17 +537,22 @@ public static class RecenterPlanner
         // Solve ra*ta + rb*tb = -offset for seconds at the reference rate.
         var target = offset * -1;
         var times = new[] { (MountAxis.Azimuth, Cross(target, rb) / det), (MountAxis.Altitude, Cross(ra, target) / det) };
-        double refSpeed = SlewRate.Speed(referenceRate);
         var pulses = new List<MountPulse>();
         foreach (var (axis, t) in times)
         {
-            if (!(Math.Abs(t) * refSpeed / SlewRate.Speed(1) >= 0.05)) continue; // < 50 ms at rate 1
-            int chosen = 1;
+            double refSpeed = speedOf(axis, referenceRate);
+            int chosen = 0;
             for (int rate = maxRate; rate >= 1; rate--)
             {
-                if (Math.Abs(t) * refSpeed / SlewRate.Speed(rate) >= minPulse) { chosen = rate; break; }
+                if (!(speedOf(axis, rate) > 0)) continue; // the mount cannot move at this rate
+                chosen = rate;
+                if (Math.Abs(t) * refSpeed / speedOf(axis, rate) >= minPulse) break;
             }
-            double duration = Math.Min(Math.Abs(t) * refSpeed / SlewRate.Speed(chosen), maxPulse);
+            if (chosen == 0) continue;
+            double speed = speedOf(axis, chosen);
+            double duration = Math.Abs(t) * refSpeed / speed;
+            if (!(duration >= 0.05)) continue; // less than 50 ms at the slowest rate
+            duration = Math.Min(duration, maxPulse * SlewRate.Stretch(chosen, speed));
             pulses.Add(new MountPulse(axis, t >= 0 ? MoveDirection.Positive : MoveDirection.Negative, chosen, duration));
         }
         return pulses;
@@ -756,14 +860,32 @@ public sealed record MountState
     /// <summary>The connection state.</summary>
     public MountConnection Connection { get; init; } = MountConnection.Disconnected;
 
-    /// <summary>Simulated mount (drives the simulated star) instead of SkyPortal.</summary>
+    /// <summary>Simulated mount (drives the simulated star) instead of a real one.</summary>
     public bool IsSimulated { get; init; }
 
     /// <summary>What the mount is doing.</summary>
     public MountActivity Activity { get; init; } = MountActivity.Idle;
 
-    /// <summary>Whether a calibration is available.</summary>
+    /// <summary>Whether a calibration is available that fits the mount as it is now.</summary>
     public bool IsCalibrated { get; init; }
+
+    /// <summary>Why the calibration there is no longer fits, so that a new one is needed; None also when there is none.</summary>
+    public MountCalibrationProblem CalibrationProblem { get; init; }
+
+    /// <summary>The mount should follow the stars but says that it does not.</summary>
+    public bool IsTrackingLost { get; init; }
+
+    /// <summary>Whether the mount can move both axes at the speed the app calibrates with, by the method in use.</summary>
+    public bool CanMoveAxes { get; init; } = true;
+
+    /// <summary>The driver cannot move the axes at the speed needed, but it can pulse guide.</summary>
+    public bool OffersPulseGuiding { get; init; }
+
+    /// <summary>The mount is moved by pulse guiding.</summary>
+    public bool UsesPulseGuiding { get; init; }
+
+    /// <summary>The connection was lost while the mount moved, and no stop has been confirmed since.</summary>
+    public bool WasLostWhileMoving { get; init; }
 
     /// <summary>Whether the mount keeps the star centered by itself.</summary>
     public bool KeepCentered { get; init; }
@@ -775,7 +897,7 @@ public sealed record MountState
     public string? Message { get; init; }
 }
 
-/// <summary>One line of the SkyPortal protocol log (diagnostics).</summary>
+/// <summary>One line of the mount's protocol log (diagnostics).</summary>
 public sealed record MountLogEntry
 {
     /// <summary>The kind of a log line (Swift's nested <c>Kind</c>; renamed because C# forbids a property with its nested type's name).</summary>

@@ -78,8 +78,23 @@ public sealed class SessionServices
     /// <summary>The mount's time source.</summary>
     public IMountClock MountClock { get; init; } = new SystemMountClock();
 
-    /// <summary>Makes the controller for a real mount; called for each connect. SkyPortal over Wi-Fi unless changed.</summary>
-    public Func<IMountController> CreateMount { get; init; } = static () => new AuxMount(connector: new WifiConnector().ConnectAsync);
+    /// <summary>Makes the controller for the mount the user picked; called for each connect.</summary>
+    public Func<MountChoice, IMountController> CreateMount { get; init; } = static choice => choice.CreateController();
+
+    /// <summary>
+    /// Lets the user pick an ASCOM mount in ASCOM's own dialog. Given the ProgID picked before, or null; gives the new one,
+    /// or null when cancelled. Fails with <see cref="AscomException"/>.
+    /// </summary>
+    public Func<string?, Task<string?>> PickAscomMount { get; init; } = static current => OperatingSystem.IsWindows()
+        ? ComDevice.ChooseAsync("Telescope", current)
+        : Task.FromException<string?>(new AscomException(AscomErrorKind.Unreachable, Texts.Get("AscomNeedsWindows")));
+
+    /// <summary>
+    /// Lists the Alpaca mounts of a server, or of the whole network when the address is null or blank. Fails with
+    /// <see cref="AscomException"/>.
+    /// </summary>
+    public Func<string?, CancellationToken, Task<IReadOnlyList<MountChoice>>> FindAlpacaMounts { get; init; } =
+        new AlpacaDiscovery(AlpacaDevice.SharedClient).FindMountsAsync;
 
     /// <summary>Sounds and other cues.</summary>
     public required IFeedback Feedback { get; init; }

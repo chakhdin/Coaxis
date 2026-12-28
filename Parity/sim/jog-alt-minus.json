@@ -24,7 +24,7 @@
     {
       "calls" : 0,
       "log" : [
-        "ALT − rate 3"
+        "DEC/ALT − rate 3"
       ],
       "positions" : [
         0,
@@ -58,7 +58,7 @@
     {
       "calls" : 1,
       "log" : [
-        "ALT stop"
+        "DEC/ALT stop"
       ],
       "positions" : [
         0,

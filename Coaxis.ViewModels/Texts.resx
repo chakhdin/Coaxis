@@ -125,7 +125,7 @@
     <value>Moving the Telescope</value>
   </data>
   <data name="HelpMovingTheTelescope1" xml:space="preserve">
-    <value>With a **SkyPortal WiFi module**, the app can move the scope. Set SkyPortal to Direct mode, join this PC to its WiFi, open **Mount**, then tap **Connect**.</value>
+    <value>The app can move a telescope whose mount has an **ASCOM** driver on this PC, or is offered by an **Alpaca** server on your network. Open **Mount**. Tap **Choose ASCOM Mount…** and pick the driver in ASCOM's own window, or tap **Find Alpaca Mounts**; type the server's address first when the search doesn't find it. Then tap **Connect**. At night the app turns sidereal tracking on. It moves the mount only while you hold an arrow, or when you ask it to calibrate, recenter or keep the star centered.</value>
   </data>
   <data name="HelpMovingTheTelescope2" xml:space="preserve">
     <value>Hold an arrow, on the image or in the Mount panel, to move the scope; let go to stop. On the keyboard, hold an arrow key to move, press Space to stop and R to recenter. **Calibrate Mount** moves each axis briefly to learn which way the star moves, so afterwards each arrow moves the star that way on screen, and **Recenter** brings the star back to the middle.</value>
@@ -134,13 +134,13 @@
     <value>If recentering takes many small moves, or stops with **Recentering is not converging**, the mount's gears may have a lot of backlash: slack that the motor turns through after each change of direction before the scope follows. Turn on **Compensate for Backlash** in Settings, then calibrate the mount again with the star in view. The app measures the slack of each axis, shows it when calibration ends, and makes up for it when it recenters or searches for the star. The arrows work as before.</value>
   </data>
   <data name="HelpMovingTheTelescope4" xml:space="preserve">
-    <value>**Keep Centered** recenters automatically when the star drifts, which helps when the mount isn't tracking. If the PC goes to sleep, the app stops the mount first and turns Keep Centered off.</value>
+    <value>**Keep Centered** recenters automatically when the star drifts, for example because the polar alignment is not perfect. If the PC goes to sleep, the app stops the mount first and turns Keep Centered off.</value>
   </data>
   <data name="HelpMovingTheTelescope5" xml:space="preserve">
     <value>If the star drifts out of view by an edge, Keep Centered waits a few seconds, then looks for it: first just past that edge, then in widening squares around it. **Recenter** does the same when the star isn't in view. If it isn't found nearby, the scope goes back to where it started. A star that disappears from the middle of the view is more likely hidden by a cloud or a hand, so the app doesn't go looking for it.</value>
   </data>
   <data name="HelpMovingTheTelescope6" xml:space="preserve">
-    <value>**Find a Star to Collimate On** in the Mount panel lists bright single stars that are up now, between the lowest and highest altitudes you set (20° and 70° to start), from this PC's location and clock, which are shown at the bottom. To let the app point the telescope, first sync: put one of the stars in the camera's view (the hand control's GOTO is quickest) and tap **Sync**. Then tap **Go** on any star. The mount slews, and if it is calibrated, recenters or searches for the star. Sync on a second star in another part of the sky to confirm which way each motor turns. Slewing assumes the telescope is aligned and level; stay with it while it moves. It is off while the Sun is up.</value>
+    <value>**Find a Star to Collimate On** in the Mount panel lists bright single stars that are up now, between the lowest and highest altitudes you set (20° and 70° to start), from this PC's location and clock, which are shown at the bottom. Point the telescope at one with the mount's own software or hand control.</value>
   </data>
   <data name="HelpMovingTheTelescope7" xml:space="preserve">
     <value>If a command fails, the **Protocol Log** in the Mount panel shows what was sent and received.</value>
@@ -158,7 +158,7 @@
     <value>Switch with the moon or sun button beside **Coarse** and **Fine**, or in Settings. The app starts in Day mode the first time, and then remembers your choice.</value>
   </data>
   <data name="HelpDayModeAndArtificialStars4" xml:space="preserve">
-    <value>For a real star, switch to Night before connecting the mount, so that its tracking stays on. If Day mode turned tracking off, turn it back on at the hand control.</value>
+    <value>Switch back to Night for a real star. The app then turns the mount's sidereal tracking on again.</value>
   </data>
   <data name="HelpRecordingFrames" xml:space="preserve">
     <value>Recording Frames</value>
@@ -434,14 +434,10 @@
     <value>Recenter While Collimating puts the star back in the middle before each screw-calibration measurement and whenever it wanders off center while you adjust the screws (an off-center star shows coma that skews the reading). Calibrating moves each axis briefly and watches the star, so start with the star in view. Recalibrate after changing zoom a lot, the lens, or how the camera sits on the telescope.</value>
   </data>
   <data name="MountNoteStars" xml:space="preserve">
-    <value>Suggests bright stars that are up now and, once the mount is synced on one, slews to them.</value>
+    <value>Suggests bright stars that are up now. Point the telescope at one with the mount's own software or hand control.</value>
   </data>
   <data name="MountLogTitle" xml:space="preserve">
     <value>{0} messages</value>
-  </data>
-  <data name="MountMotors" xml:space="preserve">
-    <value>Motors {0}</value>
-    <comment>{0} is MountMotorVersions in Coaxis.Core.</comment>
   </data>
   <data name="MountActivityCalibrating" xml:space="preserve">
     <value>Calibrating: {0}</value>
@@ -468,7 +464,7 @@
     <value>The simulated mount moves the simulated star.</value>
   </data>
   <data name="MountHintConnect" xml:space="preserve">
-    <value>Join this PC to the SkyPortal WiFi (Direct mode). SkyPortal accepts one device.</value>
+    <value>Pick your mount once; the app remembers it. Older 32-bit ASCOM drivers work through ASCOM Device Hub.</value>
   </data>
   <data name="MountCancel" xml:space="preserve">
     <value>Cancel</value>
@@ -486,7 +482,7 @@
     <value>Hold an arrow to move the star that way on screen.</value>
   </data>
   <data name="MountMoveHintUncalibrated" xml:space="preserve">
-    <value>Before the mount is calibrated, left/right drive azimuth and up/down drive altitude.</value>
+    <value>Before the mount is calibrated, left/right drive the RA/azimuth axis and up/down the Dec/altitude axis.</value>
   </data>
   <data name="MountStop" xml:space="preserve">
     <value>Stop</value>
@@ -504,7 +500,7 @@
     <value>Simulated mount</value>
   </data>
   <data name="MountConnected" xml:space="preserve">
-    <value>SkyPortal connected</value>
+    <value>Mount connected</value>
   </data>
   <data name="MountConnectionFailed" xml:space="preserve">
     <value>Connection failed</value>
@@ -566,17 +562,11 @@
   <data name="SettingsCalibrateScrews" xml:space="preserve">
     <value>Calibrate Screws</value>
   </data>
-  <data name="StarsNoteSafety" xml:space="preserve">
-    <value>Slewing assumes your telescope is aligned with the hand control, standing level, and free to move. Check nothing (cables, the tripod, people) is in its way, and stay with it while it moves: tap Stop to halt it.</value>
-  </data>
   <data name="StarsNoteAltitude" xml:space="preserve">
-    <value>Only stars between these heights above the horizon are suggested or slewed to. Low stars shimmer in thicker air; overhead, an alt-az mount turns awkwardly.</value>
-  </data>
-  <data name="StarsNoteSync" xml:space="preserve">
-    <value>The mount's motors don't know where they point, and the hand control's alignment can't be read over WiFi. To sync, put one of these stars in the camera's view (the hand control's GOTO is quickest) and tap Sync on it. A second sync in another part of the sky confirms which way each motor turns.</value>
+    <value>Only stars between these heights above the horizon are suggested. Low stars shimmer in thicker air; overhead, an alt-az mount turns awkwardly.</value>
   </data>
   <data name="StarsNoteLocation" xml:space="preserve">
-    <value>Star positions, and the check that the Sun is down, come from this PC's location, clock and time zone. If one of them is wrong, correct it in Windows before you slew.</value>
+    <value>Star positions come from this PC's location, clock and time zone. If one of them is wrong, correct it in Windows.</value>
   </data>
   <data name="StarsSyncedOn" xml:space="preserve">
     <value>Synced on {0}.</value>
@@ -728,7 +718,49 @@
   <data name="UnreadBoth" xml:space="preserve">
     <value>Your telescope profiles and settings could not be read, so changes will not be saved. Close other copies of the app and start it again.</value>
   </data>
-  <data name="NoWifi" xml:space="preserve">
-    <value>Wi-Fi is off or not connected. Join the SkyPortal WiFi, then connect again.</value>
+  <data name="HelpMovingTheTelescope8" xml:space="preserve">
+    <value>A mount calibration fits one part of the sky. When the mount changes to the other side of its pier, or its declination changes by more than 5°, the app asks for a new one, and until then it doesn't move the star by itself. The same goes for a calibration made with another mount.</value>
+  </data>
+  <data name="HelpMovingTheTelescope9" xml:space="preserve">
+    <value>Some drivers can't turn the axes at the speed the app needs. The Mount panel then says so, and offers **Use Pulse Guiding** if the driver supports it: the mount moves in many tiny steps, which is slow but works for a star that is already in view.</value>
+  </data>
+  <data name="HelpMovingTheTelescope10" xml:space="preserve">
+    <value>This app is a 64-bit program and can't load older 32-bit ASCOM drivers directly. If yours is one, choose **ASCOM Device Hub** as the mount, and select the driver in Device Hub's own setup.</value>
+  </data>
+  <data name="HelpMovingTheTelescope11" xml:space="preserve">
+    <value>If the connection drops, the app stops recentering, shows why, and tries to connect again. When it dropped during a move the mount may still be moving, so the app gives no screw instructions until it has stopped the mount.</value>
+  </data>
+  <data name="AscomNeedsWindows" xml:space="preserve">
+    <value>ASCOM drivers need Windows.</value>
+  </data>
+  <data name="MountChosen" xml:space="preserve">
+    <value>Mount: {0}</value>
+    <comment>{0} is the name of the mount or of its driver.</comment>
+  </data>
+  <data name="MountNoneChosen" xml:space="preserve">
+    <value>No mount chosen yet</value>
+  </data>
+  <data name="MountSearching" xml:space="preserve">
+    <value>Looking for Alpaca mounts…</value>
+  </data>
+  <data name="MountNoneFound" xml:space="preserve">
+    <value>No Alpaca mount found. Check that its server is running, or type the server's address.</value>
+  </data>
+  <data name="MountLost" xml:space="preserve">
+    <value>The connection to the mount was lost. {0}</value>
+    <comment>{0} is one or two whole sentences: the reason and the attempt to connect again.</comment>
+  </data>
+  <data name="MountLostMoving" xml:space="preserve">
+    <value>The connection was lost while the mount moved, so it may still be moving. {0}</value>
+    <comment>{0} is one or two whole sentences: the reason and the attempt to connect again.</comment>
+  </data>
+  <data name="MountOffersPulses" xml:space="preserve">
+    <value>The mount can't move at the speed needed. Turn on Use Pulse Guiding in the Mount panel.</value>
+  </data>
+  <data name="MountCannotMove" xml:space="preserve">
+    <value>The driver can neither move the mount at the speed needed nor pulse guide.</value>
+  </data>
+  <data name="MountNotTracking" xml:space="preserve">
+    <value>The mount is not tracking the stars.</value>
   </data>
 </root>

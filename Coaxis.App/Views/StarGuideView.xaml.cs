@@ -1,15 +1,13 @@
 // Coaxis.App/Views/StarGuideView.xaml.cs
 // Purpose:
-//   Bright stars to collimate on, and slewing to them.
+//   Bright stars to collimate on.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
 using Coaxis.ViewModels;
 using Coaxis.ViewModels.Panels;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Windows.System;
 
 namespace Coaxis.App.Views;
 
@@ -26,13 +24,6 @@ public sealed partial class StarGuideView : UserControl
         Highest.Changed += value => Guide.MaxAltitude = value;
         Guide.PropertyChanged += (_, _) => Update();
         Update();
-        // Space stops the scope here as it does in the window.
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key != VirtualKey.Space || !Guide.IsSlewing) return;
-            Guide.StopCommand.Execute(null);
-            e.Handled = true;
-        };
     }
 
     /// <summary>What the guide shows.</summary>
@@ -49,26 +40,4 @@ public sealed partial class StarGuideView : UserControl
     /// <param name="sender">The element.</param>
     /// <param name="e">Unused.</param>
     private void OnNoteLoaded(object sender, RoutedEventArgs e) => Show.RowText(sender, (((FrameworkElement)sender).DataContext as StarRow)?.Note);
-
-    /// <summary>A star's Sync button is on screen.</summary>
-    /// <param name="sender">The button.</param>
-    /// <param name="e">Unused.</param>
-    private void OnSyncLoaded(object sender, RoutedEventArgs e) => Use((Button)sender, Guide.SyncCommand, star => Texts.Format("StarsSyncOn", star));
-
-    /// <summary>A star's Go button is on screen.</summary>
-    /// <param name="sender">The button.</param>
-    /// <param name="e">Unused.</param>
-    private void OnGoLoaded(object sender, RoutedEventArgs e) => Use((Button)sender, Guide.GoCommand, star => Texts.Format("StarsSlewTo", star));
-
-    /// <summary>Connects a button of a star.</summary>
-    /// <param name="button">The button.</param>
-    /// <param name="command">What it does.</param>
-    /// <param name="spoken">What a screen reader says, given the star's name.</param>
-    private static void Use(Button button, System.Windows.Input.ICommand command, Func<string, string> spoken)
-    {
-        if (button.DataContext is not StarRow star) return;
-        button.CommandParameter = star.Name;
-        button.Command = command;
-        AutomationProperties.SetName(button, spoken(star.Name));
-    }
 }

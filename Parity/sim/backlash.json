@@ -25,7 +25,7 @@
     {
       "calls" : 0,
       "log" : [
-        "AZ + rate 3"
+        "RA/AZ + rate 3"
       ],
       "positions" : [
         0,
@@ -90,7 +90,7 @@
     {
       "calls" : 1,
       "log" : [
-        "AZ − rate 3"
+        "RA/AZ − rate 3"
       ],
       "positions" : [
         0.000462962962962963,
@@ -124,7 +124,7 @@
     {
       "calls" : 1,
       "log" : [
-        "AZ stop"
+        "RA/AZ stop"
       ],
       "positions" : [
         0.0002777777777777778,
@@ -144,7 +144,7 @@
     {
       "calls" : 1,
       "log" : [
-        "ALT goto 0.0010"
+        "DEC/ALT goto 0.0010"
       ],
       "positions" : [
         0.0002777777777777778,
@@ -177,7 +177,7 @@
     {
       "calls" : 2,
       "log" : [
-        "AZ − rate 3"
+        "RA/AZ − rate 3"
       ],
       "positions" : [
         0.0002777777777777778,

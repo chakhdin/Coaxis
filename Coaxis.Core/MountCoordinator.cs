@@ -33,8 +33,8 @@ public record struct StarFix(Point2 Offset, int FrameWidth, int FrameHeight)
 /// <para>
 /// Safety: every timed move ends with an explicit stop (also when cancelled), jogs stop by themselves unless
 /// refreshed (dead-man), and <see cref="Stop"/>/<see cref="DisconnectAsync"/> stop both axes. If the
-/// connection drops by itself (WiFi lost, SkyPortal restarted, or it stops answering the heartbeat), the
-/// coordinator reconnects with backoff and restores tracking-off and keep-centered.
+/// connection drops by itself (cable or network lost, driver closed, or it stops answering the heartbeat), the
+/// coordinator reconnects with backoff and restores tracking on or off and keep-centered.
 /// </para>
 /// <para>
 /// Threading contract (stands in for Swift's <c>@MainActor</c>): all coordinator state is touched on ONE
@@ -130,7 +130,7 @@ public sealed partial class MountCoordinator
         /// <summary>A slew to a star gives up (and stops) after this long, seconds; more than 0. Default 180.</summary>
         public double SlewTimeout { get; init; } = 180;
 
-        /// <summary>Seconds between heartbeat pings while idle (detects a silent WiFi drop); more than 0, or null for none. Default 3.</summary>
+        /// <summary>Seconds between heartbeats while idle (they detect a silent drop and a mount that was pointed elsewhere); more than 0, or null for none. Default 3.</summary>
         public double? Heartbeat { get; init; } = 3;
 
         /// <summary>Missed heartbeats in a row that count as a lost connection; 1 or more. Default 2.</summary>
@@ -226,6 +226,15 @@ public sealed partial class MountCoordinator
 
     /// <summary>Whether the message shown is <see cref="LeftMoving"/> or <see cref="MayBeMoving"/>; kept by <see cref="Mutate"/>.</summary>
     private bool showsMovingWarning;
+
+    /// <summary>Whether the message shown says that tracking was turned off; <see cref="Mutate"/> clears it with the message.</summary>
+    private bool showsTrackingOff;
+
+    /// <summary>What the mount last said about itself; null when not connected or not known.</summary>
+    private MountReading? reading;
+
+    /// <summary>The user chose pulse guiding; used only when the driver offers nothing better.</summary>
+    private bool wantsPulseGuiding;
 
     /// <summary>
     /// Day mode asked for tracking off: redone after a reconnect. Follows the current observing mode through
@@ -384,13 +393,27 @@ public sealed partial class MountCoordinator
     });
 
     /// <summary>
-    /// Follows the observing mode: day mode (fixed artificial star) turns the mount's tracking off; night mode stops
-    /// asking for that. The wish is kept and redone after a reconnect. Tracking cannot be turned back on from here
-    /// (night mode leaves it as the mount has it).
+    /// Follows the observing mode: day mode (fixed artificial star) turns the mount's tracking off, night mode turns
+    /// sidereal tracking on. The wish is kept and redone after a reconnect.
     /// </summary>
     /// <param name="enabled">False for day mode, true for night mode.</param>
     /// <returns>A task that completes when done; it never faults.</returns>
     public Task SetTrackingAsync(bool enabled) => OnScheduler(() => SetTrackingCoreAsync(enabled));
+
+    /// <summary>
+    /// Chooses pulse guiding for a mount whose driver cannot move its axes at the speed needed. The wish is kept for later
+    /// connections; it changes nothing for a mount that does not need it or cannot pulse guide. Stops what is running.
+    /// </summary>
+    /// <param name="enabled">Whether to pulse guide.</param>
+    /// <returns>A task that completes when applied; it faults only when the optics delegate throws.</returns>
+    public Task SetPulseGuiding(bool enabled) => OnScheduler(async () =>
+    {
+        if (enabled == wantsPulseGuiding) return;
+        wantsPulseGuiding = enabled;
+        if (controller is not { } c || !state.Connection.IsConnected) return;
+        await StopCore();
+        if (ReferenceEquals(controller, c) && state.Connection.IsConnected) ChooseMoveMethod(c);
+    });
 
     /// <summary>Reads the axis positions into the log (protocol check).</summary>
     /// <returns>A task that completes when the line is logged; it never faults.</returns>
@@ -412,6 +435,8 @@ public sealed partial class MountCoordinator
         Mutate(s => s with { Connection = MountConnection.Connecting });
         Mutate(s => s with { Message = null });
         wantsTrackingOff = stopTracking;
+        reading = null;
+        RefreshCalibrationStateCore(); // another mount says nothing about where this one points
         ResetGears(); // the hand control may have moved the mount
         // The streams live as long as this controller, across reconnections.
         var streams = new CancellationTokenSource();
@@ -423,6 +448,7 @@ public sealed partial class MountCoordinator
             lostWhileConnecting = null;
             string description = await c.ConnectAsync(CancellationToken.None);
             if (!ReferenceEquals(controller, c) || session != mine) return;
+            ChooseMoveMethod(c);
             Mutate(s => s with { Connection = MountConnection.Connected(description) });
             if (ReplayLostWhileConnecting(c)) return;
             if (IsStopOwed)
@@ -430,8 +456,10 @@ public sealed partial class MountCoordinator
                 await SafeStopAllAsync(c); // left moving when the link was lost
                 if (!ReferenceEquals(controller, c) || session != mine || !state.Connection.IsConnected) return;
             }
-            if (stopTracking) await SetTrackingCoreAsync(false);
+            await SetTrackingCoreAsync(!wantsTrackingOff);
             if (!ReferenceEquals(controller, c) || session != mine) return;
+            await TryReadAsync(c);
+            if (!ReferenceEquals(controller, c) || session != mine || !state.Connection.IsConnected) return;
             if (IsStopOwed) Mutate(s => s with { Message = MayBeMoving }, warnsOfMoving: true);
             StartHeartbeat(c);
         }
@@ -439,10 +467,11 @@ public sealed partial class MountCoordinator
         {
             if (!ReferenceEquals(controller, c) || session != mine) return;
             Mutate(s => s with { Connection = MountConnection.Failed(e.Message) });
+            ForgetReading();
             WarnIfLeftMoving();
             controller = null;
             StopConnectionTasks();
-            // A connect can fail with the socket still open (AUX version timeout): always disconnect.
+            // A connect can fail with the link still open: always disconnect.
             await SafeDisconnectAsync(c);
         }
     }
@@ -481,12 +510,70 @@ public sealed partial class MountCoordinator
             if (controller is not null) return; // a newer connect owns the state
             Mutate(s => s with { Connection = MountConnection.Disconnected });
             Mutate(s => s with { Activity = MountActivity.Idle });
+            ForgetReading();
             WarnIfLeftMoving();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             // Unreachable in practice; guard so that the teardown task never faults.
         }
+    }
+
+    /// <summary>Sees how the mount can be moved: by axis moves, or by guide pulses when the user chose them.</summary>
+    /// <param name="c">The connected controller.</param>
+    private void ChooseMoveMethod(IMountController c)
+    {
+        c.UsesPulseGuiding = false;
+        bool movesAxes = MovesAxes(c), offers = !movesAxes && c.CanPulseGuide;
+        c.UsesPulseGuiding = offers && wantsPulseGuiding;
+        ResetGears();
+        Mutate(s => s with { OffersPulseGuiding = offers, UsesPulseGuiding = c.UsesPulseGuiding, CanMoveAxes = movesAxes || MovesAxes(c) });
+        RefreshCalibrationStateCore();
+    }
+
+    /// <summary>Whether a mount moves both axes at the speed the app calibrates with.</summary>
+    /// <param name="c">The connected controller.</param>
+    /// <returns>True when it does.</returns>
+    private bool MovesAxes(IMountController c) => AllAxes.All(axis => c.Speed(axis, tuning.CalibrationRate) > 0);
+
+    /// <summary>
+    /// Asks the mount where it points and whether it tracks, and judges the calibration by the answer. Turns
+    /// keep-centered off when the calibration no longer fits or the tracking has stopped.
+    /// </summary>
+    /// <param name="c">The controller.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="MountException">When the mount does not answer.</exception>
+    private async Task ReadMountAsync(IMountController c)
+    {
+        MountReading now = await c.ReadAsync(CancellationToken.None);
+        if (!ReferenceEquals(controller, c) || !state.Connection.IsConnected) return;
+        reading = now;
+        Mutate(s => s with { IsTrackingLost = !wantsTrackingOff && !now.IsTracking });
+        RefreshCalibrationStateCore();
+        if (state.KeepCentered && (state.IsTrackingLost || state.CalibrationProblem != MountCalibrationProblem.None)) SetKeepCenteredCore(false);
+    }
+
+    /// <summary>Reads the mount as <see cref="ReadMountAsync"/> does, after connecting. A failure is left to the heartbeat.</summary>
+    /// <param name="c">The controller.</param>
+    /// <returns>A task that never faults.</returns>
+    private async Task TryReadAsync(IMountController c)
+    {
+        try { await ReadMountAsync(c); }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            // Recentering reads it again before it moves, and then reports the failure.
+        }
+    }
+
+    /// <summary>Forgets what a mount said that is no longer connected.</summary>
+    private void ForgetReading()
+    {
+        reading = null;
+        Mutate(s => s with
+        {
+            IsTrackingLost = false, CanMoveAxes = true, OffersPulseGuiding = false, UsesPulseGuiding = false, WasLostWhileMoving = false,
+        });
+        RefreshCalibrationStateCore();
     }
 
     /// <summary>Cancels the stream readers, the heartbeat and the reconnect loop.</summary>
@@ -543,15 +630,16 @@ public sealed partial class MountCoordinator
     {
         wantsTrackingOff = !enabled;
         IMountController? c = controller;
-        if (c is null || enabled || !state.Connection.IsConnected) return;
+        if (c is null || !state.Connection.IsConnected) return;
         try
         {
-            await c.StopTrackingAsync(CancellationToken.None);
-            Mutate(s => s with { Message = Texts.Get("TrackingOff") });
+            await c.SetTrackingAsync(enabled, CancellationToken.None);
+            Mutate(s => s with { IsTrackingLost = false, Message = !enabled ? Texts.Get("TrackingOff") : showsTrackingOff ? null : s.Message });
+            showsTrackingOff = !enabled;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Mutate(s => s with { Message = Texts.Format("TrackingOffFailed", e.Message) });
+            Mutate(s => s with { Message = enabled ? Texts.Format("TrackingOnFailed", e.Message) : Texts.Format("TrackingOffFailed", e.Message) });
         }
     }
 
@@ -586,7 +674,10 @@ public sealed partial class MountCoordinator
 
     #region Reconnection
 
-    /// <summary>Pings the mount while idle; repeated failures count as a lost connection. Replaces any running heartbeat.</summary>
+    /// <summary>
+    /// Pings and reads the mount while idle; repeated failures count as a lost connection, and a mount that was pointed
+    /// elsewhere loses its calibration. Replaces any running heartbeat.
+    /// </summary>
     /// <param name="c">The connected controller.</param>
     private void StartHeartbeat(IMountController c)
     {
@@ -628,6 +719,7 @@ public sealed partial class MountCoordinator
                 try
                 {
                     await c.PingAsync(CancellationToken.None);
+                    if (state.Activity.Kind == MountActivityKind.Idle) await ReadMountAsync(c);
                     missed = 0;
                 }
                 catch (Exception e) when (e is not OutOfMemoryException)
@@ -666,6 +758,7 @@ public sealed partial class MountCoordinator
         if (!state.Connection.IsConnected) return;
         bool keepCentered = state.KeepCentered;
         if (state.Activity.Kind != MountActivityKind.Idle) stopsOwed.Add(state.IsSimulated);
+        Mutate(s => s with { WasLostWhileMoving = IsStopOwed });
         CancelActivity();
         Cancel(ref jogWatchdogCancel);
         jogMove = null;
@@ -733,6 +826,7 @@ public sealed partial class MountCoordinator
                     lostWhileConnecting = null;
                     string description = await c.ConnectAsync(CancellationToken.None);
                     if (!Owns(c, token)) return;
+                    ChooseMoveMethod(c);
                     Mutate(s => s with { Connection = MountConnection.Connected(description) });
                     Append(new MountLogEntry(0, MountLogEntry.LineKind.Info, attempt == 1 ? Texts.Get("LogReconnectedOne") : Texts.Format("LogReconnected", attempt)));
                     if (ReplayLostWhileConnecting(c)) return; // that drop starts its own reconnect task
@@ -740,9 +834,11 @@ public sealed partial class MountCoordinator
                     // own reconnect task, so this one stops.
                     await SafeStopAllAsync(c); // nothing should be moving after a drop
                     if (!IsCurrent(generation, c, token)) return;
-                    if (wantsTrackingOff) await SetTrackingCoreAsync(false);
+                    await SetTrackingCoreAsync(!wantsTrackingOff);
                     if (!IsCurrent(generation, c, token)) return;
-                    Mutate(s => s with { KeepCentered = keepCentered && s.IsCalibrated });
+                    await TryReadAsync(c);
+                    if (!IsCurrent(generation, c, token)) return;
+                    Mutate(s => s with { KeepCentered = keepCentered && s.IsCalibrated && !s.IsTrackingLost });
                     Mutate(s => s with { Message = IsStopOwed ? MayBeMoving : Texts.Get("MountReconnected") }, warnsOfMoving: IsStopOwed);
                     reconnectCancel = null;
                     StartHeartbeat(c);
@@ -754,6 +850,7 @@ public sealed partial class MountCoordinator
                     if (clock.Now - start >= t.ReconnectFor)
                     {
                         Mutate(s => s with { Connection = MountConnection.Failed(Texts.Format("MountReconnectFailed", reason)) });
+                        ForgetReading();
                         WarnIfLeftMoving();
                         controller = null;
                         StopConnectionTasks();
@@ -861,7 +958,7 @@ public sealed partial class MountCoordinator
     #region Jog
 
     /// <summary>Sets the jog rate (clamped to 1 to 9) and applies it to a running jog.</summary>
-    /// <param name="rate">The hand-control rate; values outside 1 to 9 are clamped.</param>
+    /// <param name="rate">The rate; values outside 1 to 9 are clamped.</param>
     /// <returns>A task that completes when applied; it never faults.</returns>
     public Task SetJogRate(int rate) => OnScheduler(() =>
     {
@@ -883,7 +980,7 @@ public sealed partial class MountCoordinator
     public (MountAxis Axis, MoveDirection Direction) AxisMove(JogDirection direction)
     {
         MountCalibration? c = calibration;
-        if (c is not null && c.IsUsable) return c.AxisMove(direction.Vector());
+        if (c is not null && c.IsUsable && state.CalibrationProblem == MountCalibrationProblem.None) return c.AxisMove(direction.Vector());
         return direction.RawAxisMove();
     }
 
@@ -1065,13 +1162,18 @@ public sealed partial class MountCoordinator
             Mutate(s => s with { Message = Texts.Get("MountCalibrateFirst") });
     }
 
-    /// <summary>Swift's <c>refreshCalibrationState()</c>: calibrated when usable and valid for the current lens.</summary>
+    /// <summary>
+    /// Swift's <c>refreshCalibrationState()</c>: calibrated when usable, valid for the current lens, and fitting the mount
+    /// as it last described itself.
+    /// </summary>
     private void RefreshCalibrationStateCore()
     {
         (double zoom, CameraLens lens) = optics();
         MountCalibration? c = calibration;
-        bool calibrated = c is not null && c.IsUsable && c.ScaledResponses(zoom, lens) is not null;
-        Mutate(s => s with { IsCalibrated = calibrated });
+        MountCalibrationProblem problem = c is null || reading is null ? MountCalibrationProblem.None
+            : c.ProblemAt(reading.Pointing, state.UsesPulseGuiding);
+        bool calibrated = c is not null && c.IsUsable && c.ScaledResponses(zoom, lens) is not null && problem == MountCalibrationProblem.None;
+        Mutate(s => s with { IsCalibrated = calibrated, CalibrationProblem = problem });
     }
 
     #endregion
@@ -1108,6 +1210,7 @@ public sealed partial class MountCoordinator
         MountState old = state;
         MountState next = change(old);
         if (warnsOfMoving || next.Message != old.Message) showsMovingWarning = warnsOfMoving;
+        if (next.Message != old.Message) showsTrackingOff = false;
         if (next == old) return;
         state = next;
         RaiseChange();
@@ -1174,6 +1277,7 @@ public sealed partial class MountCoordinator
             return false;
         }
         stopsOwed.Remove(simulated);
+        Mutate(s => s with { WasLostWhileMoving = false });
         if (showsMovingWarning) Mutate(s => s with { Message = null });
         return true;
     }

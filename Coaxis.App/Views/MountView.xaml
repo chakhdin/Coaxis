@@ -1,6 +1,6 @@
 <!-- Coaxis.App/Views/MountView.xaml -->
 <!-- Purpose: -->
-<!--   Connecting to the mount, moving it and centering the star. -->
+<!--   Picking and connecting the mount, moving it and centering the star. -->
 <!-- Copyright (c) 2026 David Mercer -->
 <!-- SPDX-License-Identifier: MIT -->
 <UserControl
@@ -28,6 +28,18 @@
                     <Button x:Name="ConnectButton" Grid.Column="2" Content="{local:ResourceText Key=MountConnect}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Mount.ConnectCommand}" />
                     <Button x:Name="DisconnectButton" Grid.Column="2" Content="{x:Bind Mount.DisconnectTitle, Mode=OneWay}" Command="{x:Bind Mount.DisconnectCommand}" />
                 </Grid>
+                <StackPanel Spacing="8" Visibility="{x:Bind Mount.CanChoose, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind Mount.ChosenMount, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                    <Button Content="{local:ResourceText Key=MountChooseAscom}" Style="{StaticResource WideButton}" Command="{x:Bind Mount.PickAscomCommand}" />
+                    <TextBox Header="{local:ResourceText Key=MountAlpacaAddress}" MaxLength="200"
+                             Text="{x:Bind Mount.AlpacaAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Content="{local:ResourceText Key=MountFindAlpaca}" Style="{StaticResource WideButton}" Command="{x:Bind Mount.FindAlpacaCommand}" />
+                    <TextBlock local:Show.Text="{x:Bind Mount.ChoiceMessage, Mode=OneWay}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+                    <ComboBox x:Name="Found" Header="{local:ResourceText Key=MountFound}" HorizontalAlignment="Stretch" DisplayMemberPath="Name" SelectionChanged="OnFound" />
+                </StackPanel>
+                <TextBlock local:Show.Text="{x:Bind Mount.Problem, Mode=OneWay}" Style="{StaticResource WarningText}" AutomationProperties.LiveSetting="Polite" />
+                <CheckBox Content="{local:ResourceText Key=MountUsePulseGuiding}" IsChecked="{x:Bind Mount.UsesPulseGuiding, Mode=TwoWay}"
+                          Visibility="{x:Bind Mount.OffersPulseGuiding, Mode=OneWay}" />
                 <TextBlock local:Show.Text="{x:Bind Mount.Message, Mode=OneWay}" Style="{StaticResource BodyText}" AutomationProperties.LiveSetting="Polite" />
                 <Grid Visibility="{x:Bind Mount.IsAutomating, Mode=OneWay}">
                     <TextBlock Text="{x:Bind Mount.Activity, Mode=OneWay}" Style="{StaticResource BodyText}" VerticalAlignment="Center" Margin="0,0,80,0" />

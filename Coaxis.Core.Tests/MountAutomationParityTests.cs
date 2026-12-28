@@ -1,4 +1,4 @@
-// Coaxis.Core.Tests/AuxAutomationParityTests.cs
+// Coaxis.Core.Tests/MountAutomationParityTests.cs
 // Purpose:
 //   Holds the C# MountCoordinator automation to the Swift one with the fixtures in Parity/mount/search
 //   (star search places) and Parity/mount/calibration (scripted calibrations, recenters, searches and
@@ -15,17 +15,17 @@ using Coaxis.Core;
 namespace Coaxis.Core.Tests;
 
 /// <summary>Parity tests for the coordinator automation against the Swift fixtures.</summary>
-public class AuxAutomationParityTests
+public class MountAutomationParityTests
 {
     /// <summary>The mount fixture folder, copied next to the test assembly by the csproj.</summary>
-    private static readonly string AuxDir = Path.Combine(AppContext.BaseDirectory, "Parity", "mount");
+    private static readonly string MountDir = Path.Combine(AppContext.BaseDirectory, "Parity", "mount");
 
     /// <summary>Reads the case ids of a fixture kind.</summary>
     /// <param name="kind">search or calibration.</param>
     /// <returns>The ids in file order.</returns>
     /// <exception cref="InvalidDataException">When the index is malformed.</exception>
     private static List<string> LoadIndex(string kind) =>
-        JsonSerializer.Deserialize<List<string>>(File.ReadAllText(Path.Combine(AuxDir, kind, "index.json")))
+        JsonSerializer.Deserialize<List<string>>(File.ReadAllText(Path.Combine(MountDir, kind, "index.json")))
         ?? throw new InvalidDataException($"mount/{kind}/index.json is empty.");
 
     /// <summary>The search case ids.</summary>
@@ -55,7 +55,7 @@ public class AuxAutomationParityTests
     [MemberData(nameof(SearchIds))]
     public void SearchMatchesSwift(string id)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AuxDir, "search", id + ".json")));
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(MountDir, "search", id + ".json")));
         JsonElement r = doc.RootElement;
         Assert.Equal("search", r.GetProperty("kind").GetString());
         var fix = new StarFix(new Point2(r.GetProperty("offsetX").GetDouble(), r.GetProperty("offsetY").GetDouble()),
@@ -73,7 +73,7 @@ public class AuxAutomationParityTests
         }
     }
 
-    /// <summary>The star with Swift's test noise (the exporter's <c>AuxStarField</c>).</summary>
+    /// <summary>The star with Swift's test noise.</summary>
     private sealed class Field
     {
         /// <summary>Guards the fields below.</summary>
@@ -119,7 +119,7 @@ public class AuxAutomationParityTests
         }
     }
 
-    /// <summary>Records every controller call as the exporter's <c>AuxCommandRecorder</c> formats it, with its virtual time.</summary>
+    /// <summary>Records every controller call as the fixtures write it, with its virtual time.</summary>
     private sealed class Recorder : IMountController
     {
         /// <summary>The real mount.</summary>
@@ -200,10 +200,10 @@ public class AuxAutomationParityTests
         }
 
         /// <inheritdoc/>
-        public Task StopTrackingAsync(CancellationToken cancellationToken)
+        public Task SetTrackingAsync(bool on, CancellationToken cancellationToken)
         {
-            Note("stopTracking");
-            return inner.StopTrackingAsync(cancellationToken);
+            if (!on) Note("stopTracking"); // Swift never turned it on
+            return inner.SetTrackingAsync(on, cancellationToken);
         }
 
         /// <inheritdoc/>
@@ -233,6 +233,18 @@ public class AuxAutomationParityTests
             Note("ping");
             return inner.PingAsync(cancellationToken);
         }
+
+        /// <inheritdoc/>
+        public bool CanPulseGuide => inner.CanPulseGuide;
+
+        /// <inheritdoc/>
+        public bool UsesPulseGuiding { get => inner.UsesPulseGuiding; set => inner.UsesPulseGuiding = value; }
+
+        /// <inheritdoc/>
+        public double Speed(MountAxis axis, int rate) => inner.Speed(axis, rate);
+
+        /// <inheritdoc/>
+        public Task<MountReading> ReadAsync(CancellationToken cancellationToken) => inner.ReadAsync(cancellationToken);
     }
 
     /// <summary>Replays a scripted automation run and compares everything with Swift.</summary>
@@ -243,7 +255,7 @@ public class AuxAutomationParityTests
     [MemberData(nameof(CalibrationIds))]
     public async Task CalibrationMatchesSwift(string id)
     {
-        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(AuxDir, "calibration", id + ".json")));
+        using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(MountDir, "calibration", id + ".json")));
         JsonElement r = doc.RootElement;
         Assert.Equal("calibration", r.GetProperty("kind").GetString());
         var clock = new VirtualMountClock();

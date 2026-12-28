@@ -161,8 +161,8 @@ public class MountCoordinatorTests
         /// <summary>When true, StopAsync throws.</summary>
         public volatile bool FailStops;
 
-        /// <summary>When true, StopTrackingAsync throws a timeout.</summary>
-        public volatile bool FailStopTracking;
+        /// <summary>When true, SetTrackingAsync throws a timeout.</summary>
+        public volatile bool FailTracking;
 
         /// <summary>When true, PositionsAsync throws a timeout.</summary>
         public volatile bool FailPositions;
@@ -310,11 +310,11 @@ public class MountCoordinatorTests
         }
 
         /// <inheritdoc/>
-        public async Task StopTrackingAsync(CancellationToken cancellationToken)
+        public async Task SetTrackingAsync(bool on, CancellationToken cancellationToken)
         {
-            Note("StopTrackingAsync");
-            if (FailStopTracking) throw MountException.Timeout("tracking");
-            await inner.StopTrackingAsync(cancellationToken).ConfigureAwait(false);
+            Note(on ? "TrackingOn" : "TrackingOff");
+            if (FailTracking) throw MountException.Timeout("tracking");
+            await inner.SetTrackingAsync(on, cancellationToken).ConfigureAwait(false);
         }
 
         /// <inheritdoc/>
@@ -348,6 +348,18 @@ public class MountCoordinatorTests
             Note("PingAsync");
             return inner.PingAsync(cancellationToken);
         }
+
+        /// <inheritdoc/>
+        public bool CanPulseGuide => inner.CanPulseGuide;
+
+        /// <inheritdoc/>
+        public bool UsesPulseGuiding { get => inner.UsesPulseGuiding; set => inner.UsesPulseGuiding = value; }
+
+        /// <inheritdoc/>
+        public double Speed(MountAxis axis, int rate) => inner.Speed(axis, rate);
+
+        /// <inheritdoc/>
+        public Task<MountReading> ReadAsync(CancellationToken cancellationToken) => inner.ReadAsync(cancellationToken);
     }
 
     /// <summary>A controller that throws on every call, even the ones documented never to throw.</summary>
@@ -403,7 +415,7 @@ public class MountCoordinatorTests
         }
 
         /// <inheritdoc/>
-        public Task StopTrackingAsync(CancellationToken cancellationToken) => throw Boom();
+        public Task SetTrackingAsync(bool on, CancellationToken cancellationToken) => throw Boom();
 
         /// <inheritdoc/>
         public Task<IReadOnlyDictionary<MountAxis, double>> PositionsAsync(CancellationToken cancellationToken) => throw Boom();
@@ -416,6 +428,18 @@ public class MountCoordinatorTests
 
         /// <inheritdoc/>
         public Task PingAsync(CancellationToken cancellationToken) => throw Boom();
+
+        /// <inheritdoc/>
+        public bool CanPulseGuide => throw Boom();
+
+        /// <inheritdoc/>
+        public bool UsesPulseGuiding { get => throw Boom(); set => throw Boom(); }
+
+        /// <inheritdoc/>
+        public double Speed(MountAxis axis, int rate) => throw Boom();
+
+        /// <inheritdoc/>
+        public Task<MountReading> ReadAsync(CancellationToken cancellationToken) => throw Boom();
     }
 
     /// <summary>A clock that counts sleeps asked for with a NaN, infinite or negative time (a bad pulse).</summary>
@@ -764,7 +788,7 @@ public class MountCoordinatorTests
         await using var rig = new Rig();
         MountCoordinator c = rig.Coordinator;
         // How often tracking was turned off.
-        int TrackingOff() => rig.Controller.Calls("StopTrackingAsync");
+        int TrackingOff() => rig.Controller.Calls("TrackingOff");
         // How often the log says that a connection was made again.
         int Reconnects() => rig.LogPrefixCount("Reconnected after");
         // Connected in day mode, then switched to night: a reconnect must leave tracking alone.
@@ -820,7 +844,7 @@ public class MountCoordinatorTests
         // test looks and push the drop line out of the 200-line log: catch it as it is appended (OnChange runs
         // synchronously inside the append) instead of searching the log afterwards.
         // The log line that reports the lost connection.
-        const string dropLine = "Connection lost: SkyPortal stopped answering. Reconnecting\u2026";
+        const string dropLine = "Connection lost: The mount stopped answering. Reconnecting\u2026";
         var dropIds = new HashSet<int>(); // ids, since later changes also see the line as the newest
         c.OnChange += () =>
         {
@@ -835,7 +859,7 @@ public class MountCoordinatorTests
         {
             lock (dropIds) return dropIds.Count;
         }
-        rig.Mount.SetAnswering(false); // WiFi gone without the socket closing
+        rig.Mount.SetAnswering(false); // the link is gone, but nothing says so
         await WaitFor("the heartbeat to notice", () => c.State.Connection.Kind == MountConnectionKind.Reconnecting, rig.Clock);
         await WaitFor("the drop line", () => DropLines() > 0, rig.Clock);
         Assert.Equal(1, DropLines());
@@ -907,9 +931,9 @@ public class MountCoordinatorTests
         MountCoordinator c = rig.Coordinator;
         rig.Mount.FailNextConnects(1);
         await rig.Connect(stopTracking: true);
-        Assert.Equal(MountConnection.Failed("Could not connect to SkyPortal: simulated failure"), c.State.Connection);
+        Assert.Equal(MountConnection.Failed("Could not connect to the mount: simulated failure"), c.State.Connection);
         Assert.Equal(1, rig.Controller.Calls("DisconnectAsync"));
-        Assert.Equal(0, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(0, rig.Controller.Calls("TrackingOff"));
         // Not connected: a jog does nothing.
         await c.Jog(JogDirection.Right);
         Assert.Equal(MountActivity.Idle, c.State.Activity);
@@ -928,7 +952,7 @@ public class MountCoordinatorTests
         await using var rig = new Rig();
         MountCoordinator c = rig.Coordinator;
         await rig.Connect(stopTracking: true);
-        Assert.Equal(1, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(1, rig.Controller.Calls("TrackingOff"));
         int fired = 0;
         rig.Controller.OnStopAll = () => Interlocked.Exchange(ref fired, 1) != 0 ? Task.CompletedTask : DropAgainAndWait(rig);
         await rig.Mount.SimulateConnectionLossAsync();
@@ -938,7 +962,7 @@ public class MountCoordinatorTests
         Assert.True(c.State.Connection.IsConnected);
         await Settle(rig.Clock);
         // Once at connect, once by the newer reconnect; the stale reconnect stopped at its guard.
-        Assert.Equal(2, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(2, rig.Controller.Calls("TrackingOff"));
         await c.DisconnectAsync();
     }
 
@@ -1056,7 +1080,7 @@ public class MountCoordinatorTests
         Assert.True(c.State.Connection.IsConnected);
         Assert.True(connects + 1 == rig.Controller.Calls("ConnectAsync:done"), string.Join(",", rig.Controller.Order));
         Assert.Equal(connects, rig.Controller.Calls("DisconnectAsync"));
-        Assert.Equal(2, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(2, rig.Controller.Calls("TrackingOff"));
         // Every mount log line reaches the coordinator log exactly once.
         await WaitFor("the mount's log lines", () => rig.LogCount("Simulated mount connected") == connects + 1, rig.Clock);
         await Settle(rig.Clock, 10);
@@ -1106,14 +1130,14 @@ public class MountCoordinatorTests
         MountCoordinator c = rig.Coordinator;
         await rig.Connect();
         await c.SetTrackingAsync(true);
-        Assert.Equal(0, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(0, rig.Controller.Calls("TrackingOff"));
         await c.SetTrackingAsync(false);
-        Assert.Equal(1, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(1, rig.Controller.Calls("TrackingOff"));
         Assert.Equal("Tracking off for the artificial star. If the scope still drifts, turn tracking off on the hand control.", c.State.Message);
         await c.DisconnectAsync();
         // Disconnected: the wish is kept but nothing is sent.
         await c.SetTrackingAsync(false);
-        Assert.Equal(1, rig.Controller.Calls("StopTrackingAsync"));
+        Assert.Equal(1, rig.Controller.Calls("TrackingOff"));
     }
 
     /// <summary>A failing StopTracking sets Swift's message.</summary>
@@ -1123,7 +1147,7 @@ public class MountCoordinatorTests
         await using var rig = new Rig();
         MountCoordinator c = rig.Coordinator;
         await rig.Connect();
-        rig.Controller.FailStopTracking = true;
+        rig.Controller.FailTracking = true;
         await c.SetTrackingAsync(false);
         Assert.Equal("Could not turn tracking off: The mount did not answer (tracking).", c.State.Message);
         await c.DisconnectAsync();
@@ -1138,7 +1162,7 @@ public class MountCoordinatorTests
         await rig.Connect();
         await c.ProbeAsync();
         MountLogEntry line = c.Log.Single(e => e.Text.StartsWith("Position:", StringComparison.Ordinal));
-        Assert.Equal("Position: ALT 0.0000\u00b0, AZ 0.0000\u00b0", line.Text);
+        Assert.Equal("Position: DEC/ALT 0.0000\u00b0, RA/AZ 0.0000\u00b0", line.Text);
         Assert.Equal(MountLogEntry.LineKind.Info, line.Kind);
         rig.Controller.FailPositions = true;
         await c.ProbeAsync();
@@ -1923,7 +1947,7 @@ public class MountCoordinatorTests
         await rig.Connect();
         await c.Calibrate();
         await WaitFor("the calibration to end", () => !c.IsAutomating);
-        Assert.Equal("The star did not move when the azimuth motor ran. Is the mount powered and the clutch locked?", c.State.Message);
+        Assert.Equal("The star did not move when the RA/azimuth motor ran. Is the mount powered and the clutch locked?", c.State.Message);
         Assert.Equal(3, rig.Controller.Calls("MoveAsync"));
         await rig.AssertStill();
     }
@@ -2495,7 +2519,7 @@ public class MountCoordinatorTests
         public Task<bool> StopAllAsync() => inner.StopAllAsync();
 
         /// <inheritdoc/>
-        public Task StopTrackingAsync(CancellationToken cancellationToken) => inner.StopTrackingAsync(cancellationToken);
+        public Task SetTrackingAsync(bool on, CancellationToken cancellationToken) => inner.SetTrackingAsync(on, cancellationToken);
 
         /// <inheritdoc/>
         public Task<IReadOnlyDictionary<MountAxis, double>> PositionsAsync(CancellationToken cancellationToken) => inner.PositionsAsync(cancellationToken);
@@ -2508,6 +2532,18 @@ public class MountCoordinatorTests
 
         /// <inheritdoc/>
         public Task PingAsync(CancellationToken cancellationToken) => inner.PingAsync(cancellationToken);
+
+        /// <inheritdoc/>
+        public bool CanPulseGuide => inner.CanPulseGuide;
+
+        /// <inheritdoc/>
+        public bool UsesPulseGuiding { get => inner.UsesPulseGuiding; set => inner.UsesPulseGuiding = value; }
+
+        /// <inheritdoc/>
+        public double Speed(MountAxis axis, int rate) => inner.Speed(axis, rate);
+
+        /// <inheritdoc/>
+        public Task<MountReading> ReadAsync(CancellationToken cancellationToken) => inner.ReadAsync(cancellationToken);
     }
 
     /// <summary>

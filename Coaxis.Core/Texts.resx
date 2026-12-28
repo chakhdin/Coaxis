@@ -13,7 +13,7 @@
     <value>The mount is not connected.</value>
   </data>
   <data name="MountConnectionFailed" xml:space="preserve">
-    <value>Could not connect to SkyPortal: {0}</value>
+    <value>Could not connect to the mount: {0}</value>
     <comment>{0} is the reason, such as MountConnectTimeout.</comment>
   </data>
   <data name="MountTimeout" xml:space="preserve">
@@ -48,55 +48,16 @@
     <value>{0}°</value>
   </data>
   <data name="AxisAzimuthShort" xml:space="preserve">
-    <value>AZ</value>
+    <value>RA/AZ</value>
   </data>
   <data name="AxisAltitudeShort" xml:space="preserve">
-    <value>ALT</value>
-  </data>
-  <data name="MountConnectTimeout" xml:space="preserve">
-    <value>timed out. Is this PC joined to the SkyPortal WiFi?</value>
-  </data>
-  <data name="MountConnectionClosed" xml:space="preserve">
-    <value>The SkyPortal connection closed.</value>
-  </data>
-  <data name="LogConnecting" xml:space="preserve">
-    <value>Connecting to {0}:{1}…</value>
-    <comment>{0} is the address of the mount, {1} the port number.</comment>
+    <value>DEC/ALT</value>
   </data>
   <data name="MountConnectCancelled" xml:space="preserve">
     <value>cancelled</value>
   </data>
-  <data name="LogTcpConnected" xml:space="preserve">
-    <value>TCP connected</value>
-  </data>
-  <data name="MountMotorVersions" xml:space="preserve">
-    <value>AZM {0}, ALT {1}</value>
-    <comment>{0} and {1} are the version numbers of the azimuth and altitude motors.</comment>
-  </data>
-  <data name="LogMotors" xml:space="preserve">
-    <value>Motors: {0}</value>
-    <comment>{0} is MountMotorVersions.</comment>
-  </data>
   <data name="LogDisconnected" xml:space="preserve">
     <value>Disconnected</value>
-  </data>
-  <data name="LogStopFailed" xml:space="preserve">
-    <value>Stop {0} failed: {1}</value>
-    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} the reason.</comment>
-  </data>
-  <data name="MountConnectNoStream" xml:space="preserve">
-    <value>the connector returned no stream</value>
-  </data>
-  <data name="LogTimeout" xml:space="preserve">
-    <value>Timeout: {0}</value>
-    <comment>{0} is the command that got no answer.</comment>
-  </data>
-  <data name="LogConnectionError" xml:space="preserve">
-    <value>Connection error: {0}</value>
-    <comment>{0} is a message from Windows.</comment>
-  </data>
-  <data name="LogConnectionLost" xml:space="preserve">
-    <value>Connection lost</value>
   </data>
   <data name="SimulatedTimeout" xml:space="preserve">
     <value>timed out</value>
@@ -333,11 +294,11 @@
     <value>Could not work out how long to move the mount. Calibrate the mount again.</value>
   </data>
   <data name="AxisAzimuth" xml:space="preserve">
-    <value>azimuth</value>
+    <value>RA/azimuth</value>
     <comment>Used inside other sentences, as {0}.</comment>
   </data>
   <data name="AxisAltitude" xml:space="preserve">
-    <value>altitude</value>
+    <value>Dec/altitude</value>
     <comment>Used inside other sentences, as {0}.</comment>
   </data>
   <data name="ListSeparator" xml:space="preserve">
@@ -369,7 +330,7 @@
     <comment>{0} lists both axes, each as LogAxisPosition.</comment>
   </data>
   <data name="MountStoppedAnswering" xml:space="preserve">
-    <value>SkyPortal stopped answering.</value>
+    <value>The mount stopped answering.</value>
   </data>
   <data name="LogReconnecting" xml:space="preserve">
     <value>Connection lost: {0} Reconnecting…</value>
@@ -742,5 +703,111 @@
   </data>
   <data name="ConstellationCentaurus" xml:space="preserve">
     <value>Centaurus</value>
+  </data>
+  <data name="MountConnectTimeout" xml:space="preserve">
+    <value>the driver did not connect in time. Is the mount switched on and plugged in?</value>
+  </data>
+  <data name="MountRefused" xml:space="preserve">
+    <value>The mount refused the command: {0}</value>
+    <comment>{0} is the reason, usually in the words of the driver.</comment>
+  </data>
+  <data name="MountDriverNotConnected" xml:space="preserve">
+    <value>The driver is no longer connected to the mount.</value>
+  </data>
+  <data name="MountUnnamed" xml:space="preserve">
+    <value>ASCOM mount</value>
+    <comment>Shown when a driver has no name.</comment>
+  </data>
+  <data name="LogMountConnected" xml:space="preserve">
+    <value>Connected to {0}. Speeds in °/s: RA/AZ {1}; DEC/ALT {2}</value>
+    <comment>{0} is the name of the mount, {1} and {2} lists of numbers or a dash.</comment>
+  </data>
+  <data name="LogStopFailed" xml:space="preserve">
+    <value>Stop failed: {0}</value>
+    <comment>{0} is a whole sentence: the reason.</comment>
+  </data>
+  <data name="MountLacks" xml:space="preserve">
+    <value>The driver does not support {0}.</value>
+    <comment>{0} is an ASCOM name, such as MoveAxis.</comment>
+  </data>
+  <data name="MountParked" xml:space="preserve">
+    <value>it is parked. Unpark it in its own software.</value>
+    <comment>Ends the sentence MountRefused.</comment>
+  </data>
+  <data name="MountNoAxisMoves" xml:space="preserve">
+    <value>The driver cannot move the {0} axis.</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort.</comment>
+  </data>
+  <data name="MountNoSuchRate" xml:space="preserve">
+    <value>The driver cannot move the {0} axis at about {1:0.####}°/s. It offers {2}°/s.</value>
+    <comment>{0} is AxisAzimuthShort or AxisAltitudeShort, {1} a speed, {2} a list of speeds and ranges.</comment>
+  </data>
+  <data name="MountCannotSetTracking" xml:space="preserve">
+    <value>the driver cannot switch it. Use the mount's own software.</value>
+    <comment>Ends the sentences TrackingOnFailed and TrackingOffFailed.</comment>
+  </data>
+  <data name="MountCannotGoto" xml:space="preserve">
+    <value>Point the mount at a star with its own software.</value>
+  </data>
+  <data name="MountOffersPulses" xml:space="preserve">
+    <value>The driver cannot move the axes at the speed needed. Turn on pulse guiding to move the mount in small steps instead.</value>
+  </data>
+  <data name="MountCannotMove" xml:space="preserve">
+    <value>The driver can neither move the axes at the speed needed nor pulse guide. Use the mount's own software to center the star.</value>
+  </data>
+  <data name="MountNotTracking" xml:space="preserve">
+    <value>The mount is not tracking the stars. Turn on sidereal tracking.</value>
+  </data>
+  <data name="TrackingOnFailed" xml:space="preserve">
+    <value>Could not turn sidereal tracking on: {0}</value>
+    <comment>{0} is the reason.</comment>
+  </data>
+  <data name="LogTrackingOn" xml:space="preserve">
+    <value>Tracking on</value>
+  </data>
+  <data name="CalibrationPierSide" xml:space="preserve">
+    <value>The mount has changed to the other side of its pier. Calibrate the mount again.</value>
+  </data>
+  <data name="CalibrationDeclination" xml:space="preserve">
+    <value>The declination has changed by more than {0}° since the mount was calibrated. Calibrate the mount again.</value>
+  </data>
+  <data name="CalibrationPointingUnknown" xml:space="preserve">
+    <value>It is not known where the mount pointed when it was calibrated. Calibrate the mount again.</value>
+  </data>
+  <data name="CalibrationMoveMethod" xml:space="preserve">
+    <value>The mount was calibrated with another way of moving. Calibrate the mount again.</value>
+    <comment>The two ways are axis moves and pulse guiding.</comment>
+  </data>
+  <data name="AscomErrorNumber" xml:space="preserve">
+    <value>ASCOM error {0}</value>
+    <comment>{0} is a hexadecimal number. Shown when a driver gives no message.</comment>
+  </data>
+  <data name="AscomMissing" xml:space="preserve">
+    <value>The ASCOM Platform is not installed on this PC. Get it from ascom-standards.org, or use an Alpaca mount.</value>
+  </data>
+  <data name="AscomNoDriver" xml:space="preserve">
+    <value>There is no ASCOM driver {0} on this PC.</value>
+    <comment>{0} is the driver's identifier, such as EQMOD.Telescope.</comment>
+  </data>
+  <data name="AscomDriver32" xml:space="preserve">
+    <value>Windows could not load the driver {0}. It may be an older 32-bit driver, which this 64-bit app cannot use directly: choose ASCOM Device Hub instead, and select the driver there.</value>
+    <comment>{0} is the driver's identifier, such as EQMOD.Telescope.</comment>
+  </data>
+  <data name="AlpacaStatus" xml:space="preserve">
+    <value>The Alpaca server answered with status {0}. {1}</value>
+    <comment>{0} is an HTTP status number, {1} the server's own explanation; it may be empty.</comment>
+  </data>
+  <data name="AlpacaNoAnswer" xml:space="preserve">
+    <value>The Alpaca server does not answer.</value>
+  </data>
+  <data name="AlpacaUnclear" xml:space="preserve">
+    <value>The driver gave an answer that makes no sense.</value>
+  </data>
+  <data name="AlpacaBadAddress" xml:space="preserve">
+    <value>This is not a valid server address. Type it like 192.168.1.20:11111.</value>
+  </data>
+  <data name="AlpacaSearchFailed" xml:space="preserve">
+    <value>Could not search the network: {0}</value>
+    <comment>{0} is a message from Windows.</comment>
   </data>
 </root>

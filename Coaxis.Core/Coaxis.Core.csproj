@@ -1,6 +1,6 @@
 <!-- Coaxis.Core/Coaxis.Core.csproj -->
 <!-- Purpose: -->
-<!--   Portable analysis library (images, geometry, ring analysis); no UI and no Windows APIs. -->
+<!--   Analysis, guidance and mount library; no UI. Runs anywhere, except ComDevice.cs, which needs Windows. -->
 <!-- Copyright (c) 2026 David Mercer -->
 <!-- SPDX-License-Identifier: MIT -->
 <Project Sdk="Microsoft.NET.Sdk">

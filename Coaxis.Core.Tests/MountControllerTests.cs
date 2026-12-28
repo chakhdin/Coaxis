@@ -37,7 +37,7 @@ public class MountControllerTests
     public void ErrorMessagesMatchSwift()
     {
         Assert.Equal("The mount is not connected.", MountException.NotConnected().Message);
-        Assert.Equal("Could not connect to SkyPortal: no route", MountException.ConnectionFailed("no route").Message);
+        Assert.Equal("Could not connect to the mount: no route", MountException.ConnectionFailed("no route").Message);
         Assert.Equal("The mount did not answer (AZM).", MountException.Timeout("AZM").Message);
     }
 

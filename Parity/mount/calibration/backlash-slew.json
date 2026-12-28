@@ -480,7 +480,7 @@
   ],
   "messages" : [
     "Tracking off for the artificial star. If the scope still drifts, turn tracking off on the hand control.",
-    "Mount calibrated. Backlash: azimuth 5.0 arcmin, altitude 5.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 5.0 arcmin, Dec/altitude 5.0 arcmin.",
     "Could not find the star nearby. Move it back into view and try again.",
     "Could not find the star nearby. Move it back into view and try again.",
     "Lost the star. Move it back into view and try again.",

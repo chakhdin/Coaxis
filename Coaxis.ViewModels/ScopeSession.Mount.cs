@@ -68,8 +68,17 @@ public sealed partial class ScopeSession
     /// <summary>The mount's connection, activity and settings.</summary>
     public MountState Mount { get => mount; private set => SetProperty(ref mount, value); }
 
-    /// <summary>The newest SkyPortal protocol lines, oldest first; updated at most ten times a second.</summary>
+    /// <summary>The newest lines of the mount's log, oldest first; updated at most ten times a second.</summary>
     public IReadOnlyList<MountLogEntry> MountLog { get => mountLog; private set => SetProperty(ref mountLog, value); }
+
+    /// <summary>The mount the user picked, or null. The simulated star has its own.</summary>
+    public MountChoice? MountChoice => preferences.Mount;
+
+    /// <summary>True when there is a mount to connect to and none is connected.</summary>
+    public bool CanConnectMount => (UsesSimulatedStar || MountChoice is not null) && CanChooseMount;
+
+    /// <summary>True when the mount may be changed: none is connected or being connected.</summary>
+    public bool CanChooseMount => Mount.Connection.Kind is MountConnectionKind.Disconnected or MountConnectionKind.Failed;
 
     /// <summary>Night sky, or an artificial star by day.</summary>
     public ObservingMode ObservingMode => preferences.ObservingMode;
@@ -83,25 +92,83 @@ public sealed partial class ScopeSession
     /// <summary>True once <see cref="ShutdownAsync"/> was called; nothing may be started any more.</summary>
     private bool IsClosing => shutdown is not null;
 
-    /// <summary>True when the mount is not moving the scope.</summary>
-    private bool MountIsIdle => Mount.Activity.Kind == MountActivityKind.Idle;
+    /// <summary>True when the mount is not moving the scope. When the link was lost during a move, nobody knows.</summary>
+    private bool MountIsIdle => Mount.Activity.Kind == MountActivityKind.Idle && !Mount.WasLostWhileMoving;
 
     /// <summary>Collimating by the screws (the wizard, or calibrated instructions) and not done yet.</summary>
     private bool IsCollimating => calibrator is not null || (calibrations.ContainsKey(AnalysisMode) && !detector.IsCollimated);
 
-    /// <summary>Connects to SkyPortal, or to the simulated mount when the simulated star is on.</summary>
+    /// <summary>
+    /// Picks the mount to connect to. Another mount than before drops the active telescope's mount calibration, which was
+    /// not made with it. Ignored while a mount is connected.
+    /// </summary>
+    /// <param name="choice">The mount.</param>
+    /// <exception cref="ArgumentNullException">When <paramref name="choice"/> is null.</exception>
+    public void ChooseMount(MountChoice choice)
+    {
+        services.Ui.VerifyAccess();
+        ArgumentNullException.ThrowIfNull(choice);
+        if (IsClosing || !CanChooseMount) return;
+        MountChoice? before = MountChoice;
+        if (choice.IsSameMount(before)) choice = choice with { UsesPulseGuiding = before!.UsesPulseGuiding };
+        else if (before is not null) ClearMountCalibration();
+        SaveMountChoice(choice);
+    }
+
+    /// <summary>Lets the user pick a mount in ASCOM's own dialog.</summary>
+    /// <returns>What went wrong, or null. The task never faults.</returns>
+    public async Task<string?> PickAscomMountAsync()
+    {
+        services.Ui.VerifyAccess();
+        try
+        {
+            string? picked = await services.PickAscomMount(MountChoice is { Kind: MountDriverKind.Ascom } m ? m.Address : null);
+            if (picked is not null) ChooseMount(new MountChoice(MountDriverKind.Ascom, picked, 0, picked));
+            return null;
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return e.Message; }
+    }
+
+    /// <summary>Lists the Alpaca mounts of a server or of the network.</summary>
+    /// <param name="address">The server's address; null or blank for the whole network.</param>
+    /// <returns>The mounts, and what went wrong or null. The task never faults.</returns>
+    public async Task<(IReadOnlyList<MountChoice> Found, string? Problem)> FindAlpacaMountsAsync(string? address)
+    {
+        services.Ui.VerifyAccess();
+        try { return (await services.FindAlpacaMounts(address, starsCancel.Token), null); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (Array.Empty<MountChoice>(), e.Message); }
+    }
+
+    /// <summary>Chooses whether a mount that cannot move its axes as needed is moved by pulse guiding. Kept with the mount.</summary>
+    /// <param name="enabled">Whether to.</param>
+    public void SetPulseGuiding(bool enabled)
+    {
+        services.Ui.VerifyAccess();
+        if (MountChoice is { } choice) SaveMountChoice(choice with { UsesPulseGuiding = enabled });
+    }
+
+    /// <summary>Saves the choice and tells the coordinator how to move that mount.</summary>
+    /// <param name="choice">The mount.</param>
+    private void SaveMountChoice(MountChoice choice)
+    {
+        UpdatePreferences(p => p with { Mount = choice });
+        _ = coordinator.SetPulseGuiding(choice.UsesPulseGuiding);
+        OnPropertyChanged(nameof(MountChoice));
+    }
+
+    /// <summary>Connects to the mount the user picked, or to the simulated one when the simulated star is on.</summary>
     public void ConnectMount()
     {
         services.Ui.VerifyAccess();
-        if (IsClosing) return;
+        if (IsClosing || !(UsesSimulatedStar || MountChoice is not null)) return;
         ForgetStarSyncs();
-        IMountController controller = source is SyntheticFrameSource star
+        IMountController controller = UsesSimulatedStar && source is SyntheticFrameSource star
             ? new SimulatedMount(delta =>
             {
                 star.MoveStar(delta);
                 return Task.CompletedTask;
             }, clock: services.MountClock)
-            : services.CreateMount();
+            : services.CreateMount(MountChoice!);
         _ = coordinator.ConnectAsync(controller, UsesSimulatedStar, stopTracking: ObservingMode == ObservingMode.Day);
     }
 
@@ -178,7 +245,7 @@ public sealed partial class ScopeSession
         _ = coordinator.ProbeAsync();
     }
 
-    /// <summary>Changes between night and day. By day the star stands still, so the mount's tracking is turned off.</summary>
+    /// <summary>Changes between night and day. By day the star stands still, so the mount's tracking is turned off; at night it is turned on.</summary>
     /// <param name="mode">The mode.</param>
     public void SetObservingMode(ObservingMode mode)
     {

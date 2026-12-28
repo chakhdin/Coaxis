@@ -243,20 +243,8 @@
   <data name="SettingsAboutCoaxis" xml:space="preserve">
     <value>About Coaxis</value>
   </data>
-  <data name="StarsStop" xml:space="preserve">
-    <value>Stop</value>
-  </data>
   <data name="StarsStarsUpNow" xml:space="preserve">
     <value>Stars Up Now</value>
-  </data>
-  <data name="StarsSync" xml:space="preserve">
-    <value>Sync</value>
-  </data>
-  <data name="StarsGo" xml:space="preserve">
-    <value>Go</value>
-  </data>
-  <data name="StarsForgetSyncs" xml:space="preserve">
-    <value>Forget Syncs</value>
   </data>
   <data name="StarsAltitude" xml:space="preserve">
     <value>Altitude</value>
@@ -347,14 +335,6 @@
     <value>The USB camera cannot be used now. Close other programs that use it, or plug it in again (0x{0:X8}).</value>
     <comment>{0} is an error code from Windows.</comment>
   </data>
-  <data name="StarsSyncOn" xml:space="preserve">
-    <value>Sync on {0}</value>
-    <comment>{0} is the name of a star.</comment>
-  </data>
-  <data name="StarsSlewTo" xml:space="preserve">
-    <value>Slew to {0}</value>
-    <comment>{0} is the name of a star.</comment>
-  </data>
   <data name="SessionStars" xml:space="preserve">
     <value>Stars</value>
   </data>
@@ -437,5 +417,20 @@
   </data>
   <data name="SettingsAbout" xml:space="preserve">
     <value>About</value>
+  </data>
+  <data name="MountChooseAscom" xml:space="preserve">
+    <value>Choose ASCOM Mount…</value>
+  </data>
+  <data name="MountFindAlpaca" xml:space="preserve">
+    <value>Find Alpaca Mounts</value>
+  </data>
+  <data name="MountAlpacaAddress" xml:space="preserve">
+    <value>Alpaca server address, if the search does not find it (like 192.168.1.20:11111)</value>
+  </data>
+  <data name="MountFound" xml:space="preserve">
+    <value>Mounts found</value>
+  </data>
+  <data name="MountUsePulseGuiding" xml:space="preserve">
+    <value>Use Pulse Guiding</value>
   </data>
 </root>

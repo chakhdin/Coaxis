@@ -17,11 +17,17 @@ public enum MountErrorKind
     /// <summary>There is no connection to the mount.</summary>
     NotConnected,
 
-    /// <summary>Connecting to SkyPortal failed.</summary>
+    /// <summary>Connecting to the mount failed.</summary>
     ConnectionFailed,
 
     /// <summary>The mount did not answer a request.</summary>
     Timeout,
+
+    /// <summary>The mount's driver refused a command.</summary>
+    Refused,
+
+    /// <summary>The mount's driver cannot do what was asked.</summary>
+    Unsupported,
 }
 
 /// <summary>
@@ -51,13 +57,23 @@ public sealed class MountException : Exception, IEquatable<MountException>
 
     /// <summary>Swift's <c>.connectionFailed(why)</c>.</summary>
     /// <param name="why">The reason, shown in the message.</param>
-    /// <returns>An error whose message is "Could not connect to SkyPortal: why".</returns>
+    /// <returns>An error whose message is "Could not connect to the mount: why".</returns>
     public static MountException ConnectionFailed(string why) => new(MountErrorKind.ConnectionFailed, why);
 
     /// <summary>Swift's <c>.timeout(what)</c>.</summary>
     /// <param name="what">What did not answer, shown in the message.</param>
     /// <returns>An error whose message is "The mount did not answer (what).".</returns>
     public static MountException Timeout(string what) => new(MountErrorKind.Timeout, what);
+
+    /// <summary>The driver refused a command.</summary>
+    /// <param name="why">The driver's reason, shown in the message.</param>
+    /// <returns>An error whose message is "The mount refused the command: why".</returns>
+    public static MountException Refused(string why) => new(MountErrorKind.Refused, why);
+
+    /// <summary>The driver cannot do what was asked.</summary>
+    /// <param name="message">The whole message for the user.</param>
+    /// <returns>An error with that message.</returns>
+    public static MountException Unsupported(string message) => new(MountErrorKind.Unsupported, message);
 
     /// <summary>Value equality on kind and detail (Swift's <c>Equatable</c>).</summary>
     /// <param name="other">The other error.</param>
@@ -79,6 +95,8 @@ public sealed class MountException : Exception, IEquatable<MountException>
     {
         MountErrorKind.NotConnected => Texts.Get("MountNotConnected"),
         MountErrorKind.ConnectionFailed => Texts.Format("MountConnectionFailed", detail),
+        MountErrorKind.Refused => Texts.Format("MountRefused", detail),
+        MountErrorKind.Unsupported => detail!,
         _ => Texts.Format("MountTimeout", detail),
     };
 }
@@ -99,10 +117,24 @@ public interface IMountController
     /// </summary>
     IAsyncEnumerable<string> ConnectionLost { get; }
 
-    /// <summary>Connects and checks both motors answer.</summary>
+    /// <summary>
+    /// Whether the mount can be moved by guide pulses instead of axis moves. Known once connected.
+    /// </summary>
+    bool CanPulseGuide { get; }
+
+    /// <summary>Whether <see cref="MoveAsync"/> uses guide pulses. Change it only while nothing moves.</summary>
+    bool UsesPulseGuiding { get; set; }
+
+    /// <summary>The real speed at which <see cref="MoveAsync"/> turns an axis. Known once connected, and kept after a drop.</summary>
+    /// <param name="axis">The axis.</param>
+    /// <param name="rate">The rate, 1 to 9.</param>
+    /// <returns>Arcseconds per second, or 0 when the mount cannot move the axis at that rate.</returns>
+    double Speed(MountAxis axis, int rate);
+
+    /// <summary>Connects and checks that the mount answers.</summary>
     /// <param name="cancellationToken">Cancels the connect.</param>
-    /// <returns>A short description (e.g. firmware).</returns>
-    /// <exception cref="MountException">When the connection fails or a motor does not answer.</exception>
+    /// <returns>A short description (e.g. the mount's name).</returns>
+    /// <exception cref="MountException">When the connection fails or the mount does not answer.</exception>
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
     Task<string> ConnectAsync(CancellationToken cancellationToken);
 
@@ -110,17 +142,17 @@ public interface IMountController
     /// <returns>A task that completes when disconnected.</returns>
     Task DisconnectAsync();
 
-    /// <summary>Starts moving an axis at a hand-control rate until <see cref="StopAsync"/>.</summary>
+    /// <summary>Starts moving an axis at a rate until <see cref="StopAsync"/>.</summary>
     /// <param name="axis">The axis.</param>
     /// <param name="direction">The direction.</param>
-    /// <param name="rate">The hand-control rate, 1 to 9.</param>
+    /// <param name="rate">The rate, 1 to 9; see <see cref="Speed"/>.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>A task that completes when the mount accepted the command.</returns>
-    /// <exception cref="MountException">When not connected or the mount does not answer.</exception>
+    /// <exception cref="MountException">When not connected, the mount does not answer, refuses, or cannot move the axis at that rate.</exception>
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
     Task MoveAsync(MountAxis axis, MoveDirection direction, int rate, CancellationToken cancellationToken);
 
-    /// <summary>Stops an axis.</summary>
+    /// <summary>Stops an axis. Tracking goes on as it did before the move.</summary>
     /// <param name="axis">The axis.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>A task that completes when the mount accepted the command.</returns>
@@ -132,12 +164,20 @@ public interface IMountController
     /// <returns>True when the mount accepted both stops; false when one was not confirmed, so that motor may still run.</returns>
     Task<bool> StopAllAsync();
 
-    /// <summary>Sets both axes' tracking (guide) rates to zero, for a fixed artificial star.</summary>
+    /// <summary>Turns sidereal tracking on, or off for a fixed artificial star.</summary>
+    /// <param name="on">Whether to track.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>A task that completes when done.</returns>
+    /// <exception cref="MountException">When not connected, or the mount does not answer or refuses.</exception>
+    /// <exception cref="OperationCanceledException">When cancelled.</exception>
+    Task SetTrackingAsync(bool on, CancellationToken cancellationToken);
+
+    /// <summary>Reads where the mount points and whether it tracks (not logged). Meant for a mount that is not moving.</summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The reading.</returns>
     /// <exception cref="MountException">When not connected or the mount does not answer.</exception>
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
-    Task StopTrackingAsync(CancellationToken cancellationToken);
+    Task<MountReading> ReadAsync(CancellationToken cancellationToken);
 
     /// <summary>Axis positions as fractions of a turn (diagnostics).</summary>
     /// <param name="cancellationToken">Cancels the request.</param>

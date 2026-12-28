@@ -182,10 +182,10 @@
   ],
   "messages" : [
     null,
-    "Mount calibrated. Backlash: azimuth 4.0 arcmin, altitude 4.0 arcmin.",
-    "Mount calibrated. Backlash: azimuth 4.0 arcmin, altitude 4.0 arcmin.",
-    "Mount calibrated. Backlash: azimuth 4.0 arcmin, altitude 4.0 arcmin.",
-    "Mount calibrated. Backlash: azimuth 4.0 arcmin, altitude 4.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 4.0 arcmin, Dec/altitude 4.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 4.0 arcmin, Dec/altitude 4.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 4.0 arcmin, Dec/altitude 4.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 4.0 arcmin, Dec/altitude 4.0 arcmin.",
     null,
     null
   ],

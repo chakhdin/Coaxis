@@ -30,7 +30,7 @@ public class PanelMountTests
         Assert.Equal(("Not connected", null), Texts(MountConnection.Disconnected));
         Assert.Equal(("Connecting…", null), Texts(MountConnection.Connecting));
         Assert.Equal(("Reconnecting…", "gone"), Texts(MountConnection.Reconnecting("gone")));
-        Assert.Equal(("SkyPortal connected", "Motors AZM 1"), Texts(MountConnection.Connected("AZM 1")));
+        Assert.Equal(("Mount connected", "EQ6"), Texts(MountConnection.Connected("EQ6")));
         Assert.Equal(("Simulated mount", null), Texts(MountConnection.Connected("Simulated"), simulated: true));
         Assert.Equal(("Connection failed", "no"), Texts(MountConnection.Failed("no")));
     }
@@ -56,6 +56,7 @@ public class PanelMountTests
         var mount = new FakeMount { Arrives = false };
         f.Mount = () => mount;
         ScopeSession s = await f.StartAsync();
+        s.ChooseMount(SessionFixture.SomeMount);
         using var vm = new MountViewModel(s);
         Assert.True(vm.ConnectCommand.CanExecute(null));
         Assert.False(vm.DisconnectCommand.CanExecute(null));
@@ -104,13 +105,60 @@ public class PanelMountTests
         vm.ClearCalibrationCommand.Execute(null);
         await WaitFor(() => vm.CalibrateTitle == "Calibrate Mount");
         Assert.False(vm.RecenterCommand.CanExecute(null));
-        Assert.Equal("Before the mount is calibrated, left/right drive azimuth and up/down drive altitude.", vm.MoveHint);
+        Assert.Equal("Before the mount is calibrated, left/right drive the RA/azimuth axis and up/down the Dec/altitude axis.", vm.MoveHint);
         for (int i = 0; i < 70; i++) mount.Lines.Publish(new MountLogEntry(i, MountLogEntry.LineKind.Info, $"line {i}"));
         await WaitFor(() => s.Coordinator.Log.Any(l => l.Text == "line 69"));
         f.Time.Advance(TimeSpan.FromSeconds(0.2)); // the log is shown at most every 100 ms
         await WaitFor(() => vm.LogLines.Count == 60, "the newest 60 lines");
         Assert.Equal("line 69", vm.LogLines[0].Text);
         Assert.Equal($"{s.MountLog.Count} messages", vm.LogTitle);
+    });
+
+    /// <summary>Picking a mount: the search says how it went, a single mount found is picked, and a connected mount stays.</summary>
+    [Fact]
+    public Task PickingAMount() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new MountViewModel(s);
+        Assert.Equal("No mount chosen yet", vm.ChosenMount);
+        Assert.False(vm.ConnectCommand.CanExecute(null));
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.StartsWith("No Alpaca mount found.", vm.ChoiceMessage);
+
+        MountChoice a = new(MountDriverKind.Alpaca, "http://a:1", 0, "A"), b = a with { Number = 1, Name = "B" };
+        string? asked = null;
+        f.FindAlpaca = address =>
+        {
+            asked = address;
+            return Task.FromResult<IReadOnlyList<MountChoice>>(new[] { a, b });
+        };
+        vm.AlpacaAddress = "a:1";
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.Equal("a:1", asked);
+        Assert.Null(vm.ChoiceMessage);
+        Assert.Null(vm.SelectedMount);
+        vm.SelectedMount = b;
+        Assert.Equal("Mount: B", vm.ChosenMount);
+        f.FindAlpaca = _ => Task.FromResult<IReadOnlyList<MountChoice>>(new[] { a });
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.Equal(a, s.MountChoice);
+        f.FindAlpaca = _ => Task.FromException<IReadOnlyList<MountChoice>>(new AscomException(AscomErrorKind.Unreachable, "no network"));
+        await vm.FindAlpacaCommand.ExecuteAsync(null);
+        Assert.Equal("no network", vm.ChoiceMessage);
+
+        f.Mount = () => new FakeMount { OnlySpeed = 0, CanPulseGuide = true };
+        vm.ConnectCommand.Execute(null);
+        await WaitFor(() => vm.IsConnected);
+        Assert.False(vm.CanChoose);
+        Assert.False(vm.PickAscomCommand.CanExecute(null));
+        Assert.Equal("Fake mount", vm.ConnectionDetail);
+        s.ChooseMount(b);
+        Assert.Equal(a, s.MountChoice);
+        Assert.True(vm.OffersPulseGuiding);
+        Assert.Contains("Use Pulse Guiding", vm.Problem);
+        vm.UsesPulseGuiding = true;
+        await WaitFor(() => vm.UsesPulseGuiding && vm.Problem is null);
+        Assert.True(s.MountChoice!.UsesPulseGuiding);
     });
 
     /// <summary>Holding an arrow repeats the jog every 250 ms; letting go, another arrow and closing end it.</summary>
@@ -183,6 +231,7 @@ public class PanelMountTests
 
         var mount = new FakeMount { Arrives = false };
         f.Mount = () => mount;
+        s.ChooseMount(SessionFixture.SomeMount);
         s.ConnectMount();
         await WaitFor(() => s.Mount.Connection.IsConnected);
         Assert.Equal("Sync on a star before slewing.", vm.SlewBlocker);

@@ -147,8 +147,8 @@ public class MountTypesTests
         Assert.Equal(new Point2(0, -1), JogDirection.Up.Vector());
         Assert.Equal((MountAxis.Azimuth, MoveDirection.Negative), JogDirection.Left.RawAxisMove());
         Assert.Equal((MountAxis.Altitude, MoveDirection.Negative), JogDirection.Down.RawAxisMove());
-        Assert.Equal("AZ", MountAxis.Azimuth.ShortName());
-        Assert.Equal("ALT", MountAxis.Altitude.ShortName());
+        Assert.Equal("RA/AZ", MountAxis.Azimuth.ShortName());
+        Assert.Equal("DEC/ALT", MountAxis.Altitude.ShortName());
         Assert.Equal(MoveDirection.Negative, MoveDirection.Positive.Opposite());
         Assert.Equal(MoveDirection.Positive, MoveDirection.Negative.Opposite());
     }
@@ -311,5 +311,37 @@ public class MountTypesTests
         Assert.Equal(Responses(), cal.Responses);
         Assert.Throws<ArgumentNullException>(() => new MountCalibration(null!, 3, 1, CameraLens.Wide));
         Assert.IsNotType<Dictionary<MountAxis, Point2>>(cal.Responses);
+    }
+
+    /// <summary>A calibration counts up to the declination limit and on its own side of the pier only.</summary>
+    /// <param name="declination">The declination now; it was 20.</param>
+    /// <param name="side">The side of the pier now; it was east.</param>
+    /// <param name="pulses">Whether the mount pulse guides now; it did not.</param>
+    /// <param name="expected">The problem.</param>
+    [Theory]
+    [InlineData(20 + MountCalibration.MaxDeclinationChange, MountPierSide.East, false, MountCalibrationProblem.None)]
+    [InlineData(20 - MountCalibration.MaxDeclinationChange - 0.1, MountPierSide.East, false, MountCalibrationProblem.DeclinationChanged)]
+    [InlineData(20, MountPierSide.West, false, MountCalibrationProblem.PierSideChanged)]
+    [InlineData(20, MountPierSide.Unknown, false, MountCalibrationProblem.None)]
+    [InlineData(20, MountPierSide.East, true, MountCalibrationProblem.MoveMethodChanged)]
+    public void CalibrationProblems(double declination, MountPierSide side, bool pulses, MountCalibrationProblem expected)
+    {
+        var calibration = new MountCalibration(new Dictionary<MountAxis, Point2>(), 3, 1, CameraLens.Wide) { Pointing = new(20, MountPierSide.East) };
+        Assert.Equal(expected, calibration.ProblemAt(new(declination, side), pulses));
+        Assert.Equal(expected == MountCalibrationProblem.None, expected.Text() is null);
+        Assert.Equal(MountCalibrationProblem.PointingUnknown, (calibration with { Pointing = null }).ProblemAt(new(declination, side), false));
+        Assert.Equal(MountCalibrationProblem.None, (calibration with { Pointing = null }).ProblemAt(null, false));
+        Assert.Equal(calibration, System.Text.Json.JsonSerializer.Deserialize<MountCalibration>(System.Text.Json.JsonSerializer.Serialize(calibration)));
+    }
+
+    /// <summary>On a mount with other speeds, the moves last as long as those speeds need, at rates the mount has.</summary>
+    [Fact]
+    public void PlansWithTheMountsOwnSpeeds()
+    {
+        var responses = new Dictionary<MountAxis, Point2> { [MountAxis.Azimuth] = new(10, 0), [MountAxis.Altitude] = new(0, 10) };
+        // Rate 3 is the only one; it is a quarter of the usual speed.
+        IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(new(-60, 0), responses, 3, 6, 0.3, 4, (_, rate) => rate == 3 ? 30 : 0);
+        Assert.Equal(new[] { new MountPulse(MountAxis.Azimuth, MoveDirection.Positive, 3, 6) }, pulses);
+        Assert.Empty(RecenterPlanner.Plan(new(-60, 0), responses, 3, 6, 0.3, 4, (_, _) => 0));
     }
 }

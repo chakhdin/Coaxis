@@ -2,7 +2,7 @@
 
 Guided telescope collimation for Windows. Coaxis watches a defocused star through your camera and tells you which screw to turn, which way and by about how much.
 
-**Status: early development, not ready for use.** At this stage it does what the Windows version of [Collimation Buddy](https://github.com/dewmercer/CollimationBuddy) does, for Schmidt-Cassegrain telescopes. Ritchey-Chrétien telescopes and ASCOM/Alpaca equipment are planned; see `.scratch/coaxis/spec.md`. Coaxis has not been tested on a real star yet.
+**Status: early development, not ready for use.** At this stage it does what the Windows version of [Collimation Buddy](https://github.com/dewmercer/CollimationBuddy) does, for Schmidt-Cassegrain telescopes. Ritchey-Chrétien telescopes and ASCOM/Alpaca cameras and focusers are planned; see `.scratch/coaxis/spec.md`. Mounts connect through ASCOM or Alpaca; this has been tested only against fake drivers so far. Older 32-bit ASCOM drivers need a detour: see `docs/research/ascom-32-bit-drivers.md`. Coaxis has not been tested on a real star yet.
 
 ## Build and test
 

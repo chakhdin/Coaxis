@@ -207,8 +207,8 @@
   ],
   "messages" : [
     "Tracking off for the artificial star. If the scope still drifts, turn tracking off on the hand control.",
-    "Mount calibrated. Backlash: azimuth 5.0 arcmin, altitude 3.0 arcmin.",
-    "Mount calibrated. Backlash: azimuth 5.0 arcmin, altitude 3.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 5.0 arcmin, Dec/altitude 3.0 arcmin.",
+    "Mount calibrated. Backlash: RA/azimuth 5.0 arcmin, Dec/altitude 3.0 arcmin.",
     null,
     null,
     null,

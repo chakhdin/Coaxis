@@ -33,6 +33,9 @@ public sealed record SessionPreferences
     /// <summary>The mount's jog speed, 1 to 9.</summary>
     public int JogRate { get; init; } = 3;
 
+    /// <summary>The mount the user picked, or null.</summary>
+    public MountChoice? Mount { get; init; }
+
     /// <summary>How close counts as collimated.</summary>
     public CollimationTolerance Tolerance { get; init; } = CollimationTolerance.Standard;
 
@@ -122,6 +125,7 @@ public sealed record SessionPreferences
         return this with
         {
             JogRate = Math.Clamp(JogRate, SlewRate.Min, SlewRate.Max),
+            Mount = Mount is { Address: not null, Name: not null } ? Mount : null,
             StarMinAltitude = altitudes ? StarMinAltitude : StarFinder.DefaultMinAltitude,
             StarMaxAltitude = altitudes ? StarMaxAltitude : StarFinder.DefaultMaxAltitude,
             Location = onEarth ? Location : null,

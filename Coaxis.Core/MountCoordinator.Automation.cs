@@ -73,8 +73,7 @@ public sealed partial class MountCoordinator
     /// recentering when it is in view, searching when it is not (both need the mount calibration).
     /// </summary>
     /// <param name="positions">Target per axis, fractions of a turn; a missing axis is left alone. Copied. A NaN or
-    /// infinite target refuses the whole slew before anything moves (deviation: Swift traps; AuxMount would send a
-    /// non-finite target to position 0), with the message "Could not work out where NAME is."</param>
+    /// infinite target refuses the whole slew before anything moves (deviation: Swift traps), with the message "Could not work out where NAME is."</param>
     /// <param name="name">The star's name, for the activity, log and message.</param>
     /// <returns>A task that completes once the slew has started; it never faults.</returns>
     /// <exception cref="ArgumentNullException">When an argument is null (thrown at once).</exception>
@@ -309,6 +308,13 @@ public sealed partial class MountCoordinator
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
     private async Task RunCalibrationAsync(CancellationToken token)
     {
+        IMountController c = controller ?? throw MountException.NotConnected();
+        if (!state.CanMoveAxes) throw CannotMoveAxes();
+        if (state.IsTrackingLost) await SetTrackingCoreAsync(true); // the user is at the telescope and asks for it
+        await ReadMountAsync(c);
+        token.ThrowIfCancellationRequested();
+        if (state.IsTrackingLost) throw new AutomationError(Texts.Get("MountNotTracking"));
+        MountPointing? pointing = reading?.Pointing;
         var responses = new Dictionary<MountAxis, Point2>();
         var backlash = new Dictionary<MountAxis, double>();
         bool measuresBacklash = compensatesBacklash;
@@ -319,7 +325,10 @@ public sealed partial class MountCoordinator
             if (slack is double s) backlash[axis] = s;
         }
         (double zoom, CameraLens lens) = optics();
-        var result = new MountCalibration(responses, tuning.CalibrationRate, zoom, lens) { Backlash = measuresBacklash ? backlash : null };
+        var result = new MountCalibration(responses, tuning.CalibrationRate, zoom, lens)
+        {
+            Backlash = measuresBacklash ? backlash : null, Pointing = pointing, IsPulseGuided = state.UsesPulseGuiding,
+        };
         if (!result.IsUsable)
             throw new AutomationError(Texts.Get("MountAxesParallel"));
         token.ThrowIfCancellationRequested();
@@ -354,9 +363,10 @@ public sealed partial class MountCoordinator
     private async Task<(Point2 Response, double? Backlash)> CalibrateAxisAsync(MountAxis axis, bool measuresBacklash, CancellationToken token)
     {
         int rate = tuning.CalibrationRate;
+        double stretch = SlewRate.Stretch(rate, SpeedOf(axis, rate));
         StarFix last = await MeasureAsync(token) ?? throw AutomationError.StarLost();
         // First move: takes up backlash and gives a rough speed.
-        double duration = 0.8;
+        double duration = 0.8 * stretch;
         Point2 rough = Point2.Zero;
         for (int i = 0; i < 3; i++)
         {
@@ -371,13 +381,13 @@ public sealed partial class MountCoordinator
             throw new AutomationError(Texts.Format("MountAxisDidNotMove", AxisName(axis)));
         // Second move in the same direction (no backlash) measures the speed.
         double target = tuning.CalibrationMove * last.MinDimension;
-        double t2 = SwiftMath.Min(SwiftMath.Max(duration * target / rough.Length, 0.3), 4);
+        double t2 = SwiftMath.Min(SwiftMath.Max(duration * target / rough.Length, 0.3), 4 * stretch);
         await PulseAsync(axis, MoveDirection.Positive, rate, t2, token);
         StarFix second = await MeasureAsync(token) ?? throw AutomationError.StarLost();
         Point2 response = (second.Offset - last.Offset) * (1 / t2);
         // Return roughly to where we started.
         double back = (second.Offset - last.Offset).Length + rough.Length;
-        double tBack = SwiftMath.Min(back / SwiftMath.Max(response.Length, 1e-6), 8);
+        double tBack = SwiftMath.Min(back / SwiftMath.Max(response.Length, 1e-6), 8 * stretch);
         if (measuresBacklash) return (response, await MeasureBacklashAsync(axis, response, second, tBack, token));
         await PulseAsync(axis, MoveDirection.Negative, rate, tBack, token);
         return (response, null);
@@ -405,7 +415,7 @@ public sealed partial class MountCoordinator
             double back = (moved.X * response.X + moved.Y * response.Y) / speed;
             if (!(back >= t.BacklashMove * fix.MinDimension)) continue;
             double late = total - back / speed;
-            return late * speed >= t.SmallestBacklash * fix.MinDimension ? late * SlewRate.Speed(t.CalibrationRate) : 0;
+            return late * speed >= t.SmallestBacklash * fix.MinDimension ? late * SpeedOf(axis, t.CalibrationRate) : 0;
         }
         return null;
     }
@@ -418,6 +428,12 @@ public sealed partial class MountCoordinator
     private async Task RunRecenterAsync(CancellationToken token)
     {
         MountCalibration cal = calibration ?? throw new AutomationError(Texts.Get("MountCalibrateFirst"));
+        IMountController c = controller ?? throw MountException.NotConnected();
+        if (!state.CanMoveAxes) throw CannotMoveAxes();
+        await ReadMountAsync(c); // the mount may have been pointed elsewhere since the last heartbeat
+        token.ThrowIfCancellationRequested();
+        if (state.CalibrationProblem.Text() is { } problem) throw new AutomationError(problem);
+        if (state.IsTrackingLost) throw new AutomationError(Texts.Get("MountNotTracking"));
         (double zoom, CameraLens lens) = optics();
         Dictionary<MountAxis, Point2> responses = cal.ScaledResponses(zoom, lens)
             ?? throw new AutomationError(Texts.Get("MountLensChanged"));
@@ -443,7 +459,7 @@ public sealed partial class MountCoordinator
             if (!crossing) errors.Add(error);
             if (errors.Count >= 4 && error > 0.8 * errors[errors.Count - 3])
                 throw new AutomationError(Texts.Get("RecenterNotConverging"));
-            IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(fix.Offset, responses, cal.Rate, cal.Rate, 0.3, 4);
+            IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(fix.Offset, responses, cal.Rate, cal.Rate, 0.3, 4, SpeedOf);
             if (pulses.Count == 0) return;
             foreach (MountPulse p in pulses) await CorrectAsync(p, cal.Rate, token);
         }
@@ -483,7 +499,7 @@ public sealed partial class MountCoordinator
     private async Task RunSlewAsync(Dictionary<MountAxis, double> positions, string name, CancellationToken token)
     {
         IMountController c = controller ?? throw MountException.NotConnected();
-        // Deviation: never send a goto for a NaN or infinite target (AuxMount turns it into position 0).
+        // Deviation: never send a goto for a NaN or infinite target.
         if (positions.Values.Any(p => !double.IsFinite(p))) throw new AutomationError(Texts.Format("SlewUnknownPosition", name));
         SetActivity(MountActivity.Slewing(name), token);
         await InMotionAsync(() => GoToAsync(c, positions, name, token));
@@ -600,12 +616,12 @@ public sealed partial class MountCoordinator
     /// <exception cref="OperationCanceledException">When cancelled.</exception>
     private async Task<Point2> MoveViewAsync(Point2 delta, Dictionary<MountAxis, Point2> responses, int rate, CancellationToken token)
     {
-        IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(delta, responses, rate, Math.Min(rate + 2, 9), 0.3, 30);
+        IReadOnlyList<MountPulse> pulses = RecenterPlanner.Plan(delta, responses, rate, Math.Min(rate + 2, 9), 0.3, 30, SpeedOf);
         Point2 moved = Point2.Zero;
         foreach (MountPulse p in pulses)
         {
             await CorrectAsync(p, rate, token);
-            double speed = SlewRate.Speed(p.Rate) / SlewRate.Speed(rate);
+            double speed = SpeedOf(p.Axis, p.Rate) / SpeedOf(p.Axis, rate);
             Point2 r = responses.TryGetValue(p.Axis, out Point2 v) ? v : Point2.Zero;
             moved -= r * (p.Duration * speed * (int)p.Direction);
         }
@@ -616,13 +632,23 @@ public sealed partial class MountCoordinator
     private void ResetGears() =>
         gears = calibration?.Backlash?.ToDictionary(kv => kv.Key, kv => new GearPlay(kv.Value, clock.Now)) ?? new();
 
+    /// <summary>How fast the mount turns an axis at a rate.</summary>
+    /// <param name="axis">The axis.</param>
+    /// <param name="rate">The rate, 1 to 9.</param>
+    /// <returns>Arcseconds per second; 0 when the mount cannot.</returns>
+    private double SpeedOf(MountAxis axis, int rate) => controller?.Speed(axis, rate) ?? SlewRate.Speed(rate);
+
+    /// <summary>The error for a mount that cannot be moved at the speed needed.</summary>
+    /// <returns>The error; it mentions pulse guiding only when the driver supports it.</returns>
+    private AutomationError CannotMoveAxes() => new(state.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove"));
+
     /// <summary>Notes that an axis started moving or stopped, to know where its gears stand.</summary>
     /// <param name="axis">The axis.</param>
     /// <param name="direction">Which way it moves, or null when it stopped.</param>
     /// <param name="rate">The rate, 1 to 9; ignored for a stop.</param>
     private void NoteDrive(MountAxis axis, MoveDirection? direction, int rate = 0)
     {
-        double speed = direction is MoveDirection d ? SlewRate.Speed(rate) * (int)d : 0;
+        double speed = direction is MoveDirection d ? SpeedOf(axis, rate) * (int)d : 0;
         if (gears.TryGetValue(axis, out GearPlay? g)) g.Drive(speed, clock.Now, tracking: !wantsTrackingOff);
     }
 
@@ -637,7 +663,7 @@ public sealed partial class MountCoordinator
         if (compensatesBacklash)
         {
             NoteDrive(p.Axis, null); // up to date with the tracking since the last move
-            double seconds = (gears.TryGetValue(p.Axis, out GearPlay? g) ? g.Slack(p.Direction) : 0) / SlewRate.Speed(slackRate);
+            double seconds = (gears.TryGetValue(p.Axis, out GearPlay? g) ? g.Slack(p.Direction) : 0) / SpeedOf(p.Axis, slackRate);
             if (seconds >= 0.05) await PulseAsync(p.Axis, p.Direction, slackRate, seconds, token, settles: false);
         }
         await PulseAsync(p.Axis, p.Direction, p.Rate, p.Duration, token);

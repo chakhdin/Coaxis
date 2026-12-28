@@ -226,7 +226,7 @@ public class SimulatedMountTests
         await Expect(() => m.GotoAsync(MountAxis.Azimuth, 0.5, None));
         await Expect(() => m.IsSlewDoneAsync(MountAxis.Azimuth, None));
         await Expect(() => m.PingAsync(None));
-        await Expect(() => m.StopTrackingAsync(None));
+        await Expect(() => m.SetTrackingAsync(false, None));
     }
 
     /// <summary>FailNextConnects(n) fails n attempts, then a connect succeeds.</summary>
@@ -344,13 +344,13 @@ public class SimulatedMountTests
         await rig.Mount.MoveAsync(MountAxis.Altitude, MoveDirection.Negative, 7, None);
         await rig.Mount.StopAsync(MountAxis.Altitude, None);
         await rig.Mount.GotoAsync(MountAxis.Altitude, 0.123456, None);
-        await rig.Mount.StopTrackingAsync(None);
+        await rig.Mount.SetTrackingAsync(false, None);
         await rig.Mount.StopAllAsync();
         await rig.Mount.DisconnectAsync();
         var log = await LogAsync(rig.Mount, 8);
         Assert.Equal(new[]
         {
-            "Simulated mount connected", "AZ + rate 3", "ALT \u2212 rate 7", "ALT stop", "ALT goto 0.1235",
+            "Simulated mount connected", "RA/AZ + rate 3", "DEC/ALT \u2212 rate 7", "DEC/ALT stop", "DEC/ALT goto 0.1235",
             "Tracking off", "Stop all", "Simulated mount disconnected",
         }, log.Select(l => l.Text));
         Assert.Equal(Enumerable.Range(1, 8), log.Select(l => l.Id));

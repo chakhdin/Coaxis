@@ -69,7 +69,7 @@
       "altitudeSign" : 1,
       "azimuthConfirmed" : true,
       "azimuthSign" : 1,
-      "problem" : "The altitude motor turned 3.00° per degree of sky between the synced stars (1° expected). Check the mount is level and that the right stars were centred, then sync again.",
+      "problem" : "The Dec/altitude motor turned 3.00° per degree of sky between the synced stars (1° expected). Check the mount is level and that the right stars were centred, then sync again.",
       "syncs" : [
         {
           "altitudeAxis" : 10,
