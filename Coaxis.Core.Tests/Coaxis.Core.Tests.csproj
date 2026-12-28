@@ -1,0 +1,47 @@
+<!-- Coaxis.Core.Tests/Coaxis.Core.Tests.csproj -->
+<!-- Purpose: -->
+<!--   xUnit tests for Coaxis.Core. -->
+<!-- Copyright (c) 2026 David Mercer -->
+<!-- SPDX-License-Identifier: MIT -->
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <!-- The parity fixtures (Parity) are copied to the test output directory under
+       Parity/, so ParityTests finds them next to the test assembly wherever the output goes.
+       Only the generated data is copied, not the Swift exporter. -->
+  <ItemGroup>
+    <None Include="..\Parity\cases.json" Link="Parity\cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\inputs\*.pgm" LinkBase="Parity\inputs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\expected\*.json" LinkBase="Parity\expected" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\seeing\**" LinkBase="Parity\seeing" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\guidance\**" LinkBase="Parity\guidance" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\orientation\**" LinkBase="Parity\orientation" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\profiles\**" LinkBase="Parity\profiles" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\recording\**" LinkBase="Parity\recording" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\starrender\**" LinkBase="Parity\starrender" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\sky\**" LinkBase="Parity\sky" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\mount\**" LinkBase="Parity\mount" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Parity\sim\**" LinkBase="Parity\sim" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Coaxis.Core\Coaxis.Core.csproj" />
+  </ItemGroup>
+
+</Project>

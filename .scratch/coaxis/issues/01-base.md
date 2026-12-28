@@ -10,10 +10,19 @@ Spec: `.scratch/coaxis/spec.md`.
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The solution builds and every copied test passes; the ticket's closing comment gives the number of tests before and after.
-- [ ] No user-visible text calls the app Collimation Buddy, except the credits.
-- [ ] Licence notices of Collimation Buddy and of each vendor library are present in the repo and in the published output.
-- [ ] README says how to build, test and publish.
-- [ ] Needs manual verification: the app starts, shows the simulated star and closes cleanly; its settings do not touch those of Collimation Buddy.
+- [x] The solution builds and every copied test passes; the ticket's closing comment gives the number of tests before and after.
+- [x] No user-visible text calls the app Collimation Buddy, except the credits.
+- [x] Licence notices of Collimation Buddy and of each vendor library are present in the repo and in the published output.
+- [x] README says how to build, test and publish.
+- [x] Needs manual verification: the app starts, shows the simulated star and closes cleanly; its settings do not touch those of Collimation Buddy.
+
+## Comments
+
+28/12/2026, closed:
+Collimation Buddy's Windows projects at `737ab18` were copied to the repo root and renamed. Tests: 1192 before and 1192 after (Core 855, ViewModels 243, Cameras 94), all passing on Windows 10. One test was replaced: the comparison of the About texts with the Swift source became a test that Collimation Buddy is credited. The Swift exporter, the Swift-only vendor files and the macOS ZWO library were left out. The version starts at 0.1.0. README, PRIVACY and the About links are Coaxis' own.
+
+Checked on Windows 10 with the published app and a separate data folder: it starts as "Coaxis", shows the simulated star and closes with exit code 0. The default data folder is `%LOCALAPPDATA%\Coaxis` and recordings go to `Documents\Coaxis`, so nothing is shared with Collimation Buddy.
+
+Left as is: the app icon is still Collimation Buddy's.

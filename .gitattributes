@@ -1,0 +1,16 @@
+# Text files are stored with LF.
+* text=auto
+
+# Bash cannot run a script with CRLF line endings.
+*.sh text eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.dll binary
+*.pgm binary
+
+# Kept byte for byte: the reports are compared with the app's output, and the SDK files stay as shipped.
+Parity/recording/**/report*.txt -text -whitespace
+Vendor/ZWO/include/** -text
+Vendor/ZWO/LICENSE.txt -text
