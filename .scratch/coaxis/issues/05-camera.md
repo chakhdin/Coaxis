@@ -78,3 +78,14 @@ Not fixed:
 - A camera with ISO values shows the 1x and 2x choice, and auto exposure settles.
 - Screw calibration with exposures of a second or more gives a usable result.
 - Guidance with a camera that needs more than 1.5 seconds per picture, without a seeing rating.
+
+28/12/2026, comment:
+Simulator results.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and a test Alpaca server with a star camera that follows the simulated mount and can fake faults. No real mount or camera was used.
+
+Work:
+- Live picture from an ASCOM (COM) and an Alpaca camera.
+
+Found and fixed: while ASCOM's Chooser is open, no other device can be picked (see 03).
+
+Not checked: colour simulator, orientation of the picture, cameras with ISO values, gain by hand, screw calibration with long exposures, ASCOM Remote, a real camera.

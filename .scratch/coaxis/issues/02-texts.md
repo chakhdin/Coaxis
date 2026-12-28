@@ -55,3 +55,7 @@ Not changed: the four Texts.resx files carry David Mercer's notice, because thei
 Build and all tests outside WindowsOnly pass on Linux. Coaxis.App was only read, not built.
 
 Needs manual verification: unchanged, the list in the comment above.
+
+28/12/2026, comment:
+Checked on Windows: the message when closing while the mount may still be moving. The rest of the manual list is still open.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and a test Alpaca server with a star camera that follows the simulated mount and can fake faults. No real mount or camera was used.

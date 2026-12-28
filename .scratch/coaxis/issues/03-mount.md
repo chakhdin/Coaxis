@@ -71,3 +71,20 @@ Checked here (Linux): `Coaxis.sln` builds without warnings; all tests except Win
 
 **Needs manual verification**: the list in the comment above still stands. In addition, with an Alpaca simulator:
 - Tap an arrow very briefly, many times, also with pulse guiding: the mount always stands still afterwards.
+
+28/12/2026, comment:
+Simulator results.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and a test Alpaca server with a star camera that follows the simulated mount and can fake faults. No real mount or camera was used.
+
+Work:
+- ASCOM (COM) and Alpaca mount: connect, calibrate, recentre, disconnect. Alpaca was found by the search and by a typed address.
+- Pulse guiding with a mount without axis moves.
+- A change of pier side and a move of more than 5 degrees in declination both ask for a new calibration.
+- The app reconnects after a lost connection.
+- A 32-bit EXE driver works; a 32-bit DLL driver gives the Device Hub message.
+
+Found and fixed:
+- ASCOM's Chooser does not block the app's window, so Connect and the other Chooser could be used while it was open. Until it closes, no device can now be picked and no mount connected. Tested in PanelMountTests, and in the app window with the mount's Chooser, closed by Cancel.
+- Night theme: the label above the address box was black on dark red. It is now red in the Mount and Camera panels. The same style applies to the name box in Settings, which was not looked at.
+
+Not checked: connection lost during a move, very brief arrow taps, Device Hub, a PC without the ASCOM Platform, a real mount.

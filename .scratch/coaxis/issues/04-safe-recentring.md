@@ -71,3 +71,16 @@ Not fixed, because it can only be checked on Windows:
 **Needs manual verification** (Windows), besides the list above:
 - Esc stops the mount with the focus in each kind of control, which also shows that the keyboard hook was installed.
 - After a stop that the driver refuses, Disconnect leaves the warning that the mount may still be moving in the Mount panel.
+
+28/12/2026, comment:
+Simulator results.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and a test Alpaca server with a star camera that follows the simulated mount and can fake faults. No real mount or camera was used.
+
+Work:
+- The Stop button and Esc stop the mount; Esc worked in every focus tried.
+- A stop that the driver refuses, a lost star and a star that moves the wrong way are each handled and reported.
+
+Found and fixed:
+- A parked mount refuses every stop, so the app counted it as not stopped. A mount that is parked and at rest now counts as stopped. Tested in AscomMountTests, and in the app window: OmniSim parked by another program, then Esc and Disconnect, no warning.
+
+Not checked: a real mount.
