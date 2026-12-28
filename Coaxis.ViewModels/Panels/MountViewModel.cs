@@ -107,8 +107,11 @@ public sealed class MountViewModel : PanelViewModel
         set { if (value != Mount.UsesPulseGuiding) Session.SetPulseGuiding(value); }
     }
 
-    /// <summary>The mount's last message, or null. After a stop <see cref="Problem"/> says why instead.</summary>
-    public string? Message => Mount.StopReason is null ? Mount.Message : null;
+    /// <summary>
+    /// The mount's last message, or null. After a stop <see cref="Problem"/> says why the mount was stopped, and this what
+    /// else is wrong. Without a connection there is no <see cref="Problem"/>, so the message is always shown.
+    /// </summary>
+    public string? Message => Mount.StopReason is null || !IsConnected ? Mount.Message : FaultOf(Mount);
 
     /// <summary>Whether the large Stop button is shown: whenever there is a mount to stop.</summary>
     public bool CanStop => Mount.Connection.Kind is MountConnectionKind.Connected or MountConnectionKind.Connecting or MountConnectionKind.Reconnecting;
@@ -269,7 +272,13 @@ public sealed class MountViewModel : PanelViewModel
         : !mount.Connection.IsConnected ? null
         : mount.Stopping == MountStopping.NotConfirmed ? MountCoordinator.MayBeMoving
         : mount.StopReason is { } reason ? Texts.Format("MountRecenteringStopped", reason)
-        : !mount.CanMoveAxes ? mount.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove")
+        : FaultOf(mount);
+
+    /// <summary>What keeps a connected mount from recentering, apart from a stop.</summary>
+    /// <param name="mount">The state.</param>
+    /// <returns>The text, or null when nothing does.</returns>
+    private static string? FaultOf(MountState mount) =>
+        !mount.CanMoveAxes ? mount.OffersPulseGuiding ? Texts.Get("MountOffersPulses") : Texts.Get("MountCannotMove")
         : mount.IsTrackingLost ? Texts.Get("MountNotTracking")
         : mount.CalibrationProblem.Text();
 

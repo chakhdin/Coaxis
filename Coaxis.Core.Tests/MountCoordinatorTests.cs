@@ -2232,6 +2232,116 @@ public class MountCoordinatorTests
         Assert.True(c.State.IsAutoRecenterStopped);
     }
 
+    /// <summary>
+    /// A move of the app that goes on because the link dropped counts for as long as it lasted, not for as long as it was
+    /// planned: afterwards the app itself may move the mount no further away.
+    /// </summary>
+    [Fact]
+    public async Task AMoveThatOutlastsADropCountsInFull()
+    {
+        await using Rig rig = await CalibratedRig();
+        MountCoordinator c = rig.Coordinator;
+        c.Tuning = c.Tuning with { ReconnectFor = 1e12, ReconnectDelays = new double[] { 100 } }; // 100 s at 120 arcseconds per second is more than 2 degrees
+        await c.SetKeepCentered(true);
+        rig.Field.Move(new Point2(200, 0));
+        TaskCompletionSource gate = rig.Controller.ArmMoveGate();
+        await c.RecenterByItself();
+        await rig.Controller.MoveEntered.Task.WaitAsync(Patience);
+        await rig.Mount.SimulateConnectionLossAsync();
+        await WaitFor("the reconnection", () => c.State.Message == "Reconnected to the mount.");
+        gate.SetResult();
+        Assert.True(c.State.KeepCentered);
+        int moves = rig.Controller.Calls("MoveAsync");
+        // The drift goes on the same way as before.
+        rig.Field.Move(new Point2(200, 0) - (await rig.Measure()).Offset);
+        await c.RecenterByItself();
+        await WaitFor("the end", () => !c.IsAutomating);
+        Assert.StartsWith("Recentering stopped, because it would have taken the mount more than 2°", c.State.StopReason);
+        Assert.Equal(moves, rig.Controller.Calls("MoveAsync"));
+    }
+
+    /// <summary>
+    /// A recentering asked for while the mount still works on a stop does not start when that stop is refused, and the
+    /// refusal is not kept as the reason of a stop once the mount has stopped.
+    /// </summary>
+    /// <param name="slews">Whether a slew is asked for instead.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NothingStartsAfterAStopThatIsRefused(bool slews)
+    {
+        await using Rig rig = await CalibratedRig();
+        MountCoordinator c = rig.Coordinator;
+        rig.Field.Move(new Point2(200, 0));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Controller.OnStopAll = () => gate.Task;
+        rig.Controller.StopsUnconfirmed = true;
+        int moves = rig.Controller.Calls("MoveAsync");
+        _ = c.StopMoving();
+        await (slews ? c.Slew(new Dictionary<MountAxis, double> { [MountAxis.Azimuth] = 0.4 }, "Deneb") : c.Recenter());
+        gate.SetResult();
+        await WaitFor("the refusal", () => !c.IsAutomating);
+        Assert.Equal(MountStopping.NotConfirmed, c.State.Stopping);
+        Assert.Equal(MountCoordinator.MayBeMoving, c.State.Message);
+        Assert.Equal(0, rig.Controller.Calls("GotoAsync"));
+        Assert.Equal(moves, rig.Controller.Calls("MoveAsync"));
+        rig.Controller.StopsUnconfirmed = false;
+        await WaitFor("the confirmation", () => c.State.Stopping == MountStopping.None, rig.Clock);
+        Assert.Null(c.State.StopReason);
+        Assert.False(c.State.IsAutoRecenterStopped);
+    }
+
+    /// <summary>A stop that the next mount refuses is repeated too, also when the app was still repeating one for the mount before, whose late refusal changes nothing.</summary>
+    [Fact]
+    public async Task ARefusedStopIsRepeatedForTheNextMountToo()
+    {
+        await using var rig = new Rig();
+        MountCoordinator c = rig.Coordinator;
+        await rig.Connect();
+        rig.Controller.StopsUnconfirmed = true;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        rig.Controller.OnStopAll = () => Interlocked.Increment(ref asked) == 2 ? gate.Task : Task.CompletedTask; // only the first repeat waits
+        await c.Stop();
+        await WaitFor("the first repeat", () => Volatile.Read(ref asked) == 2);
+        await c.DisconnectAsync();
+        var next = new RecordingController(new SimulatedMount(_ => Task.CompletedTask, clock: rig.Clock, tickInterval: null)) { StopsUnconfirmed = true };
+        await c.ConnectAsync(next, simulated: true, stopTracking: false);
+        int stops = next.Calls("StopAllAsync");
+        try
+        {
+            await WaitFor("the repeats", () => next.Calls("StopAllAsync") >= stops + 2);
+            next.StopsUnconfirmed = false;
+            // The stop of the mount before is still on its way, and says nothing about this one.
+            await WaitFor("the confirmation", () => c.State.Stopping != MountStopping.NotConfirmed);
+        }
+        finally { gate.SetResult(); }
+        await Settle(null, 20);
+        Assert.Equal(MountStopping.None, c.State.Stopping);
+    }
+
+    /// <summary>An arrow pressed right after a reconnection moves the mount only after the stop that the app sends then.</summary>
+    [Fact]
+    public async Task AnArrowWaitsForTheStopAfterAReconnection()
+    {
+        await using var rig = new Rig();
+        MountCoordinator c = rig.Coordinator;
+        c.Tuning = c.Tuning with { JogTimeout = 1e9, ReconnectFor = 1e12 };
+        await rig.Connect();
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Controller.OnStopAll = () => gate.Task;
+        await rig.Mount.SimulateConnectionLossAsync();
+        await WaitFor("the stop", () => rig.Controller.Calls("StopAllAsync") == 1, rig.Clock);
+        await c.Jog(JogDirection.Right);
+        await Settle(null, 20);
+        int early = rig.Controller.Calls("MoveAsync");
+        rig.Controller.OnStopAll = null;
+        gate.SetResult(); // before any check: a stop that never ends would also keep the rig from closing
+        Assert.Equal(0, early);
+        await WaitFor("the move", () => rig.Controller.Calls("MoveAsync:done") == 1);
+        Assert.Equal(new[] { "StopAllAsync:done", "MoveAsync:done" }, MotorCommands(rig).TakeLast(2));
+    }
+
     // ---------------------------------------------------------------- A mount that may still be moving
 
     /// <summary>The motor commands that reached the mount, in order.</summary>

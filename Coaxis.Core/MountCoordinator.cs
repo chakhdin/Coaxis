@@ -260,14 +260,20 @@ public sealed partial class MountCoordinator
     /// <summary>The last stop of both axes that was asked for, which later moves wait for; null before the first one. Never faults.</summary>
     private Task? lastStop;
 
-    /// <summary>Whether <see cref="RepeatStopAsync"/> runs.</summary>
-    private bool isRepeatingStop;
+    /// <summary>The controller for which <see cref="RepeatStopAsync"/> runs, or null.</summary>
+    private IMountController? repeatsStopOf;
 
     /// <summary>
     /// How far the app's own moves have taken the axes from the last place the user confirmed, arcseconds: X is the
     /// azimuth axis, Y the altitude axis.
     /// </summary>
     private Point2 travelled;
+
+    /// <summary>
+    /// The app's own move whose stop is not confirmed yet, or null: what <see cref="travelled"/> was when it began, the speed
+    /// in arcseconds per second, and the clock time when it began.
+    /// </summary>
+    private (Point2 From, Point2 Speed, double Since)? openMove;
 
     /// <summary>What the mount last said about itself; null when not connected or not known.</summary>
     private MountReading? reading;
@@ -473,8 +479,8 @@ public sealed partial class MountCoordinator
         controller = c;
         Mutate(s => s with { IsSimulated = simulated });
         Mutate(s => s with { Connection = MountConnection.Connecting });
-        Mutate(s => s with { Message = null, StopReason = null });
-        travelled = Point2.Zero;
+        Mutate(s => s with { Message = null });
+        ConfirmPosition();
         wantsTrackingOff = stopTracking;
         reading = null;
         RefreshCalibrationStateCore(); // another mount says nothing about where this one points
@@ -957,7 +963,7 @@ public sealed partial class MountCoordinator
         CancelActivity();
         EndJog();
         IMountController? c = controller;
-        Task stop = c is null ? Task.CompletedTask : lastStop = SafeStopAllAsync(c);
+        Task stop = c is null ? Task.CompletedTask : SafeStopAllAsync(c);
         StopAnswered();
         return stop;
     }
@@ -977,8 +983,8 @@ public sealed partial class MountCoordinator
     /// <returns>A task that never faults.</returns>
     private async Task RepeatStopAsync(IMountController c)
     {
-        if (isRepeatingStop || !MayRepeat()) return;
-        isRepeatingStop = true;
+        if (ReferenceEquals(repeatsStopOf, c) || !MayRepeat()) return;
+        repeatsStopOf = c;
         try
         {
             jogEpoch++; // nothing that still waits may move the mount now
@@ -994,7 +1000,7 @@ public sealed partial class MountCoordinator
         {
             // A background task must not throw out.
         }
-        finally { isRepeatingStop = false; }
+        finally { if (ReferenceEquals(repeatsStopOf, c)) repeatsStopOf = null; }
 
         bool MayRepeat() => ReferenceEquals(controller, c) && state.Connection.IsConnected && IsStopOwed;
     }
@@ -1012,7 +1018,19 @@ public sealed partial class MountCoordinator
     private void ConfirmPosition()
     {
         travelled = Point2.Zero;
+        if (openMove is { } move) openMove = (Point2.Zero, move.Speed, clock.Now);
         Mutate(s => s with { StopReason = null });
+    }
+
+    /// <summary>
+    /// A stop has been confirmed: when it ended a move of the app earlier or later than planned, counts that move for as long
+    /// as it lasted.
+    /// </summary>
+    private void CountOpenMove()
+    {
+        if (openMove is not { } move) return;
+        openMove = null;
+        travelled = move.From + move.Speed * (clock.Now - move.Since);
     }
 
     /// <summary>
@@ -1059,6 +1077,7 @@ public sealed partial class MountCoordinator
             await OnScheduler(() =>
             {
                 stopsOwed.Remove(simulated);
+                CountOpenMove();
                 Mutate(s => s);
                 // Null: the cancelled automation's own stop was confirmed first.
                 if (state.Message is null || showsMovingWarning)
@@ -1423,11 +1442,21 @@ public sealed partial class MountCoordinator
 
     /// <summary>
     /// Stop-all that never throws, even when the controller breaks its contract. When it is not confirmed,
-    /// <see cref="RepeatStopAsync"/> goes on with it.
+    /// <see cref="RepeatStopAsync"/> goes on with it. Later moves wait for it.
     /// </summary>
     /// <param name="c">The controller.</param>
     /// <returns>True when both stops were confirmed; a task that never faults.</returns>
-    private async Task<bool> SafeStopAllAsync(IMountController c)
+    private Task<bool> SafeStopAllAsync(IMountController c)
+    {
+        Task<bool> stop = SendStopAllAsync(c);
+        lastStop = stop;
+        return stop;
+    }
+
+    /// <summary>The body of <see cref="SafeStopAllAsync"/>.</summary>
+    /// <param name="c">The controller.</param>
+    /// <returns>True when both stops were confirmed; a task that never faults.</returns>
+    private async Task<bool> SendStopAllAsync(IMountController c)
     {
         bool stopped = false, simulated = state.IsSimulated;
         stopsPending++;
@@ -1440,6 +1469,11 @@ public sealed partial class MountCoordinator
         {
             // Best effort, as the contract says.
         }
+        if (controller is not null && !ReferenceEquals(controller, c))
+        {
+            StopAnswered(); // too late: letting that mount go settled its stop, and this says nothing about the one in use
+            return stopped;
+        }
         if (!stopped)
         {
             stopsOwed.Add(simulated);
@@ -1448,6 +1482,7 @@ public sealed partial class MountCoordinator
             return false;
         }
         stopsOwed.Remove(simulated);
+        CountOpenMove();
         StopAnswered();
         Mutate(s => s with { WasLostWhileMoving = false });
         if (showsMovingWarning) Mutate(s => s with { Message = null });

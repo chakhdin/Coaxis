@@ -218,6 +218,7 @@ public sealed partial class MountCoordinator
             try
             {
                 token.ThrowIfCancellationRequested();
+                ThrowIfStopOwed(); // one of those stops may have been refused
                 await body(token);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -774,15 +775,24 @@ public sealed partial class MountCoordinator
         token.ThrowIfCancellationRequested();
         if (!double.IsFinite(seconds) || seconds < 0)
             throw new AutomationError(Texts.Get("MountMoveUnknown"));
-        if (IsStopOwed) throw new AutomationError(MayBeMoving);
-        double turn = SpeedOf(axis, rate) * seconds * (int)direction;
-        Point2 next = travelled + (axis == MountAxis.Azimuth ? new Point2(turn, 0) : new Point2(0, turn));
+        ThrowIfStopOwed();
+        double turn = SpeedOf(axis, rate) * (int)direction;
+        Point2 speed = axis == MountAxis.Azimuth ? new Point2(turn, 0) : new Point2(0, turn);
+        Point2 next = travelled + speed * seconds;
         // The way back is always open.
         if (next.Length > tuning.MaxDistance && next.Length > travelled.Length)
             throw new AutomationError(Texts.Format("RecenterTooFar", tuning.MaxDistance / 3600));
+        openMove = (travelled, speed, clock.Now);
         travelled = next;
         await InMotionAsync(() => MoveForAsync(c, axis, direction, rate, seconds, token));
         if (settles) await clock.SleepAsync(tuning.Settle, token);
+    }
+
+    /// <summary>Refuses to go on while the mount may still be moving, because a stop is not confirmed.</summary>
+    /// <exception cref="AutomationError">When a stop is still owed.</exception>
+    private void ThrowIfStopOwed()
+    {
+        if (IsStopOwed) throw new AutomationError(MayBeMoving, isRefusal: true);
     }
 
     /// <summary>Moves an axis for a time and stops it, also when that fails or is cancelled.</summary>
@@ -816,6 +826,7 @@ public sealed partial class MountCoordinator
             {
                 await c.StopAsync(axis, CancellationToken.None);
                 NoteDrive(axis, null);
+                CountOpenMove();
             }
             catch (Exception stopError) when (stopError is not OutOfMemoryException)
             {
@@ -828,6 +839,7 @@ public sealed partial class MountCoordinator
         {
             await c.StopAsync(axis, CancellationToken.None);
             NoteDrive(axis, null);
+            openMove = null; // it went as planned
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

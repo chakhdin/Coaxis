@@ -328,6 +328,37 @@ public class SessionSafetyTests
         Assert.Equal(stops, r.Mount.Calls.Count(c => c == "stop all"));
     }, realTime: true);
 
+    /// <summary>
+    /// After a stop the panel still tells what else is wrong: that the mount does not track, and, once the user has
+    /// disconnected without a confirmed stop, that it may still be moving.
+    /// </summary>
+    [Fact]
+    public Task TheReasonOfAStopHidesNoOtherWarning() => Run(async r =>
+    {
+        ScopeSession s = r.Session;
+        using var panel = new MountViewModel(s);
+        s.Jog(JogDirection.Left);
+        await WaitFor(() => r.Moves > 0);
+        r.Mount.RefusesStops = true;
+        s.StopMount();
+        await WaitFor(() => s.Mount.Stopping == MountStopping.NotConfirmed);
+        s.DisconnectMount();
+        await WaitFor(() => s.Mount.Connection.Kind == MountConnectionKind.Disconnected);
+        Assert.Equal(MountCoordinator.LeftMoving, panel.Message);
+
+        r.Mount.RefusesStops = false;
+        s.SetObservingMode(ObservingMode.Night); // by day the mount need not track
+        s.Coordinator.Tuning = s.Coordinator.Tuning with { Heartbeat = 0.02 };
+        s.ConnectMount();
+        await WaitFor(() => s.Mount.Connection.IsConnected && r.IsStill, "the connection");
+        s.StopMount();
+        await WaitFor(() => s.Mount.StopReason is not null && r.IsStill);
+        r.Mount.Reading = new MountReading(null, false);
+        await WaitFor(() => s.Mount.IsTrackingLost, "the reading");
+        Assert.StartsWith("You stopped the mount.", panel.Problem);
+        Assert.Equal("The mount is not tracking the stars.", panel.Message);
+    }, realTime: true);
+
     /// <summary>An arrow let go is a stop too: when the driver refuses it, the mount is not shown as stopped.</summary>
     [Fact]
     public Task RefusedStopOfAnArrowIsRepeated() => Run(async r =>

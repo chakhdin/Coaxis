@@ -50,3 +50,24 @@ Checked: `Coaxis.sln` builds without warnings, and all its tests except the Wind
 - The guidance panel says that it is paused while the mount moves, and Cancel stays available during the screw calibration.
 - "Stopping" is shown until the mount confirms, and a driver that refuses the stop gives a warning.
 - The help topic "Moving the Telescope".
+
+28/12/2026, comment:
+28/12/2026, review:
+Checked against every criterion, stories 24 to 30 of the spec and the coding standards.
+
+Found and fixed, each with a test that fails without the fix:
+- After a stop, the Mount panel hid every later message. A user who disconnected from a mount that had not confirmed its stop no longer saw that it may still be moving. The panel now shows that warning, and after a stop also a lost tracking or a mount calibration that no longer fits.
+- A stop refused by a newly connected mount was not repeated while the app was still repeating one for the mount before.
+- A late answer to a stop of the mount before could mark the mount in use as not stopped, for good.
+- Recentering or a slew asked for while a stop was still being answered went on when that stop was refused. A slew then moved the mount. Recentering kept "has not confirmed that it stopped" as the reason, also after the mount had stopped.
+- A move that lasted longer than planned, because the connection dropped or a stop came late, counted only as planned towards the largest distance. It now counts for as long as it lasted.
+- An arrow or recentering asked for right after a reconnection could reach the mount before the stop that the app sends then. It now waits.
+
+Checked: `Coaxis.sln` builds without warnings, and all its tests except the Windows-only ones pass.
+
+Not fixed, because it can only be checked on Windows:
+- The first criterion still open (the shortcut works whatever control has the focus). `Coaxis.App` was only read. If Windows refuses the keyboard hook, Esc does nothing and the app does not say so.
+
+**Needs manual verification** (Windows), besides the list above:
+- Esc stops the mount with the focus in each kind of control, which also shows that the keyboard hook was installed.
+- After a stop that the driver refuses, Disconnect leaves the warning that the mount may still be moving in the Mount panel.
