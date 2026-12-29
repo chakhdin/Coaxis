@@ -56,3 +56,23 @@ Not checked: `Coaxis.App` was only read, not compiled. No real driver or simulat
 - Layout in both themes: the four tabs in the sidebar, the four panel buttons in a narrow window, the move buttons in the Focus panel, and the guidance buttons in one row in the panel and in the large display.
 - The new help paragraphs under "Getting Started" and "Calibrating the Screws" read well.
 - On a real telescope: the side the app finds is the right one, and the star gets a useful size.
+
+29/12/2026, comment:
+Review of coaxis/08. The criteria, stories 12 and 13 (and 14, which the change also covers) and the coding standards were checked against the diff.
+
+Found and fixed, each code fix with a test that failed before:
+- Pressing Stop for the mount ended a running screw calibration whenever a focuser was connected, also one that stood still. A focuser that stands still is still told to stop, but that no longer counts as a move.
+- A side of focus named in the Focus panel while the star was too small was kept when the star grew again, although it may have gone through focus. The app now asks again then.
+- A driver that accepts a move only when it is over cannot be stopped before (through COM, a stop waits behind the move). The app now notices a move accepted after 1 second or more, and makes the next moves in steps of 1% of the travel. The first such move still runs to its end. The comment that said a stop never waits is corrected.
+- A move refused by a relative focuser left the app's counted position wrong, and so perhaps the side. The app now forgets the focus then.
+- A driver that refused to turn its temperature compensation on again was not disconnected. It is now.
+- The help did not say that the screw instructions also pause while the focuser moves.
+
+Found, not fixed:
+- The amount of a turn depends on the size of the star. The measured error is the shadow offset divided by the ring radius, and by this change's own model of coma the offset stays the same while the ring grows. So a star smaller or larger than during the screw calibration gives turns that are too large or too small, in the right direction. Defocus the Star always aims for the same size, but by hand the ring may be anything from 20 pixels to 0.4 of the picture. A fix would store the ring size with the screw calibration. That goes beyond this issue and needs a check on a real star.
+
+Checked: the solution builds without warnings, and all tests that run on Linux pass. `Coaxis.App` was only read; no problem found there.
+
+**Needs manual verification** (in addition to the list above):
+- With a real ASCOM focuser: Stop during a long move, in particular with an older driver that accepts a move only when it is over.
+- On a real star: calibrate the screws at one ring size, then defocus clearly more and clearly less on the same side, and compare the amounts of the turns. If they differ, store the ring size with the screw calibration.

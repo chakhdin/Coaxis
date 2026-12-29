@@ -28,6 +28,9 @@ public class FocuserTests
         /// <summary>Whether moves are ignored.</summary>
         public bool IsStuck { get; set; }
 
+        /// <summary>Called after each move was asked for, before it is accepted; may fail or wait.</summary>
+        public Func<Task> OnMove { get; set; } = () => Task.CompletedTask;
+
         /// <summary>The positions moved to.</summary>
         public List<int> Moves { get; } = new();
 
@@ -45,10 +48,11 @@ public class FocuserTests
         }
 
         /// <inheritdoc/>
-        public Task MoveAsync(int position, CancellationToken cancellationToken)
+        public async Task MoveAsync(int position, CancellationToken cancellationToken)
         {
             Moves.Add(position);
-            return IsStuck ? Task.CompletedTask : inner.MoveAsync(position, cancellationToken);
+            if (!IsStuck) await inner.MoveAsync(position, cancellationToken);
+            await OnMove();
         }
 
         /// <inheritdoc/>
@@ -222,6 +226,40 @@ public class FocuserTests
         Assert.Equal(5_300, rig.Coordinator.State.Position);
     }
 
+    /// <summary>A driver that accepts a move only when it is over hears no stop before, so its next moves are small.</summary>
+    [Fact]
+    public async Task ADriverThatAcceptsLateMovesInSmallSteps()
+    {
+        Rig rig = await new Rig(0).ConnectAsync(info => info with { LargestMove = 2_000 });
+        rig.Focuser.OnMove = () => rig.Clock.SleepAsync(2, default);
+        await rig.Coordinator.MoveByAsync(2_300);
+        Assert.Equal(new[] { 7_000, 7_100, 7_200, 7_300 }, rig.Focuser.Moves);
+    }
+
+    /// <summary>A stop reaches a focuser that stands still too, but does not make the app think that it moves.</summary>
+    [Fact]
+    public async Task StoppingAtRestIsNotAMove()
+    {
+        Rig rig = await new Rig(1).ConnectAsync();
+        bool wasBusy = false;
+        rig.Coordinator.Changed += () => wasBusy |= rig.Coordinator.State.IsBusy;
+        Assert.True(await rig.Coordinator.StopAsync());
+        Assert.True(rig.Focuser.Halts >= 1);
+        Assert.False(wasBusy);
+    }
+
+    /// <summary>After a refused move, the app no longer trusts the position it counts for a relative focuser.</summary>
+    [Fact]
+    public async Task ARefusedMoveForgetsACountedFocus()
+    {
+        Rig rig = await new Rig(1).ConnectAsync(info => info with { Limit = null });
+        await rig.Coordinator.DefocusAsync(null);
+        Assert.NotNull(rig.Coordinator.State.Side);
+        rig.Focuser.OnMove = () => throw new AscomException(AscomErrorKind.Refused, "no");
+        await rig.Coordinator.MoveByAsync(10);
+        Assert.Equal((null, "no"), (rig.Coordinator.State.Side, rig.Coordinator.State.Message));
+    }
+
     /// <summary>A stop that the driver does not carry out is reported.</summary>
     [Fact]
     public async Task AnUnconfirmedStopIsReported()
@@ -289,6 +327,20 @@ public class FocuserTests
         await focuser.HaltAsync();
         await focuser.DisconnectAsync();
         Assert.Equal(new[] { "Connected = True", "TempComp = False", "Halt", "Move 8500", "Halt", "TempComp = True", "Connected = False" }, device.Sent);
+        Assert.True(device.IsDisposed);
+    }
+
+    /// <summary>A driver that refuses to turn its temperature compensation on again is disconnected all the same.</summary>
+    [Fact]
+    public async Task DisconnectsWithoutCompensation()
+    {
+        FakeAscomDevice device = Driver();
+        device.Has("TempComp", true);
+        var focuser = new AscomFocuser(_ => Task.FromResult<IAscomDevice>(device));
+        await focuser.ConnectAsync(default);
+        device.Fails("TempComp", new AscomException(AscomErrorKind.Refused, "no"));
+        await focuser.DisconnectAsync();
+        Assert.Equal("Connected = False", device.Sent[^1]);
         Assert.True(device.IsDisposed);
     }
 

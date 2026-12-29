@@ -101,7 +101,11 @@ public sealed class AscomFocuser(Func<CancellationToken, Task<IAscomDevice>> ope
         if (Interlocked.Exchange(ref device, null) is not { } d) return;
         try
         {
-            if (restoresCompensation) await InTimeAsync(token => d.SetAsync("TempComp", true, token), requestTimeout, CancellationToken.None).ConfigureAwait(false);
+            if (restoresCompensation)
+            {
+                try { await InTimeAsync(token => d.SetAsync("TempComp", true, token), requestTimeout, CancellationToken.None).ConfigureAwait(false); }
+                catch (AscomException e) when (!e.IsLoss) { } // refused, perhaps because it still moves; disconnect all the same
+            }
             await InTimeAsync(token => d.SetAsync("Connected", false, token), requestTimeout, CancellationToken.None).ConfigureAwait(false);
         }
         catch (AscomException) { } // it is let go below all the same

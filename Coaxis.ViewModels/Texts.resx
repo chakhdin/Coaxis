@@ -146,7 +146,7 @@
     <value>**Keep Centered** recenters automatically when the star drifts, for example because the polar alignment is not perfect. If the PC goes to sleep, the app stops the mount first and turns Keep Centered off.</value>
   </data>
   <data name="HelpMovingTheTelescopeStop" xml:space="preserve">
-    <value>The large **Stop** button on the image stops the mount and a motor focuser at once, whatever they are doing. So does the **Esc** key, wherever the keyboard focus is. While the mount moves, and until it has confirmed that it stopped, the screw instructions pause; don't turn a screw then. If the mount doesn't confirm a stop, the app says so and keeps trying.</value>
+    <value>The large **Stop** button on the image stops the mount and a motor focuser at once, whatever they are doing. So does the **Esc** key, wherever the keyboard focus is. While the mount or the focuser moves, and until it has confirmed that it stopped, the screw instructions pause; don't turn a screw then. If the mount doesn't confirm a stop, the app says so and keeps trying.</value>
   </data>
   <data name="HelpMovingTheTelescopeSafety" xml:space="preserve">
     <value>Recentering also stops by itself when the star is lost after a move, when the star moves the wrong way for the mount calibration, or when the app has moved the mount 2° in total from the place you last confirmed. You confirm a place when you hold an arrow, tap Calibrate Mount or Recenter, or turn on automatic recentering; a recentering that succeeds doesn't count. After any stop, automatic recentering stays off, and the app shows why. Turn on **Keep Centered** or **Recenter While Collimating** again when all is well.</value>

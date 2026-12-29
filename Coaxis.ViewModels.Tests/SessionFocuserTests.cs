@@ -235,6 +235,26 @@ public class SessionFocuserTests
         Assert.Null(s.FocusSide);
         for (int i = 0; i < 6; i++) await f.FeedOne(s, Star(60));
         Assert.Equal("Which side of focus is the star on?", vm.Title);
+
+        for (int i = 0; i < 6; i++) await f.FeedOne(s, Star(16));
+        s.SetFocusSide(FocusSide.Inside); // named in the Focus panel while the star is small
+        for (int i = 0; i < 6; i++) await f.FeedOne(s, Star(60));
+        Assert.Null(s.FocusSide); // it may have grown on the other side
+    });
+
+    /// <summary>Stop, meant for the mount, does not end the screw calibration when the focuser stands still.</summary>
+    [Fact]
+    public Task StoppingTheMountKeepsTheWizard() => Run(async f =>
+    {
+        (ScopeSession s, HeldFocuser focuser) = await Held(f);
+        await f.Feed(s, 6);
+        s.StartScrewCalibration();
+        await f.Feed(s, 12);
+        Assert.Equal(CalibrationPhaseKind.AwaitingTurn, s.Guidance.CalibrationPhase?.Kind);
+        s.StopMotion();
+        await WaitFor(() => focuser.Halts >= 2, "both stops");
+        Assert.Equal(CalibrationPhaseKind.AwaitingTurn, s.Guidance.CalibrationPhase?.Kind);
+        Assert.Equal(FocusSide.Outside, s.FocusSide);
     });
 
     /// <summary>A focuser stops at its driver's limits, and the app says why.</summary>

@@ -210,8 +210,10 @@ public sealed partial class ScopeSession
         FocusNeed? before = defocus.Need;
         defocus.Add(result);
         if (SizeNeed != FocusNeed.None) calibrator = null; // its measurements must all be made at one focus
-        // Without a focuser that knows the way, a star that becomes small may go through focus unseen: ask again.
-        if (defocus.Need != FocusNeed.TooClose || before is null or FocusNeed.TooClose || Focuser.Side is not null) return;
+        // Without a focuser that knows the way, a star may go through focus unseen while it is small. So ask again when it
+        // becomes small, and also when it grows again, because the user may have named the side in between.
+        bool wasClose = before == FocusNeed.TooClose, isClose = defocus.Need == FocusNeed.TooClose;
+        if (before is null || wasClose == isClose || Focuser.Side is not null) return;
         FocusSide? side = FocusSide;
         lastSide = null;
         SideChanged(side);

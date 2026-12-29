@@ -40,7 +40,7 @@ public interface IFocuser
     /// <returns>A task that completes when the driver accepted it; some drivers accept it only when the move is over.</returns>
     Task MoveAsync(int position, CancellationToken cancellationToken);
 
-    /// <summary>Stops a move at once. Never waits for a move that is being asked for.</summary>
+    /// <summary>Stops a move at once. A driver that accepts a move only when it is over may answer no sooner than that.</summary>
     /// <returns>A task that completes when the driver accepted it.</returns>
     Task HaltAsync();
 

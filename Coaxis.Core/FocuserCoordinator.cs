@@ -107,6 +107,9 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
     /// <summary>The longest way to look for an effect in one direction, as a share of the travel.</summary>
     private const double LongestSearch = 1.0 / 4;
 
+    /// <summary>A driver that takes this long to accept a move, seconds, accepts it only when it is over, and may not hear a stop before.</summary>
+    private const double LateAnswer = 1;
+
     /// <summary>A focuser that cannot stop moves by at most this share of its travel at a time, so that a stop still helps.</summary>
     private const double UnstoppableStep = 1.0 / 100;
 
@@ -127,6 +130,9 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
 
     /// <summary>What it says about itself.</summary>
     private FocuserInfo info = new("", null, 1, false);
+
+    /// <summary>Whether the driver took long to accept a move, so that a stop may have to wait for the end of one.</summary>
+    private bool acceptsLate;
 
     /// <summary>Ends the connection attempt and the watch.</summary>
     private CancellationTokenSource? link;
@@ -174,7 +180,7 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
             FocuserInfo connected = await next.ConnectAsync(cancel.Token);
             FocuserReading reading = await next.ReadAsync(cancel.Token);
             if (link != cancel) throw new OperationCanceledException();
-            (focuser, info) = (next, connected);
+            (focuser, info, acceptsLate) = (next, connected, false);
             Set(new FocuserState
             {
                 Connection = FocuserConnection.Connected, Name = connected.Name, Position = reading.Position, ReportsMotion = reading.IsMoving,
@@ -324,7 +330,7 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
     /// <returns>A task that completes when it is over.</returns>
     private async Task RunAsync(FocuserActivity activity, Func<IFocuser, CancellationToken, Task> work)
     {
-        if (focuser is not { } f || job is not null || State.IsBusy) return;
+        if (focuser is not { } f || job is not null || State.IsBusy || stopping is { IsCompleted: false }) return;
         var done = new TaskCompletionSource();
         var cancel = new CancellationTokenSource();
         job = (cancel, done.Task);
@@ -340,6 +346,7 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             message = e.Message;
+            if (info.Limit is null) focus = null; // nobody knows whether the move was made
             await TryHaltAsync(f); // a move may be under way
         }
         job = null;
@@ -352,7 +359,8 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
     /// <returns>Whether it stands still.</returns>
     private async Task<bool> StopAsync(IFocuser f)
     {
-        Set(State with { IsStopping = true });
+        // A focuser that stands still is told to stop as well, but that does not disturb the measurements.
+        Set(State with { IsStopping = State.IsBusy });
         job?.Cancel.Cancel();
         bool stands = false;
         await TryHaltAsync(f);
@@ -425,12 +433,14 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
     /// <exception cref="FocusingException">When it stands still elsewhere.</exception>
     private async Task MoveToAsync(IFocuser f, int target, CancellationToken token)
     {
-        int longest = info.CanHalt ? info.LargestMove : Math.Clamp((int)(Range * UnstoppableStep), 1, info.LargestMove);
         while (Position != target)
         {
+            int longest = info.CanHalt && !acceptsLate ? info.LargestMove : Math.Clamp((int)(Range * UnstoppableStep), 1, info.LargestMove);
             int start = Position, next = start + Math.Clamp(target - start, -longest, longest);
             token.ThrowIfCancellationRequested();
+            double asked = clock.Now;
             await f.MoveAsync(next, CancellationToken.None); // not given up halfway: it may have reached the driver
+            acceptsLate |= clock.Now - asked >= LateAnswer;
             do
             {
                 token.ThrowIfCancellationRequested();
