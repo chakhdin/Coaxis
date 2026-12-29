@@ -1,6 +1,6 @@
 // Coaxis.Core/SetupProfiles.cs
 // Purpose:
-//   Telescope setup profiles and the store that holds them (port of SetupProfiles.swift): per-telescope
+//   Telescope setup profiles and the store that holds them (port of SetupProfiles.swift): the type of telescope,
 //   screw calibrations, image orientation, camera settings and mount calibration, and which profile is in use.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT

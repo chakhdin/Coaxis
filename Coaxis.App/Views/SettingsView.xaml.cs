@@ -112,7 +112,10 @@ public sealed partial class SettingsView : UserControl
         content.Children.Add(scope);
         var dialog = new ContentDialog
         {
-            Title = Texts.Get("SettingsNewProfileTitle"), Content = content, PrimaryButtonText = Texts.Get("SettingsCreate"), CloseButtonText = Texts.Get("SettingsCancel"),
+            Title = Texts.Get("SettingsNewProfileTitle"),
+            // The questions about an RC can make it longer than the window.
+            Content = new ScrollViewer { Content = content, Padding = new Thickness(0, 0, 16, 0), HorizontalScrollMode = ScrollMode.Disabled },
+            PrimaryButtonText = Texts.Get("SettingsCreate"), CloseButtonText = Texts.Get("SettingsCancel"),
             DefaultButton = ContentDialogButton.Primary, IsPrimaryButtonEnabled = false,
         };
         Settings.NewProfileName = "";

@@ -50,3 +50,23 @@ Checked on Linux: `Coaxis.sln` builds without warnings, and all its tests except
 - Simulated star with an SCT profile: calibration and guidance as before.
 - An existing profile from an earlier version still has its screw calibration.
 - Help topics "Calibrating the Screws" and "Telescope Profiles".
+
+29/12/2026, comment:
+Review. Every acceptance criterion and stories 1, 3, 4, 5 and 21 are met in the code. There were no bugs in saving, loading or changing the type.
+
+Found and fixed:
+- Primary drawing: the arrow around a screw crossed the circle of the focuser. The circle is smaller now.
+- New Profile dialog: with the questions about an RC it could be longer than a small window, without a way to scroll. It scrolls now.
+- Help, Getting Started said "Only ever adjust the secondary screws", which is wrong for an RC. It now says this of an SCT and points to Telescope Profiles for an RC.
+- The note under Telescope in Settings said "calibrations"; it now says "screw calibrations", as in the glossary.
+- The new enums that are saved in the profile now name their JSON converter, like the other saved ones. The file is the same.
+- Comments that still spoke of the secondary only, or of all calibrations of the telescope, and one test summary, now say what the code does.
+
+Not changed, for ticket 15:
+- On an RC the guidance title and the status still say "Collimated" when the centre star is good; only the text below the title says that this does not prove collimation. Story 48 (both steps in one round) belongs to that ticket.
+
+Checked on Linux: `Coaxis.sln` builds without warnings, and all tests except the Windows-only ones pass (Core 896, Cameras 129, ViewModels 288). The changes in `Coaxis.App` were only read, not compiled.
+
+**Needs manual verification** (Windows), besides the list above:
+- New Profile dialog with RC chosen, in a low window: it scrolls, and the name can be typed at once.
+- Drawing of the primary screws, large and small: the arrow does not touch the inner circle.

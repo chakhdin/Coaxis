@@ -14,7 +14,7 @@
     <comment>In the help, **stars** mark bold words; use the names shown in the app.</comment>
   </data>
   <data name="HelpGettingStarted1" xml:space="preserve">
-    <value>Collimating an SCT means tilting the **secondary mirror** (the three screws in the center of the corrector plate) until a defocused star's rings are perfectly concentric. Only ever adjust the secondary screws.</value>
+    <value>Collimating an SCT means tilting the **secondary mirror** (the three screws in the center of the corrector plate) until a defocused star's rings are perfectly concentric. On an SCT, only ever adjust the secondary screws. For an RC, see **Telescope Profiles**.</value>
   </data>
   <data name="HelpGettingStarted2" xml:space="preserve">
     <value>1. Let the telescope cool for at least 30 minutes. Pick a bright star high in the sky, or an artificial star at least 30 m (100 ft) away for Day mode.</value>
@@ -546,7 +546,7 @@
     <value>Moving…</value>
   </data>
   <data name="SettingsNoteProfile" xml:space="preserve">
-    <value>The type of telescope, calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
+    <value>The type of telescope, screw calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
   </data>
   <data name="SettingsNoteNewProfile" xml:space="preserve">
     <value>Name the telescope and choose its type. The new profile starts uncalibrated.</value>

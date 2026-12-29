@@ -301,7 +301,7 @@ public class PanelTests
         Assert.False(vm.SwitchToFineCommand.CanExecute(null));
     });
 
-    /// <summary>For an RC the texts are about the primary, seen from behind, and do not call the telescope collimated by one star.</summary>
+    /// <summary>For an RC the texts are about the primary, seen from behind, and say that one star does not prove collimation.</summary>
     [Fact]
     public Task RcTexts() => Run(async f =>
     {

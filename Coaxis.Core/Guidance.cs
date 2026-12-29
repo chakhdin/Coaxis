@@ -1,7 +1,7 @@
 // Coaxis.Core/Guidance.cs
 // Purpose:
 //   Collimation guidance (port of Guidance.swift): the collimated thresholds and tolerance, the three
-//   secondary-mirror screws, the screw calibration and the wizard that learns it, the solver that turns
+//   screws of a mirror, the screw calibration and the wizard that learns it, the solver that turns
 //   the measured error into screw turns, the detector that decides when the scope is collimated, and
 //   the guidance state shown by the UI.
 // Copyright (c) 2026 David Mercer

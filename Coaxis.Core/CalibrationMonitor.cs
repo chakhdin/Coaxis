@@ -92,7 +92,7 @@ public sealed class CalibrationMonitor
     /// the ones made after it fit too.
     /// </summary>
     /// <param name="mode">The mode.</param>
-    /// <param name="calibrations">All calibrations of the telescope.</param>
+    /// <param name="calibrations">The screw calibrations of the mirror in use, one per mode.</param>
     /// <exception cref="ArgumentNullException">When <paramref name="calibrations"/> is null.</exception>
     public void Keep(AnalysisMode mode, IEnumerable<ScrewCalibration> calibrations)
     {

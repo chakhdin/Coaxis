@@ -62,7 +62,7 @@ public sealed partial class ScrewDiagram : Canvas
         Rgba white = new(255, 255, 255), turn = tighten ? new Rgba(255, 214, 10) : new Rgba(255, 159, 10);
         Add(new Ellipse { Width = 2 * r - 2, Height = 2 * r - 2, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 1, 1);
         if (mirror == Mirror.Primary)
-            Add(new Ellipse { Width = 0.6 * r, Height = 0.6 * r, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 0.7 * r, 0.7 * r);
+            Add(new Ellipse { Width = 0.36 * r, Height = 0.36 * r, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 0.82 * r, 0.82 * r); // inside the arrows
         foreach (ScrewID id in Enum.GetValues<ScrewID>())
         {
             double angle = -Math.PI / 2 - Math.PI / 3 + (int)id * 2 * Math.PI / 3;

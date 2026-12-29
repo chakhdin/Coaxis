@@ -60,7 +60,7 @@ public sealed class SyntheticFrameSource : IFrameSource
         public double FramesPerSecond { get; init; } = 10.0;
 
         /// <summary>
-        /// Shadow movement per full turn of tightening each secondary screw, pixels at zoom 1. A screw missing here does
+        /// Shadow movement per full turn of tightening each screw, pixels at zoom 1. A screw missing here does
         /// nothing. The setter keeps its own copy (Swift dictionaries are values).
         /// </summary>
         /// <exception cref="ArgumentNullException">When set to null.</exception>
@@ -189,7 +189,7 @@ public sealed class SyntheticFrameSource : IFrameSource
         lock (gate) scene = scene with { ShadowOffset = scene.ShadowOffset + delta };
     }
 
-    /// <summary>Simulates turning a secondary screw; does nothing for a screw with no response.</summary>
+    /// <summary>Simulates turning a screw of the mirror in use; does nothing for a screw with no response.</summary>
     /// <param name="screw">The screw.</param>
     /// <param name="turns">Turns; positive tightens.</param>
     public void TurnScrew(ScrewID screw, double turns)

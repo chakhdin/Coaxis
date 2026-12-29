@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 namespace Coaxis.Core;
 
 /// <summary>The kind of telescope. JSON is <c>"sct"</c> or <c>"rc"</c>.</summary>
+[JsonConverter(typeof(RawValueEnumConverter<TelescopeType>))]
 public enum TelescopeType
 {
     /// <summary>Schmidt-Cassegrain: only the secondary mirror has collimation screws.</summary>
@@ -19,6 +20,7 @@ public enum TelescopeType
 }
 
 /// <summary>The mirror that a set of screws A, B and C tilts. JSON is <c>"secondary"</c> or <c>"primary"</c>.</summary>
+[JsonConverter(typeof(RawValueEnumConverter<Mirror>))]
 public enum Mirror
 {
     /// <summary>The small mirror; its screws are reached from the front of the telescope.</summary>
@@ -29,6 +31,7 @@ public enum Mirror
 }
 
 /// <summary>The user's answer to a question about the telescope. JSON is <c>"unknown"</c>, <c>"no"</c> or <c>"yes"</c>.</summary>
+[JsonConverter(typeof(RawValueEnumConverter<Answer>))]
 public enum Answer
 {
     /// <summary>The user does not know.</summary>
@@ -55,7 +58,7 @@ public readonly record struct Telescope(TelescopeType Type, Answer FocuserMovesW
     /// Whether the app can guide this telescope with a screw calibration. Every <see cref="AnalysisMode"/> measures the star
     /// in the centre of the field, so only calibrations of the mirror adjusted by that star are of use.
     /// </summary>
-    /// <param name="calibration">The calibration.</param>
+    /// <param name="calibration">The screw calibration.</param>
     /// <returns>False when it no longer applies.</returns>
     public bool CanUse(ScrewCalibration calibration) => calibration.Mirror == CenterStarMirror;
 }
