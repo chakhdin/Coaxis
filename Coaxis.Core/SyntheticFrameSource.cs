@@ -1,6 +1,6 @@
 // Coaxis.Core/SyntheticFrameSource.cs
 // Purpose:
-//   A simulated defocused star that behaves like a camera (exposure, ISO, zoom, focus, seeing
+//   A simulated defocused star of an SCT, or field of stars of an RC, that behaves like a camera (exposure, ISO, zoom, focus, seeing
 //   jitter), whose star the mount moves and whose shadow the screws move; used by the simulated
 //   camera mode, demos and tests (port of SyntheticFrameSource.swift).
 // Copyright (c) 2026 David Mercer
@@ -67,6 +67,15 @@ public sealed class SyntheticFrameSource : IFrameSource
         public double FramesPerSecond { get; init; } = 10.0;
 
         /// <summary>
+        /// The optics and the field stars of an RC telescope, whose centre star the other settings describe; null for an SCT.
+        /// With it, <see cref="ShadowOffset"/> and <see cref="ScrewResponses"/> are not used. Default null.
+        /// </summary>
+        public RcTelescope? Rc { get; init; }
+
+        /// <summary>An RC telescope with both mirrors out of alignment. The frame has the shape of a 4144 x 2822 sensor.</summary>
+        public static SceneSettings DefaultRc { get; } = new() { Height = 654, OuterRadius = 60, InnerRadius = 27, Rc = new RcTelescope() };
+
+        /// <summary>
         /// Shadow movement per full turn of tightening each screw, pixels at zoom 1. A screw missing here does
         /// nothing. The setter keeps its own copy (Swift dictionaries are values).
         /// </summary>
@@ -85,7 +94,7 @@ public sealed class SyntheticFrameSource : IFrameSource
             other is not null && Width == other.Width && Height == other.Height && StarOffset.Equals(other.StarOffset)
             && ShadowOffset.Equals(other.ShadowOffset) && OuterRadius.Equals(other.OuterRadius)
             && InnerRadius.Equals(other.InnerRadius) && Defocus.Equals(other.Defocus) && SeeingJitter.Equals(other.SeeingJitter) && Noise.Equals(other.Noise)
-            && FramesPerSecond.Equals(other.FramesPerSecond) && screwResponses.Count == other.screwResponses.Count
+            && FramesPerSecond.Equals(other.FramesPerSecond) && Equals(Rc, other.Rc) && screwResponses.Count == other.screwResponses.Count
             && screwResponses.All(kv => other.screwResponses.TryGetValue(kv.Key, out var v) && v.Equals(kv.Value));
 
         /// <summary>Hash consistent with <see cref="Equals(SceneSettings?)"/> (responses in screw order).</summary>
@@ -94,7 +103,7 @@ public sealed class SyntheticFrameSource : IFrameSource
         {
             var h = new HashCode();
             h.Add(Width); h.Add(Height); h.Add(StarOffset); h.Add(ShadowOffset); h.Add(OuterRadius); h.Add(InnerRadius); h.Add(Defocus);
-            h.Add(SeeingJitter); h.Add(Noise); h.Add(FramesPerSecond);
+            h.Add(SeeingJitter); h.Add(Noise); h.Add(FramesPerSecond); h.Add(Rc);
             foreach (var kv in screwResponses.OrderBy(kv => kv.Key)) { h.Add(kv.Key); h.Add(kv.Value); }
             return h.ToHashCode();
         }
@@ -120,6 +129,9 @@ public sealed class SyntheticFrameSource : IFrameSource
     /// <summary>The radius of the star in focus at zoom 1, pixels: the seeing keeps it from becoming a point.</summary>
     private const double FocusedRadius = 3;
 
+    /// <summary>How much the seeing changes a star's shape, compared with how much it moves the star.</summary>
+    private const double ShapeSeeing = 0.3;
+
     /// <summary>Longest wait between frames, seconds; longer (or infinite) intervals are cut to this. Swift has no limit.</summary>
     private const double MaxIntervalSeconds = 3600;
 
@@ -129,8 +141,11 @@ public sealed class SyntheticFrameSource : IFrameSource
     /// <summary>Guards every field below; frames are rendered and published while holding it, like a Swift actor.</summary>
     private readonly object gate = new();
 
-    /// <summary>Seeing and noise-seed generator; seeded with 42 like Swift and never reset.</summary>
-    private readonly SplitMix64 rng = new(42);
+    /// <summary>The seed unless another is given, the same as in Swift.</summary>
+    private const ulong DefaultSeed = 42;
+
+    /// <summary>Seeing and noise-seed generator; never reset.</summary>
+    private readonly SplitMix64 rng;
 
     /// <summary>The current scene.</summary>
     private SceneSettings scene;
@@ -158,10 +173,12 @@ public sealed class SyntheticFrameSource : IFrameSource
 
     /// <summary>Creates a source.</summary>
     /// <param name="scene">The starting scene.</param>
+    /// <param name="seed">The seed of the seeing and the noise: the same seed gives the same pictures.</param>
     /// <exception cref="ArgumentNullException">When <paramref name="scene"/> is null.</exception>
-    public SyntheticFrameSource(SceneSettings scene)
+    public SyntheticFrameSource(SceneSettings scene, ulong seed = DefaultSeed)
     {
         ArgumentNullException.ThrowIfNull(scene);
+        rng = new SplitMix64(seed);
         this.scene = scene;
     }
 
@@ -192,7 +209,7 @@ public sealed class SyntheticFrameSource : IFrameSource
         lock (gate) scene = scene with { StarOffset = scene.StarOffset + delta };
     }
 
-    /// <summary>Moves the shadow directly.</summary>
+    /// <summary>Moves the shadow of a simulated SCT directly.</summary>
     /// <param name="delta">Movement at zoom 1, pixels.</param>
     public void MoveShadow(Point2 delta)
     {
@@ -206,13 +223,19 @@ public sealed class SyntheticFrameSource : IFrameSource
         lock (gate) scene = scene with { Defocus = defocus };
     }
 
-    /// <summary>Simulates turning a screw of the mirror in use; does nothing for a screw with no response.</summary>
+    /// <summary>Simulates turning a screw; does nothing for a screw with no response.</summary>
     /// <param name="screw">The screw.</param>
     /// <param name="turns">Turns; positive tightens.</param>
-    public void TurnScrew(ScrewID screw, double turns)
+    /// <param name="mirror">The mirror of an RC that the screw tilts. An SCT has only one set of screws, which is turned in any case.</param>
+    public void TurnScrew(ScrewID screw, double turns, Mirror mirror = Mirror.Secondary)
     {
         lock (gate)
         {
+            if (scene.Rc is { } rc)
+            {
+                scene = scene with { Rc = rc.Turned(mirror, screw, turns) };
+                return;
+            }
             if (!scene.ScrewResponses.TryGetValue(screw, out var r)) return;
             scene = scene with { ShadowOffset = scene.ShadowOffset + r * turns };
         }
@@ -366,42 +389,90 @@ public sealed class SyntheticFrameSource : IFrameSource
             var s = settings;
             double lensScale = s.Lens == CameraLens.Telephoto ? 2.0 : 1.0;
             double zoom = s.Zoom * lensScale;
-            double jx = rng.NextGaussian();
-            double jy = rng.NextGaussian();
-            var jitter = new Point2(jx, jy) * scene.SeeingJitter;
-            var center = new Point2((double)(scene.Width - 1) / 2, (double)(scene.Height - 1) / 2)
-                         + scene.StarOffset * zoom + jitter;
-            double size = Math.Max(Math.Abs(scene.Defocus), FocusedRadius / scene.OuterRadius);
-            double outerRadius = scene.OuterRadius * size * zoom;
-            double innerRadius = scene.InnerRadius * Math.Abs(scene.Defocus) * zoom;
-            double sx = rng.NextGaussian();
-            double sy = rng.NextGaussian();
-            var shadowOffset = scene.ShadowOffset * zoom + new Point2(sx, sy) * (scene.SeeingJitter * 0.3);
-            // Same light spread over a larger disk when zoomed in or further from focus.
-            double brightness = 170 * (s.ExposureDuration * s.Iso) / (400.0 / 30) / (zoom * zoom) / (size * size);
+            // The same light spread over a larger disk when zoomed in.
+            double brightness = 170 * (s.ExposureDuration * s.Iso) / (400.0 / 30) / (zoom * zoom);
             double edgeWidth = 1.5 + 25 * Math.Abs(1 - s.LensPosition);
             double noise = scene.Noise * Math.Sqrt(s.Iso / 400);
-            ulong seed = rng.Next();
-            var star = new StarRenderer.Defocused
-            {
-                Width = scene.Width,
-                Height = scene.Height,
-                Center = center,
-                OuterRadius = outerRadius,
-                InnerRadius = innerRadius,
-                ShadowOffset = shadowOffset,
-                Brightness = brightness,
-                EdgeWidth = edgeWidth,
-                Noise = noise,
-                Seed = seed,
-            };
-            var image = StarRenderer.Render(star);
+            var image = scene.Rc is { } rc ? RenderRc(rc, zoom, brightness, edgeWidth, noise) : RenderSct(zoom, brightness, edgeWidth, noise);
             frameIndex = unchecked(frameIndex + 1);
             double timestamp = (double)frameIndex / scene.FramesPerSecond;
             double interval = SwiftMath.Max(1 / scene.FramesPerSecond, s.ExposureDuration);
             // A NaN or zero interval (a NaN or infinite frame rate) would make the loop spin; Swift sleeps NaN seconds or traps.
             if (!(interval > 0)) interval = s.ExposureDuration > 0 ? s.ExposureDuration : FallbackIntervalSeconds;
             return (new CapturedFrame(image, timestamp), interval);
+        }
+    }
+
+    /// <summary>Draws the star of an SCT. Call with <see cref="gate"/> held.</summary>
+    /// <param name="zoom">The scale of the picture.</param>
+    /// <param name="brightness">The ring's brightness at a <see cref="SceneSettings.Defocus"/> of 1, levels.</param>
+    /// <param name="edgeWidth">Edge softness, pixels.</param>
+    /// <param name="noise">Read noise sigma, levels.</param>
+    /// <returns>The picture.</returns>
+    private LumaImage RenderSct(double zoom, double brightness, double edgeWidth, double noise)
+    {
+        double jx = rng.NextGaussian();
+        double jy = rng.NextGaussian();
+        var jitter = new Point2(jx, jy) * scene.SeeingJitter;
+        var center = new Point2((double)(scene.Width - 1) / 2, (double)(scene.Height - 1) / 2)
+                     + scene.StarOffset * zoom + jitter;
+        double size = Math.Max(Math.Abs(scene.Defocus), FocusedRadius / scene.OuterRadius);
+        double sx = rng.NextGaussian();
+        double sy = rng.NextGaussian();
+        var shadowOffset = scene.ShadowOffset * zoom + new Point2(sx, sy) * (scene.SeeingJitter * ShapeSeeing);
+        ulong seed = rng.Next();
+        return StarRenderer.Render(new StarRenderer.Defocused
+        {
+            Width = scene.Width,
+            Height = scene.Height,
+            Center = center,
+            OuterRadius = scene.OuterRadius * size * zoom,
+            InnerRadius = scene.InnerRadius * Math.Abs(scene.Defocus) * zoom,
+            ShadowOffset = shadowOffset,
+            Brightness = brightness / (size * size), // the same light on a larger disk further from focus
+            EdgeWidth = edgeWidth,
+            Noise = noise,
+            Seed = seed,
+        });
+    }
+
+    /// <summary>
+    /// Draws the centre star and the field stars of an RC. The seeing moves and deforms each star by itself, because their light
+    /// comes through different air. Call with <see cref="gate"/> held.
+    /// </summary>
+    /// <param name="rc">The telescope.</param>
+    /// <param name="zoom">The scale of the picture.</param>
+    /// <param name="brightness">The centre star's brightness at a <see cref="SceneSettings.Defocus"/> of 1, levels.</param>
+    /// <param name="edgeWidth">Edge softness, pixels.</param>
+    /// <param name="noise">Read noise sigma, levels.</param>
+    /// <returns>The picture.</returns>
+    private LumaImage RenderRc(RcTelescope rc, double zoom, double brightness, double edgeWidth, double noise)
+    {
+        var middle = new Point2((double)(scene.Width - 1) / 2, (double)(scene.Height - 1) / 2);
+        double halfDiagonal = new Point2(scene.Width, scene.Height).Length / 2;
+        Point2 shadowOffset = (rc.Coma + rc.SecondaryOffset * scene.Defocus) * zoom;
+        var stars = new List<FieldRenderer.Star>();
+        foreach (RcFieldStar star in rc.FieldStars.Prepend(new RcFieldStar(Point2.Zero, 1)))
+        {
+            Point2 place = scene.StarOffset + star.Position * halfDiagonal;
+            stars.Add(new FieldRenderer.Star(
+                middle + place * zoom + Seeing(1),
+                scene.OuterRadius * scene.Defocus * zoom,
+                scene.InnerRadius / scene.OuterRadius,
+                shadowOffset + Seeing(ShapeSeeing),
+                rc.AstigmatismAt(place / halfDiagonal) * zoom + Seeing(ShapeSeeing),
+                brightness * star.Brightness,
+                scene.OuterRadius * zoom,
+                FocusedRadius * zoom));
+        }
+        return FieldRenderer.Render(scene.Width, scene.Height, stars, new StarRenderer.Defocused().Background, edgeWidth, noise, rng.Next());
+
+        // A random vector. Param share: its size compared with the star's movement. Returns: the vector, pixels.
+        Point2 Seeing(double share)
+        {
+            double x = rng.NextGaussian();
+            double y = rng.NextGaussian();
+            return new Point2(x, y) * (scene.SeeingJitter * share);
         }
     }
 }

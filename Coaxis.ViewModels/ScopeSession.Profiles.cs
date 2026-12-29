@@ -62,6 +62,7 @@ public sealed partial class ScopeSession
             PersistCalibrations();
             calibrationMonitor.DoubtAll();
             ResetMeasurements();
+            MatchSimulatedStar();
         }
         OnPropertyChanged(nameof(Telescope));
     }
@@ -148,5 +149,6 @@ public sealed partial class ScopeSession
         MountCalibration? calibration = profileStore.Active.MountCalibration;
         _ = ChangeMountCalibrationAsync(calibration, () => coordinator.SetCalibration(calibration)); // also stops the mount
         ResetMeasurements();
+        MatchSimulatedStar();
     }
 }

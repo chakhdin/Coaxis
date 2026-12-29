@@ -133,7 +133,7 @@ public sealed partial class ScopeSession
         services.Ui.VerifyAccess();
         if (Guidance.IsPaused) return;
         if (calibrator is not { Phase: { Kind: CalibrationPhaseKind.AwaitingTurn, Screw: { } screw } } wizard) return;
-        (source as SyntheticFrameSource)?.TurnScrew(screw, wizard.Step);
+        (source as SyntheticFrameSource)?.TurnScrew(screw, wizard.Step, Mirror);
         wizard.ConfirmTurn();
         ResetEstimate(); // measure only frames taken after the turn
         RefreshGuidance();
@@ -185,13 +185,13 @@ public sealed partial class ScopeSession
         RefreshGuidance();
     }
 
-    /// <summary>Simulated star only: turns a simulated screw.</summary>
+    /// <summary>Simulated star only: turns a simulated screw of the mirror that is guided now.</summary>
     /// <param name="instruction">The screw and how far.</param>
     public void SimulateScrewTurn(ScrewInstruction instruction)
     {
         services.Ui.VerifyAccess();
         if (source is not SyntheticFrameSource star) return;
-        star.TurnScrew(instruction.Screw, instruction.Turns);
+        star.TurnScrew(instruction.Screw, instruction.Turns, Mirror);
         ResetEstimate(); // the pattern just changed
     }
 

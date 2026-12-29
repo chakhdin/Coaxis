@@ -79,8 +79,9 @@ public sealed class SessionServices
     public Func<string?, CancellationToken, Task<IReadOnlyList<CameraChoice>>> FindAlpacaCameras { get; init; } =
         new AlpacaDiscovery(AlpacaDevice.SharedClient).FindCamerasAsync;
 
-    /// <summary>Makes the simulated star.</summary>
-    public Func<IFrameSource> CreateSimulatedStar { get; init; } = static () => new SyntheticFrameSource();
+    /// <summary>Makes the simulated star of a type of telescope; that of an RC comes with field stars.</summary>
+    public Func<TelescopeType, IFrameSource> CreateSimulatedStar { get; init; } = static type =>
+        type == TelescopeType.Rc ? new SyntheticFrameSource(SyntheticFrameSource.SceneSettings.DefaultRc) : new SyntheticFrameSource();
 
     /// <summary>Whether to show the simulated star until the user chooses.</summary>
     public bool SimulatedByDefault { get; init; }

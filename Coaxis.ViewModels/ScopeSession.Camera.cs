@@ -26,6 +26,9 @@ public sealed partial class ScopeSession
     /// <summary>The camera or simulated star.</summary>
     private IFrameSource source;
 
+    /// <summary>The type of telescope that <see cref="source"/> simulates, or null when it is not a simulated star.</summary>
+    private TelescopeType? simulatedType;
+
     /// <summary>The last call made to a source; the next waits for it, so calls never overlap.</summary>
     private Task sourceCalls = Task.CompletedTask;
 
@@ -254,8 +257,23 @@ public sealed partial class ScopeSession
 
     /// <summary>Makes the source for the replay or the current choice of star.</summary>
     /// <returns>A new source, not started.</returns>
-    private IFrameSource MakeSource() => replay is not null ? new RecordedFrameSource(Path.Combine(services.RecordingsDirectory, replay), services.Time)
-        : usesSimulatedStar ? services.CreateSimulatedStar() : services.CreateCamera(CameraChoice);
+    private IFrameSource MakeSource()
+    {
+        simulatedType = null;
+        if (replay is not null) return new RecordedFrameSource(Path.Combine(services.RecordingsDirectory, replay), services.Time);
+        if (!usesSimulatedStar) return services.CreateCamera(CameraChoice);
+        simulatedType = Telescope.Type;
+        return services.CreateSimulatedStar(Telescope.Type);
+    }
+
+    /// <summary>Replaces the simulated star when the telescope in use is of another type than the one it simulates.</summary>
+    private void MatchSimulatedStar()
+    {
+        if (simulatedType is not { } type || type == Telescope.Type) return;
+        if (Mount.Connection.Kind != MountConnectionKind.Disconnected) DisconnectMount(); // the simulated devices move the old star
+        DisconnectFocuser();
+        ReplaceSource(ForgetFocusSide);
+    }
 
     /// <summary>One run of the camera, from its start to the end of its frames. Never faults.</summary>
     /// <param name="camera">The source.</param>

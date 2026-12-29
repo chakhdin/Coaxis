@@ -77,7 +77,7 @@
     <value>Under Telescope in Settings you can change the type later. If the telescope has screw calibrations, the app asks first, because those that do not fit the other type are deleted. A profile made before there was a choice is an SCT.</value>
   </data>
   <data name="HelpTelescopeProfilesRc" xml:space="preserve">
-    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. For now, the app guides only the primary screws of an RC, by the star in the center. That alone does not prove that the telescope is collimated.</value>
+    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. For now, the app guides only the primary screws of an RC, by the star in the center. That alone does not prove that the telescope is collimated. With an RC profile, **Simulated Star** shows an RC: turn it on in Settings to try this indoors.</value>
   </data>
   <data name="HelpTelescopeProfiles3" xml:space="preserve">
     <value>To go back to a telescope, choose it in **Profile**. Everything you set up for it comes back.</value>
@@ -583,7 +583,7 @@
     <value>Rotate and flip the camera image to match what you see at the eyepiece (a star diagonal mirrors it). Calibrations follow. Zoomed Star shows an enlarged view of the star in the corner of the image.</value>
   </data>
   <data name="SettingsNoteSimulated" xml:space="preserve">
-    <value>A computer-generated star with adjustable "screws" and a simulated mount, for trying the app indoors.</value>
+    <value>A computer-generated star with adjustable "screws" and a simulated mount, for trying the app indoors. With an RC profile, it is the star in the center of an RC with two mirrors, with other stars around it.</value>
   </data>
   <data name="SettingsDeleteQuestion" xml:space="preserve">
     <value>Delete “{0}”?</value>

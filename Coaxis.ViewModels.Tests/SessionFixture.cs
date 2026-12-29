@@ -41,6 +41,9 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
     /// <summary>What the simulated star is; scripted unless a test wants the real one.</summary>
     public IFrameSource Star { get; set; } = new ScriptedFrameSource();
 
+    /// <summary>Makes the simulated star of a type of telescope, for a test that needs more than one <see cref="Star"/>.</summary>
+    public Func<TelescopeType, IFrameSource>? MakeStar { get; set; }
+
     /// <summary>The simulated star as a scripted source.</summary>
     public ScriptedFrameSource ScriptedStar => (ScriptedFrameSource)Star;
 
@@ -114,7 +117,7 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         ScopeSession session = await ScopeSession.CreateAsync(new SessionServices
         {
             Ui = Ui, Store = Store, HistoryDirectory = HistoryDirectory, RecordingsDirectory = RecordingsDirectory, AppVersion = "1.2",
-            CreateCamera = MakeCamera, PickAscomCamera = _ => PickCamera(), FindAlpacaCameras = (address, _) => FindCameras(address), CreateSimulatedStar = () => Star, SimulatedByDefault = simulated, Time = Time,
+            CreateCamera = MakeCamera, PickAscomCamera = _ => PickCamera(), FindAlpacaCameras = (address, _) => FindCameras(address), CreateSimulatedStar = type => MakeStar?.Invoke(type) ?? Star, SimulatedByDefault = simulated, Time = Time,
             MountClock = MountClock, CreateMount = _ => Mount(), PickAscomMount = _ => PickAscom(), FindAlpacaMounts = (address, _) => FindAlpaca(address), Feedback = this, Jpeg = this, Location = this, Analyze = Analyze,
             CreateFocuser = _ => Focuser(), PickAscomFocuser = _ => PickFocuser(), FindAlpacaFocusers = (address, _) => FindFocusers(address),
         });
