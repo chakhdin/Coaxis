@@ -19,10 +19,11 @@ public readonly record struct ViewRect(double X, double Y, double Width, double 
 /// </summary>
 /// <param name="Words">The words: three lines of the instruction and two small ones.</param>
 /// <param name="Diagram">The drawing of the screws; a square.</param>
-/// <param name="Star">The live star; a square with room for a line of text below it.</param>
+/// <param name="Star">The live star; a square.</param>
+/// <param name="Reading">The line of text below the star; wider than a small star, so that the text fits.</param>
 /// <param name="FontSize">The size of the instruction's letters. It does not depend on the words, so it never jumps.</param>
 /// <param name="DetailSize">The size of the letters of the small lines.</param>
-public readonly record struct LargeLayout(ViewRect Words, ViewRect Diagram, ViewRect Star, double FontSize, double DetailSize)
+public readonly record struct LargeLayout(ViewRect Words, ViewRect Diagram, ViewRect Star, ViewRect Reading, double FontSize, double DetailSize)
 {
     /// <summary>The height of the bar at the bottom: that of the Stop button with its margins.</summary>
     public const double BarHeight = 96;
@@ -64,14 +65,14 @@ public readonly record struct LargeLayout(ViewRect Words, ViewRect Diagram, View
         double square = Math.Max(0, Math.Min(side, (high - Gap - CaptionHeight) / 2));
         double left = 2 * Gap + words + (side - square) / 2;
         var beside = Make(new ViewRect(Gap, Gap, words, high), new ViewRect(left, Gap, square, square),
-            new ViewRect(left, 2 * Gap + square, square, square));
+            new ViewRect(left, 2 * Gap + square, square, square), new ViewRect(2 * Gap + words, 2 * (Gap + square), side, CaptionHeight));
 
         // Stacked: the words above, the screws and the star next to each other below.
         double top = 0.62 * high, half = wide / 2;
         square = Math.Max(0, Math.Min(half, high - top - Gap - CaptionHeight));
         double below = 2 * Gap + top, inset = (half - square) / 2;
         var stacked = Make(new ViewRect(Gap, Gap, wide + Gap, top), new ViewRect(Gap + inset, below, square, square),
-            new ViewRect(2 * Gap + half + inset, below, square, square));
+            new ViewRect(2 * Gap + half + inset, below, square, square), new ViewRect(2 * Gap + half, below + square, half, CaptionHeight));
 
         return stacked.FontSize > beside.FontSize ? stacked : beside;
     }
@@ -80,13 +81,14 @@ public readonly record struct LargeLayout(ViewRect Words, ViewRect Diagram, View
     /// <param name="words">The place of the words.</param>
     /// <param name="diagram">The place of the drawing.</param>
     /// <param name="star">The place of the star.</param>
+    /// <param name="reading">The place of the line below it.</param>
     /// <returns>The layout.</returns>
-    private static LargeLayout Make(ViewRect words, ViewRect diagram, ViewRect star)
+    private static LargeLayout Make(ViewRect words, ViewRect diagram, ViewRect star, ViewRect reading)
     {
         // The two small lines take their share, or their smallest size where that is more.
         double byHeight = Math.Min(words.Height / (LineSpacing * (Lines + 2 * DetailShare)),
             (words.Height / LineSpacing - 2 * LeastDetail) / Lines);
         double font = Math.Max(1, Math.Min(byHeight, words.Width / (LineLength * LetterWidth))); // WinUI refuses a size of 0
-        return new LargeLayout(words, diagram, star, font, Math.Max(LeastDetail, DetailShare * font));
+        return new LargeLayout(words, diagram, star, reading, font, Math.Max(LeastDetail, DetailShare * font));
     }
 }

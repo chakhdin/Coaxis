@@ -20,7 +20,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The smallest width, in units of 1/96 inch.</summary>
     private const int MinimumWidth = 720;
 
-    /// <summary>The smallest height, in units of 1/96 inch: what a screen of 1366 x 768 has above the taskbar at 150%.</summary>
+    /// <summary>The smallest height, in units of 1/96 inch. It fits above the taskbar of a screen of 1366 x 768 at 150%.</summary>
     private const int MinimumHeight = 440;
 
     /// <summary>Windows' setting for the color of a window's edge.</summary>

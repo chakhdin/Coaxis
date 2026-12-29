@@ -77,6 +77,10 @@ public sealed partial class ScopeSession
     /// <summary>The error that counts as collimated now.</summary>
     private double Threshold => CollimationThresholds.Threshold(AnalysisMode, Tolerance);
 
+    /// <summary>True when the wizard has enough samples, but they differ too much to be used.</summary>
+    internal bool IsCalibrationUnsteady => calibrator is { Phase.IsMeasuring: true }
+        && Estimate is { SampleCount: >= CalibrationSamples, Confidence: not >= CalibrationConfidence };
+
     /// <summary>Switches between Coarse and Fine; every measurement starts over.</summary>
     /// <param name="mode">The mode.</param>
     public void SetAnalysisMode(AnalysisMode mode)

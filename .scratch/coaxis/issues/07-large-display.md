@@ -54,3 +54,24 @@ Checked on Linux: Coaxis.sln builds without warnings, and all tests except the W
 - The Stop button and Esc stop the mount while the display is on screen; the arrow keys still move it.
 - The guidance panel's buttons look and work as before (they are now a control of their own).
 - Change the theme and the window size while the display is on screen, also from wide to narrow and back.
+
+29/12/2026, comment:
+Review of 209c3c1.
+
+Found and fixed (each behaviour change has a test that failed before):
+- With slow frames the last instruction stayed on the display for up to 15 frames that could not be measured (30 seconds at 2 seconds per frame). Now the reason shows once the problem has lasted 1 second.
+- A camera that failed while the wizard waited for a turn left "Tighten" on the display. Now it says "No picture".
+- When the readings in the wizard differed too much to be used, the display said "Measuring..." for ever. Now it says "Image not steady".
+- After the mount had moved, the display could change to another screw before the first was done. Now it goes on with the same screw.
+- Simulated star: after Apply the old turn stayed for about a second, and a second press turned the screw again. Now "Stop turning" shows at once.
+- With the primary's screws the display did not say which mirror. Now the small line says "Adjust the primary", except in the screw calibration and for turns of more than half a turn, where the advice has that line.
+- The reading below the star was estimated to be wider than its place in the smallest window. It now has the width of its column.
+- The small lines used a larger line height than LargeLayout calculates with, so their end could be cut off.
+- Standards: the reading was joined from two texts and is now two whole texts (Coarse, Fine); notes for translators on "Tighten" and "Loosen"; the comment on the smallest window height; "screw calibration" in a test comment.
+
+Checked on Linux: Coaxis.sln builds without warnings, and all tests except the Windows-only ones pass (Core 896, Cameras 129, ViewModels 323). Coaxis.App was only read, not compiled.
+
+Could not be settled here. **Needs manual verification** (Windows), besides the list above:
+- In the smallest window, the reading below the star and two lines of small text are not cut off.
+- In a window 720 wide with a long mount message, the message in the bottom bar stays readable next to the buttons: it has little room there while "The reading got worse" shows its three buttons.
+- Simulated star: Apply shows "Stop turning" and then the next screw.

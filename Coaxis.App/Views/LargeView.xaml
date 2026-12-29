@@ -27,7 +27,8 @@
                 <TextBlock x:Name="HeadlineLine" Text="{x:Bind Display.Headline, Mode=OneWay}" Style="{StaticResource LargeText}"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock x:Name="AmountLine" local:Show.Text="{x:Bind Display.Amount, Mode=OneWay}" Style="{StaticResource LargeText}" />
-                <TextBlock x:Name="DetailLine" local:Show.Text="{x:Bind Display.Detail, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                <TextBlock x:Name="DetailLine" local:Show.Text="{x:Bind Display.Detail, Mode=OneWay}" Style="{StaticResource BodyText}"
+                           LineStackingStrategy="BlockLineHeight" />
                 <ProgressBar Margin="0,12,0,0" Maximum="1" Value="{x:Bind Display.Guidance.MeasurementProgress, Mode=OneWay}"
                              Visibility="{x:Bind Display.Guidance.IsMeasuring, Mode=OneWay}" AutomationProperties.Name="{local:ResourceText Key=GuidanceMeasuring}" />
             </StackPanel>

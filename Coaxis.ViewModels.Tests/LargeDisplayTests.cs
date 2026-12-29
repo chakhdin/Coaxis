@@ -30,18 +30,18 @@ public class LargeDisplayTests
 
     #region What it says
 
-    /// <summary>Starts a session with a saved calibration that the user has not confirmed yet.</summary>
+    /// <summary>Starts a session with a saved screw calibration that the user has not confirmed yet.</summary>
     /// <param name="f">The fixture.</param>
     /// <returns>The session.</returns>
     private static Task<ScopeSession> StartCalibrated(SessionFixture f)
     {
-        PrepareCalibration(f);
+        PrepareScrewCalibration(f);
         return f.StartAsync();
     }
 
     /// <summary>Saves a screw calibration that is right.</summary>
     /// <param name="f">The fixture.</param>
-    private static void PrepareCalibration(SessionFixture f)
+    private static void PrepareScrewCalibration(SessionFixture f)
     {
         var responses = SessionGuidanceTests.Responses.ToDictionary(r => r.Key, r => r.Value * (1 / 60.0)); // pixels to star radii
         SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, responses) } });
@@ -157,7 +157,7 @@ public class LargeDisplayTests
     public Task AMovingMountPausesIt() => PanelTests.Run(async f =>
     {
         f.MountClock = new SystemMountClock();
-        PrepareCalibration(f);
+        PrepareScrewCalibration(f);
         (ScopeSession s, _) = await SessionMountTests.Connect(f);
         using var vm = new LargeDisplayViewModel(s);
         s.Jog(JogDirection.Up);
@@ -175,6 +175,96 @@ public class LargeDisplayTests
         Assert.Equal((LargeDisplayKind.Paused, "Wait: mount is moving"), (vm.Kind, vm.Headline));
         Assert.Null(vm.Turn);
         s.Jog(null);
+    });
+
+    /// <summary>With slow frames, a few that cannot be measured already take long enough to say why.</summary>
+    [Fact]
+    public Task SlowFramesDoNotHideAProblem() => PanelTests.Run(async f =>
+    {
+        bool isBad = false;
+        f.Analyze = (image, _, mode) =>
+        {
+            AnalysisResult good = RingAnalyzer.Analyze(image, mode);
+            return (image, isBad ? good with { Quality = AnalysisQuality.NoStar, Coarse = null } : good);
+        };
+        ScopeSession s = await StartCalibrated(f);
+        using var vm = new LargeDisplayViewModel(s);
+        s.KeepScrewCalibration();
+        await f.Feed(s, 15, new Point2(8, 0), interval: 2);
+        Assert.Equal(LargeDisplayKind.Turn, vm.Kind);
+        isBad = true;
+        await f.Feed(s, 3, new Point2(8, 0), interval: 2);
+        Assert.Equal((LargeDisplayKind.NotMeasured, "No star found"), (vm.Kind, vm.Headline));
+    });
+
+    /// <summary>When the readings in the wizard differ too much to be used, the display says so instead of measuring for ever.</summary>
+    [Fact]
+    public Task TheWizardSaysThatTheImageIsNotSteady() => PanelTests.Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new LargeDisplayViewModel(s);
+        s.StartScrewCalibration();
+        for (int i = 0; i < 10; i++)
+        {
+            await f.Feed(s, 1, new Point2(6, 0));
+            await f.Feed(s, 1, new Point2(-6, 0));
+            await f.Feed(s, 1, new Point2(0, 6));
+        }
+        Assert.True(s.Guidance.CalibrationPhase!.IsMeasuring);
+        Assert.Equal((LargeDisplayKind.NotMeasured, "Image not steady"), (vm.Kind, vm.Headline));
+        await f.Feed(s, 15);
+        Assert.Equal(LargeDisplayKind.Turn, vm.Kind);
+    });
+
+    /// <summary>A camera that fails while the wizard waits for a turn takes that instruction away too.</summary>
+    [Fact]
+    public Task AFailedCameraIsNamedInTheWizard() => PanelTests.Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new LargeDisplayViewModel(s);
+        s.StartScrewCalibration();
+        await f.Feed(s, 10);
+        Assert.Equal(LargeDisplayKind.Turn, vm.Kind);
+        f.Camera.End(new InvalidOperationException("Cable out."));
+        await UiThread.WaitFor(() => s.LatestResult is null, "the failure");
+        Assert.Equal((LargeDisplayKind.NoPicture, null), (vm.Kind, vm.Turn));
+    });
+
+    /// <summary>After the mount has moved, the display goes on with the screw the user was turning, also when another needs more.</summary>
+    [Fact]
+    public Task AMoveDoesNotChangeTheScrew() => PanelTests.Run(async f =>
+    {
+        f.MountClock = new SystemMountClock();
+        PrepareScrewCalibration(f);
+        (ScopeSession s, _) = await SessionMountTests.Connect(f);
+        using var vm = new LargeDisplayViewModel(s);
+        s.KeepScrewCalibration();
+        await f.Feed(s, 15, new Point2(8, -3));
+        Assert.Equal("Screw B", vm.ScrewTitle);
+        s.Jog(JogDirection.Up);
+        await UiThread.WaitFor(() => s.Guidance.IsPaused, "the move");
+        s.Jog(null);
+        await UiThread.WaitFor(() => !s.Guidance.IsPaused, "the stop");
+        await f.Feed(s, 15, new Point2(8, 3));
+        Assert.Equal(ScrewID.C, s.Guidance.Instructions[0].Screw);
+        Assert.Equal("Screw B", vm.ScrewTitle);
+    });
+
+    /// <summary>The screws of the primary are named as such, because the panel that says so is hidden.</summary>
+    [Fact]
+    public Task ThePrimaryIsNamed() => PanelTests.Run(async f =>
+    {
+        var responses = SessionGuidanceTests.Responses.ToDictionary(r => r.Key, r => r.Value * (1 / 60.0));
+        SessionMountTests.Prepare(f, p => p with
+        {
+            Telescope = p.Telescope with { Type = TelescopeType.Rc },
+            Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, responses, Mirror.Primary) },
+        });
+        ScopeSession s = await f.StartAsync();
+        using var vm = new LargeDisplayViewModel(s);
+        s.KeepScrewCalibration();
+        await f.Feed(s, 15, new Point2(8, 0));
+        Assert.Equal((LargeDisplayKind.Turn, "Adjust the primary"), (vm.Kind, vm.Detail));
     });
 
     /// <summary>A reading that got worse is a question for the user, on the display.</summary>
@@ -239,6 +329,8 @@ public class LargeDisplayTests
         await UiThread.WaitFor(() => vm.ApplyCommand.CanExecute(null), "an instruction");
         Point2 before = star.Scene.ShadowOffset;
         vm.ApplyCommand.Execute(null);
+        Assert.Equal(LargeDisplayKind.Stop, vm.Kind);
+        Assert.False(vm.ApplyCommand.CanExecute(null)); // a second press would turn the screw too far
         await UiThread.WaitFor(() => star.Scene.ShadowOffset != before, "the applied turn");
         Assert.True(star.Scene.ShadowOffset.Length < before.Length);
         s.Stop();
@@ -372,7 +464,7 @@ public class LargeDisplayTests
     public void NoRoomIsNoProblem()
     {
         LargeLayout at = LargeLayout.Arrange(0, 0);
-        Assert.All(new[] { at.Words, at.Diagram, at.Star }, r => Assert.True(r.Width >= 0 && r.Height >= 0));
+        Assert.All(new[] { at.Words, at.Diagram, at.Star, at.Reading }, r => Assert.True(r.Width >= 0 && r.Height >= 0));
         Assert.True(at.FontSize > 0);
     }
 
@@ -404,7 +496,7 @@ public class LargeDisplayTests
     /// <param name="height">The window's height.</param>
     private static void AssertHolds(LargeLayout at, double width, double height)
     {
-        ViewRect[] places = { at.Words, at.Diagram, at.Star };
+        ViewRect[] places = { at.Words, at.Diagram, at.Star, at.Reading };
         Assert.All(places, r => Assert.True(r.X >= 0 && r.Y >= 0 && r.X + r.Width <= width && r.Y + r.Height <= height - LargeLayout.BarHeight, r.ToString()));
         for (int i = 0; i < places.Length; i++)
             for (int j = i + 1; j < places.Length; j++)
@@ -413,6 +505,7 @@ public class LargeDisplayTests
                 Assert.True(a.X + a.Width <= b.X || b.X + b.Width <= a.X || a.Y + a.Height <= b.Y || b.Y + b.Height <= a.Y, $"{a} {b}");
             }
         Assert.True(at.Star.Width >= 100, "the star must stay visible");
+        Assert.True(at.Reading.Width >= 20 * 14 * 0.56, "the reading must fit"); // "Shadow offset: 12.3%" in letters of 14
         Assert.True(LargeLayout.Lines * LargeLayout.LineSpacing * at.FontSize + 2 * LargeLayout.LineSpacing * at.DetailSize <= at.Words.Height + 0.001, "the words are too high");
     }
 

@@ -842,11 +842,11 @@
   </data>
   <data name="LargeTighten" xml:space="preserve">
     <value>Tighten</value>
-    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+    <comment>Shown very large, on one line: at most 13 letters.</comment>
   </data>
   <data name="LargeLoosen" xml:space="preserve">
     <value>Loosen</value>
-    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+    <comment>Shown very large, on one line: at most 13 letters.</comment>
   </data>
   <data name="LargeStop" xml:space="preserve">
     <value>Stop turning</value>
@@ -894,9 +894,13 @@
   <data name="LargeDetailWait" xml:space="preserve">
     <value>Don't turn a screw now.</value>
   </data>
-  <data name="LargeReading" xml:space="preserve">
-    <value>{0}: {1}</value>
-    <comment>{0} is what is measured, such as Shadow offset; {1} its value.</comment>
+  <data name="LargeShadowOffset" xml:space="preserve">
+    <value>Shadow offset: {0}</value>
+    <comment>{0} is a percentage, such as 3.4%.</comment>
+  </data>
+  <data name="LargeRingAsymmetry" xml:space="preserve">
+    <value>Ring asymmetry: {0}</value>
+    <comment>{0} is a number, such as 0.050.</comment>
   </data>
   <data name="HelpFollowingTheInstructionsLarge" xml:space="preserve">
     <value>While you calibrate the screws or follow the instructions, the **large display** takes the place of the panels, to be read from the telescope. It shows one turn at a time and stays with a screw until its turn is done. When it says "Stop turning", let go of the screw and wait for the next words. When the app cannot measure, it says why in the same place. **Show Panels** brings the panels back; the button with the two arrows next to Coarse and Fine opens the large display again.</value>

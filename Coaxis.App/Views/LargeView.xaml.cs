@@ -62,13 +62,14 @@ public sealed partial class LargeView : UserControl
             line.LineHeight = LargeLayout.LineSpacing * at.FontSize;
         }
         DetailLine.FontSize = at.DetailSize;
+        DetailLine.LineHeight = LargeLayout.LineSpacing * at.DetailSize;
         Canvas.SetLeft(Diagram, at.Diagram.X);
         Canvas.SetTop(Diagram, at.Diagram.Y);
         Diagram.Width = Diagram.Height = at.Diagram.Width;
-        Canvas.SetLeft(ReadingLine, at.Star.X);
-        Canvas.SetTop(ReadingLine, at.Star.Y + at.Star.Height);
-        ReadingLine.Width = at.Star.Width;
-        ReadingLine.Height = LargeLayout.CaptionHeight;
+        Canvas.SetLeft(ReadingLine, at.Reading.X);
+        Canvas.SetTop(ReadingLine, at.Reading.Y);
+        ReadingLine.Width = at.Reading.Width;
+        ReadingLine.Height = at.Reading.Height;
         StarPlace = at.Star;
         StarPlaceChanged?.Invoke();
     }

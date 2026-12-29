@@ -84,6 +84,12 @@ internal sealed class SteadyDisplay
     /// <summary>The message that wants to replace <see cref="Shown"/>, and since when; null when there is none.</summary>
     private (LargeMessage Message, double Since)? waiting;
 
+    /// <summary>
+    /// The turn last shown, until it is done. After a pause or a gap in the measurements the display goes on with its
+    /// screw. Null when no turn was begun, and in the screw calibration.
+    /// </summary>
+    private ScrewInstruction? begun;
+
     /// <summary>What the display says; null before the first update.</summary>
     public LargeMessage? Shown { get; private set; }
 
@@ -95,7 +101,10 @@ internal sealed class SteadyDisplay
     /// <returns>What to show.</returns>
     public LargeMessage Update(LargeMessage next, IReadOnlyList<ScrewInstruction> turns, double now)
     {
-        if (next.Kind == LargeDisplayKind.Turn && next.Turn is null) next = next with { Turn = Rounded(turns[0]) };
+        if (next.Step.Phase is not null || next.Kind == LargeDisplayKind.Collimated
+            || (Shown is { Step: var before } && (before.Mode != next.Step.Mode || before.Mirror != next.Step.Mirror))) begun = null;
+        if (next.Kind == LargeDisplayKind.Turn && next.Turn is null)
+            next = next with { Turn = Rounded(turns.FirstOrDefault(t => t.Screw == begun?.Screw && t.Tighten == begun?.Tighten, turns[0])) };
         if (Shown is not { } shown || shown.Step != next.Step) return Show(next);
         if (shown is { Kind: LargeDisplayKind.Turn, Turn: { } current } && next.Step.Phase is null)
         {
@@ -108,7 +117,7 @@ internal sealed class SteadyDisplay
             bool isMeasured = next.Kind is LargeDisplayKind.Turn or LargeDisplayKind.Settling;
             if (isMeasured && Math.Abs(current.Turns) <= NearlyDone)
             {
-                Show(new LargeMessage(next.Step, LargeDisplayKind.Stop));
+                Finish();
                 waiting = (next, now);
                 return Shown!;
             }
@@ -122,12 +131,23 @@ internal sealed class SteadyDisplay
         return shown;
     }
 
+    /// <summary>Says that the turn shown is done.</summary>
+    /// <returns>What to show.</returns>
+    /// <exception cref="InvalidOperationException">Before the first update.</exception>
+    public LargeMessage Finish()
+    {
+        if (Shown is not { } shown) throw new InvalidOperationException("Nothing is shown yet.");
+        begun = null;
+        return Show(new LargeMessage(shown.Step, LargeDisplayKind.Stop));
+    }
+
     /// <summary>Shows a message, and forgets the one that was waiting.</summary>
     /// <param name="message">The message.</param>
     /// <returns>The message.</returns>
     private LargeMessage Show(LargeMessage message)
     {
         waiting = null;
+        if (message is { Turn: { } turn, Step.Phase: null }) begun = turn;
         return Shown = message;
     }
 
