@@ -61,3 +61,19 @@ Checked: the solution builds without warnings, and all tests that run on Linux p
 **Needs manual verification** (in addition to the list above):
 - With seeing that goes from strong to weak on the simulated star: "Seeing too poor to judge" goes away, and instructions or "Collimated" follow.
 - On a real star: turn a screw in small jerks close to collimation. The uncertainty settles within a few seconds, and "Collimated" does not appear while the error is still plain to see.
+
+29/12/2026, comment:
+Window check results.
+Setup: Windows 10, commit a1a59b5, simulated star only, Coarse mode, day display, window of 1366 x 768. The simulated star cannot change its seeing, so a test copy of the app read the wobble and the shadow offset from a file; nothing else was changed in it. No real star or camera was used.
+
+Work:
+- The unchanged app builds, without warnings.
+- The status panel shows "± ?" at first and then the uncertainty; the large display shows it too. The texts fit.
+- Collimated: the reading and the title are green, in the panel and on the large display.
+- Strong seeing: the panel and the large display say "Seeing too poor to judge", 7 to 10 s after the change. When the air calms, the instruction comes back after 5 s, and "Collimated" comes after 8 s when the star has no error.
+- "Tighten a tiny amount" reads well in the panel and on the large display.
+- Settings has no tolerance choice and shows the note on how "Collimated" is decided.
+- History shows ±, also for the end of a session whose start has no uncertainty. The entries were written by hand, as simulated sessions are not recorded.
+- The first help topic opens and fits.
+
+Not checked: Fine mode, the night display, the green arrow (it is too short to see when collimated), the other help topics, turning a screw in jerks, and everything on a real star, including `CoarseLimit` and `FineLimit`.
