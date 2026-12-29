@@ -1,6 +1,6 @@
 // Coaxis.App/Views/GuidanceView.xaml.cs
 // Purpose:
-//   The guidance: which buttons and diagram belong to each step.
+//   The guidance: which diagram and styles belong to each step.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -20,6 +20,7 @@ public sealed partial class GuidanceView : UserControl
     {
         Guidance = new GuidanceViewModel(session);
         InitializeComponent();
+        ButtonPlace.Child = new GuidanceButtons(Guidance);
         Guidance.PropertyChanged += (_, _) => Update();
         Update();
     }
@@ -33,11 +34,6 @@ public sealed partial class GuidanceView : UserControl
         bool calibrating = Guidance.Panel == GuidancePanel.Calibrating;
         Diagram.Visibility = Show.If(calibrating);
         if (calibrating) Diagram.ShowTurn(Guidance.Mirror, Guidance.Screw, tightens: true);
-        Calibrate.Visibility = Show.If(Guidance.Panel is GuidancePanel.Uncalibrated or GuidancePanel.Doubtful || Guidance.HasFailed);
-        Keep.Visibility = Show.If(Guidance.KeepCommand.CanExecute(null));
-        Done.Visibility = Show.If(Guidance.DoneCommand.CanExecute(null));
-        Fine.Visibility = Show.If(Guidance.SwitchToFineCommand.CanExecute(null));
-        Cancel.Visibility = Show.If(Guidance.CancelCommand.CanExecute(null)); // also while the wizard is paused
         Heading.Style = (Style)Application.Current.Resources[Guidance.Panel == GuidancePanel.Collimated ? "GoodHeadlineText" : "HeadlineText"];
         Text.Style = (Style)Application.Current.Resources[Guidance.HasFailed ? "WarningText" : "BodyText"];
     }

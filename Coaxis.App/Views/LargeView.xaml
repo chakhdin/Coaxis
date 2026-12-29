@@ -1,0 +1,53 @@
+<!-- Coaxis.App/Views/LargeView.xaml -->
+<!-- Purpose: -->
+<!--   The large display: one instruction, or why there is none, to be read from the telescope. -->
+<!-- Copyright (c) 2026 chakhdin -->
+<!-- SPDX-License-Identifier: MIT -->
+<UserControl
+    x:Class="Coaxis.App.Views.LargeView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Coaxis.App.Views"
+    IsTabStop="False"
+    SizeChanged="OnSizeChanged">
+    <UserControl.Resources>
+        <Style x:Key="LargeText" TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+        </Style>
+        <Style x:Key="GoodLargeText" TargetType="TextBlock" BasedOn="{StaticResource LargeText}">
+            <Setter Property="Foreground" Value="{ThemeResource AppGood}" />
+        </Style>
+    </UserControl.Resources>
+    <Grid>
+        <!-- LargeLayout gives the places and sizes in here. -->
+        <Canvas>
+            <StackPanel x:Name="Words">
+                <TextBlock x:Name="ScrewLine" local:Show.Text="{x:Bind Display.ScrewTitle, Mode=OneWay}" Style="{StaticResource LargeText}" />
+                <TextBlock x:Name="HeadlineLine" Text="{x:Bind Display.Headline, Mode=OneWay}" Style="{StaticResource LargeText}"
+                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="AmountLine" local:Show.Text="{x:Bind Display.Amount, Mode=OneWay}" Style="{StaticResource LargeText}" />
+                <TextBlock x:Name="DetailLine" local:Show.Text="{x:Bind Display.Detail, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                <ProgressBar Margin="0,12,0,0" Maximum="1" Value="{x:Bind Display.Guidance.MeasurementProgress, Mode=OneWay}"
+                             Visibility="{x:Bind Display.Guidance.IsMeasuring, Mode=OneWay}" AutomationProperties.Name="{local:ResourceText Key=GuidanceMeasuring}" />
+            </StackPanel>
+            <local:ScrewDiagram x:Name="Diagram" />
+            <TextBlock x:Name="ReadingLine" local:Show.Text="{x:Bind Display.Reading, Mode=OneWay}" Style="{StaticResource BodyText}"
+                       TextAlignment="Center" TextWrapping="NoWrap" />
+        </Canvas>
+        <!-- The space at the left is for the Stop button of the mount. -->
+        <Grid x:Name="Bar" VerticalAlignment="Bottom" Padding="180,0,16,0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock local:Show.Text="{x:Bind Display.Notice, Mode=OneWay}" Style="{StaticResource BodyText}" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button x:Name="Apply" Content="{local:ResourceText Key=GuidanceApply}" Command="{x:Bind Display.ApplyCommand}" />
+                <Border x:Name="ButtonPlace" />
+                <Button Content="{local:ResourceText Key=LargeShowPanels}" Command="{x:Bind Display.HideCommand}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

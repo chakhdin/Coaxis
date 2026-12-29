@@ -840,4 +840,65 @@
   <data name="HelpGettingStartedAscom2" xml:space="preserve">
     <value>The gain shown is the driver's own number. If the driver has no gain the app can set, set it in the driver's own window; the app then only changes the exposure. An older 32-bit ASCOM driver may not load; the message then says how to use the camera all the same.</value>
   </data>
+  <data name="LargeTighten" xml:space="preserve">
+    <value>Tighten</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeLoosen" xml:space="preserve">
+    <value>Loosen</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeStop" xml:space="preserve">
+    <value>Stop turning</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeSettling" xml:space="preserve">
+    <value>Almost there</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeNoPicture" xml:space="preserve">
+    <value>No picture</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargePaused" xml:space="preserve">
+    <value>Wait: mount is moving</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeNoStar" xml:space="preserve">
+    <value>No star found</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeSaturated" xml:space="preserve">
+    <value>Star too bright</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeNearEdge" xml:space="preserve">
+    <value>Star at the edge</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeNoShadow" xml:space="preserve">
+    <value>Star has no shadow</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeImplausible" xml:space="preserve">
+    <value>Not a defocused star</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargePoorFit" xml:space="preserve">
+    <value>Image not steady</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="LargeDetailCheck" xml:space="preserve">
+    <value>Don't turn a screw now. The app checks the reading.</value>
+  </data>
+  <data name="LargeDetailWait" xml:space="preserve">
+    <value>Don't turn a screw now.</value>
+  </data>
+  <data name="LargeReading" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>{0} is what is measured, such as Shadow offset; {1} its value.</comment>
+  </data>
+  <data name="HelpFollowingTheInstructionsLarge" xml:space="preserve">
+    <value>While you calibrate the screws or follow the instructions, the **large display** takes the place of the panels, to be read from the telescope. It shows one turn at a time and stays with a screw until its turn is done. When it says "Stop turning", let go of the screw and wait for the next words. When the app cannot measure, it says why in the same place. **Show Panels** brings the panels back; the button with the two arrows next to Coarse and Fine opens the large display again.</value>
+  </data>
 </root>

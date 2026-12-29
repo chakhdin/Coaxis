@@ -1,6 +1,6 @@
 <!-- Coaxis.App/Views/SessionPage.xaml -->
 <!-- Purpose: -->
-<!--   The whole screen: the picture, and beside or below it the guidance and the panels. -->
+<!--   The whole screen: the picture, and beside or below it the guidance and the panels; or the large display. -->
 <!-- Copyright (c) 2026 David Mercer -->
 <!-- SPDX-License-Identifier: MIT -->
 <UserControl
@@ -24,6 +24,7 @@
             </Grid.RowDefinitions>
             <Grid x:Name="Picture">
                 <local:LivePicture x:Name="Live" />
+                <Border x:Name="LargePlace" Visibility="Collapsed" />
                 <Border x:Name="JogPlace" />
                 <Border x:Name="StatusPlace" MaxWidth="460" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
                 <local:StarInset x:Name="Inset" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top" />
@@ -71,6 +72,10 @@
                             <RadioButton x:Name="Fine" GroupName="Mode" Content="{local:ResourceText Key=SessionFine}" MinWidth="0" Padding="8,6,12,0" Checked="OnMode" />
                             <Button x:Name="DayNight" Click="OnDayNight">
                                 <FontIcon x:Name="DayNightIcon" FontSize="16" />
+                            </Button>
+                            <Button x:Name="OpenLarge" AutomationProperties.Name="{local:ResourceText Key=SessionLargeDisplay}"
+                                    ToolTipService.ToolTip="{local:ResourceText Key=SessionLargeDisplay}">
+                                <FontIcon Glyph="&#xE740;" FontSize="16" />
                             </Button>
                         </StackPanel>
                     </Border>

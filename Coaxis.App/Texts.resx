@@ -491,4 +491,10 @@
   <data name="CameraUsePluggedIn" xml:space="preserve">
     <value>Use ZWO or USB Camera</value>
   </data>
+  <data name="SessionLargeDisplay" xml:space="preserve">
+    <value>Large Display</value>
+  </data>
+  <data name="LargeShowPanels" xml:space="preserve">
+    <value>Show Panels</value>
+  </data>
 </root>

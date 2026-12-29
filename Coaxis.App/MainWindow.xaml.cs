@@ -20,8 +20,8 @@ public sealed partial class MainWindow : Window
     /// <summary>The smallest width, in units of 1/96 inch.</summary>
     private const int MinimumWidth = 720;
 
-    /// <summary>The smallest height, in units of 1/96 inch.</summary>
-    private const int MinimumHeight = 480;
+    /// <summary>The smallest height, in units of 1/96 inch: what a screen of 1366 x 768 has above the taskbar at 150%.</summary>
+    private const int MinimumHeight = 440;
 
     /// <summary>Windows' setting for the color of a window's edge.</summary>
     private const uint BorderColor = 34;
@@ -55,7 +55,10 @@ public sealed partial class MainWindow : Window
         handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Coaxis.ico"));
         double scale = GetDpiForWindow(handle) / 96.0;
-        AppWindow.Resize(new Windows.Graphics.SizeInt32((int)(1200 * scale), (int)(800 * scale)));
+        // On a small screen the window starts no larger than the space beside the taskbar.
+        Windows.Graphics.RectInt32 free = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        int width = Math.Min((int)(1200 * scale), free.Width), height = Math.Min((int)(800 * scale), free.Height);
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(free.X + (free.Width - width) / 2, free.Y + (free.Height - height) / 2, width, height));
         SetMinimumSize(scale);
         Root.Loaded += (_, _) => Root.XamlRoot.Changed += (root, _) => SetMinimumSize(root.RasterizationScale);
         NightTheme.Changed += ApplyTheme;

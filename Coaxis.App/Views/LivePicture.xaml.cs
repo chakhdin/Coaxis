@@ -39,6 +39,9 @@ public sealed partial class LivePicture : UserControl
     /// <summary>Whether a drawing is waiting for the screen to have time.</summary>
     private bool isWaiting;
 
+    /// <summary>Backs <see cref="ShowsStarOnly"/>.</summary>
+    private bool showsStarOnly;
+
     /// <summary>Creates the view.</summary>
     public LivePicture() => InitializeComponent();
 
@@ -50,6 +53,18 @@ public sealed partial class LivePicture : UserControl
 
     /// <summary>Where the picture is; null when there is none.</summary>
     internal PictureLayout? PictureLayout { get; private set; }
+
+    /// <summary>Whether the star fills the view, instead of the whole picture. Without a star the whole picture is shown.</summary>
+    internal bool ShowsStarOnly
+    {
+        get => showsStarOnly;
+        set
+        {
+            if (value == showsStarOnly) return;
+            showsStarOnly = value;
+            Draw();
+        }
+    }
 
     /// <summary>Shows a session's pictures.</summary>
     /// <param name="shownSession">The session.</param>
@@ -92,7 +107,12 @@ public sealed partial class LivePicture : UserControl
         Screen.Visibility = Show.If(image is not null);
         ShowPixels(image);
         PictureLayout? before = PictureLayout;
-        PictureLayout = image is null ? null : ViewModels.Drawing.PictureLayout.Fit(image.Width, image.Height, ActualWidth, ActualHeight);
+        PixelRect? star = image is not null && session?.LatestResult is { } r && r.ImageWidth == image.Width && r.ImageHeight == image.Height
+            ? StarCrop.Rect(r) : null;
+        PictureLayout = image is null ? null
+            : ShowsStarOnly && star is { } part ? ViewModels.Drawing.PictureLayout.FitPart(image.Width, image.Height, part, ActualWidth, ActualHeight)
+            : ViewModels.Drawing.PictureLayout.Fit(image.Width, image.Height, ActualWidth, ActualHeight);
+        Clip = ShowsStarOnly ? new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, ActualWidth, ActualHeight) } : null;
         Overlay.Children.Clear();
         if (PictureLayout is { } at && session is not null)
         {
@@ -104,8 +124,7 @@ public sealed partial class LivePicture : UserControl
                 Overlay.Children.Add(Element(shape));
         }
         if (PictureLayout != before) LayoutChanged?.Invoke();
-        Drawn?.Invoke(bitmap, image is not null && session?.LatestResult is { } r && r.ImageWidth == image.Width && r.ImageHeight == image.Height
-            ? StarCrop.Rect(r) : null);
+        Drawn?.Invoke(bitmap, star);
     }
 
     /// <summary>Copies a picture to the bitmap, unless it is there already.</summary>

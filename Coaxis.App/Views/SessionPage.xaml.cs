@@ -1,12 +1,13 @@
 // Coaxis.App/Views/SessionPage.xaml.cs
 // Purpose:
-//   The whole screen: arranges the picture, the guidance and the panels for the width of the window.
+//   The whole screen: arranges the picture, the guidance and the panels for the width of the window, or the large display.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
 using Coaxis.App.Services;
 using Coaxis.Core;
 using Coaxis.ViewModels;
+using Coaxis.ViewModels.Drawing;
 using Coaxis.ViewModels.Panels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -38,6 +39,15 @@ public sealed partial class SessionPage : UserControl
     /// <summary>Moves the scope with the keyboard.</summary>
     private readonly KeyboardJog keyboard;
 
+    /// <summary>What the large display shows, and whether it is on screen.</summary>
+    private readonly LargeDisplayViewModel display;
+
+    /// <summary>The large display.</summary>
+    private readonly LargeView largeView;
+
+    /// <summary>Whether the large display takes the place of the panels.</summary>
+    private bool isLarge;
+
     /// <summary>Whether the panels stand beside the picture; null before the first layout.</summary>
     private bool? isWide;
 
@@ -57,6 +67,13 @@ public sealed partial class SessionPage : UserControl
         Panels.Children.Add(new CameraView(session));
         Panels.Children.Add(new SettingsView(session));
         mountView.FindStarAsked += ShowStarGuide;
+        display = new LargeDisplayViewModel(session);
+        largeView = new LargeView(display);
+        LargePlace.Child = largeView;
+        OpenLarge.Command = display.ShowCommand;
+        largeView.StarPlaceChanged += PlaceStar;
+        display.PropertyChanged += (_, _) => ShowLarge();
+        ShowLarge();
         StopMount.Command = mount.StopCommand;
         mount.PropertyChanged += (_, _) => ShowStop();
         ShowStop();
@@ -67,7 +84,7 @@ public sealed partial class SessionPage : UserControl
         ShowMode();
         ShowObservingMode();
         StatusPlace.Child = new StatusView(session);
-        Live.Drawn += (bitmap, star) => Inset.ShowPart(bitmap, session.ShowStarInset ? star : null, isWide == true ? 200 : 130);
+        Live.Drawn += (bitmap, star) => Inset.ShowPart(bitmap, session.ShowStarInset && !isLarge ? star : null, isWide == true ? 200 : 130);
         Live.Follow(session);
         session.PropertyChanged += (_, e) =>
         {
@@ -122,10 +139,42 @@ public sealed partial class SessionPage : UserControl
         Move(Mode, wide ? WideMode : NarrowMode);
         Move(Guidance, wide ? WideGuidance : NarrowGuidance);
         SideTop.Visibility = Show.If(wide);
-        Bottom.Visibility = Show.Unless(wide);
         CloseSide.Visibility = Show.Unless(wide);
-        Side.Visibility = Show.If(wide);
         Grid.SetColumn(Side, wide ? 1 : 0);
+        ShowPanels();
+    }
+
+    /// <summary>Shows the panels beside or below the picture, or none with the large display.</summary>
+    private void ShowPanels()
+    {
+        Bottom.Visibility = Show.If(!isLarge && isWide == false);
+        Side.Visibility = Show.If(!isLarge && isWide == true);
+    }
+
+    /// <summary>Changes between the panels and the large display. The Stop button stays in both.</summary>
+    private void ShowLarge()
+    {
+        OpenLarge.Visibility = Show.If(display.ShowCommand.CanExecute(null));
+        if (display.IsShown == isLarge) return;
+        isLarge = display.IsShown;
+        EndJog(); // the arrows go or come, so a release may not be seen
+        LargePlace.Visibility = Show.If(isLarge);
+        JogPlace.Visibility = Show.Unless(isLarge);
+        StatusPlace.Visibility = Show.Unless(isLarge);
+        Live.ShowsStarOnly = isLarge;
+        ShowPanels();
+        PlaceStar();
+    }
+
+    /// <summary>Puts the live picture in its place in the large display, or lets it fill the screen without that.</summary>
+    private void PlaceStar()
+    {
+        ViewRect at = largeView.StarPlace;
+        Live.HorizontalAlignment = isLarge ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        Live.VerticalAlignment = isLarge ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        Live.Margin = isLarge ? new Thickness(at.X, at.Y, 0, 0) : new Thickness(0);
+        Live.Width = isLarge ? at.Width : double.NaN;
+        Live.Height = isLarge ? at.Height : double.NaN;
     }
 
     /// <summary>Puts an element in another place.</summary>
@@ -170,7 +219,7 @@ public sealed partial class SessionPage : UserControl
     /// <summary>Puts the arrows around the picture, below the status panel where it is in the way.</summary>
     private void PlaceArrows()
     {
-        if (Live.PictureLayout is not { } picture) return;
+        if (isLarge || Live.PictureLayout is not { } picture) return;
         double middle = picture.X + picture.Width / 2 - 28; // the left edge of the up arrow
         bool covered = StatusPlace.Margin.Left + StatusPlace.ActualWidth > middle;
         arrows.Arrange(picture, Live.ActualWidth, Live.ActualHeight, covered ? StatusPlace.Margin.Top + StatusPlace.ActualHeight : 0);

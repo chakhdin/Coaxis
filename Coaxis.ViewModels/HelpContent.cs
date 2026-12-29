@@ -62,6 +62,7 @@ public static class HelpContent
         new(Texts.Get("HelpFollowingTheInstructions"), new[]
         {
             Texts.Get("HelpFollowingTheInstructions1"),
+            Texts.Get("HelpFollowingTheInstructionsLarge"),
             Texts.Get("HelpFollowingTheInstructions2"),
             Texts.Get("HelpFollowingTheInstructions3"),
             Texts.Get("HelpFollowingTheInstructions4"),

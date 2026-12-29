@@ -1,0 +1,183 @@
+// Coaxis.ViewModels/Panels/LargeDisplayViewModel.cs
+// Purpose:
+//   The large display: one instruction, or why there is none, to be read from the telescope.
+// Copyright (c) 2026 chakhdin
+// SPDX-License-Identifier: MIT
+
+using Coaxis.Core;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Coaxis.ViewModels.Panels;
+
+/// <summary>
+/// The large display, which takes the place of the panels while the user calibrates the screws or follows the
+/// instructions.
+/// </summary>
+public sealed class LargeDisplayViewModel : PanelViewModel
+{
+    /// <summary>Keeps the message steady.</summary>
+    private readonly SteadyDisplay steady = new();
+
+    /// <summary>The readout, for the small texts.</summary>
+    private readonly StatusViewModel status;
+
+    /// <summary>What the display says.</summary>
+    private LargeMessage message;
+
+    /// <summary>Whether the user is calibrating the screws or following the instructions.</summary>
+    private bool isGuiding;
+
+    /// <summary>False after the user went back to the panels.</summary>
+    private bool isWanted = true;
+
+    /// <summary>Creates the display.</summary>
+    /// <param name="session">The session.</param>
+    public LargeDisplayViewModel(ScopeSession session)
+        : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.LatestImage), nameof(ScopeSession.LatestResult),
+            nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Telescope))
+    {
+        Guidance = new GuidanceViewModel(session);
+        status = new StatusViewModel(session);
+        HideCommand = Command(() => SetWanted(false));
+        ShowCommand = Command(() => SetWanted(true), () => isGuiding && !isWanted);
+        ApplyCommand = Command(() => { if (Turn is { } turn) session.SimulateScrewTurn(turn); }, () => CanApply);
+        message = Follow();
+    }
+
+    /// <summary>The guidance panel, for its buttons, its mirror and its progress.</summary>
+    public GuidanceViewModel Guidance { get; }
+
+    /// <summary>Whether the display is on screen in place of the panels.</summary>
+    public bool IsShown => isGuiding && isWanted;
+
+    /// <summary>What the display says.</summary>
+    public LargeDisplayKind Kind => message.Kind;
+
+    /// <summary>The turn to make, for the drawing; null when none.</summary>
+    public ScrewInstruction? Turn => message.Turn;
+
+    /// <summary>"Screw A", or null without a turn.</summary>
+    public string? ScrewTitle => Turn is { } turn ? Texts.Format("ScrewTitle", turn.Screw.Label()) : null;
+
+    /// <summary>"Tighten", "Loosen", or a few words that say why there is no turn.</summary>
+    public string Headline => HeadlineFor(message);
+
+    /// <summary>"1/8 turn", or null without a turn.</summary>
+    public string? Amount => Turn?.AmountText;
+
+    /// <summary>What to do or to know, in smaller letters; or null.</summary>
+    public string? Detail => Kind switch
+    {
+        LargeDisplayKind.Turn when message.Step.Phase is null => GuidanceViewModel.AdviceForBig(Turn!.Value),
+        LargeDisplayKind.Turn => Guidance.Hint,
+        LargeDisplayKind.Stop or LargeDisplayKind.Settling => Texts.Get("LargeDetailCheck"),
+        LargeDisplayKind.Measuring => Guidance.Hint ?? Guidance.Text ?? Texts.Get("LargeDetailWait"),
+        LargeDisplayKind.NotMeasured => StatusViewModel.WarningFor(message.Problem),
+        LargeDisplayKind.NoPicture => Session.StatusMessage ?? status.WaitingText,
+        LargeDisplayKind.Failed => Guidance.Text,
+        _ => Guidance.Hint,
+    };
+
+    /// <summary>"Shadow offset: 3.4%"; null while nothing is measured.</summary>
+    public string? Reading => status.HasReading ? Texts.Format("LargeReading", status.ReadingTitle, status.Reading) : null;
+
+    /// <summary>An error, what the mount is doing, or why results are less certain; null when there is nothing to say.</summary>
+    public string? Notice => (Kind == LargeDisplayKind.NoPicture ? null : status.Message) ?? status.Note ?? Guidance.Caution;
+
+    /// <summary>True when the app can turn the screw on the display itself (the simulated star).</summary>
+    public bool CanApply => Kind == LargeDisplayKind.Turn && message.Step.Phase is null && Guidance.CanApply;
+
+    /// <summary>Goes back to the panels.</summary>
+    public IRelayCommand HideCommand { get; }
+
+    /// <summary>Shows the display again.</summary>
+    public IRelayCommand ShowCommand { get; }
+
+    /// <summary>Turns the simulated screw as the display says.</summary>
+    public IRelayCommand ApplyCommand { get; }
+
+    /// <inheritdoc/>
+    public override void Dispose()
+    {
+        base.Dispose();
+        Guidance.Dispose();
+        status.Dispose();
+    }
+
+    /// <summary>The largest words of a message.</summary>
+    /// <param name="message">The message.</param>
+    /// <returns>The words, short enough for <see cref="Drawing.LargeLayout"/>.</returns>
+    internal static string HeadlineFor(LargeMessage message) => message.Kind switch
+    {
+        LargeDisplayKind.Turn => message.Turn!.Value.Tighten ? Texts.Get("LargeTighten") : Texts.Get("LargeLoosen"),
+        LargeDisplayKind.Stop => Texts.Get("LargeStop"),
+        LargeDisplayKind.Settling => Texts.Get("LargeSettling"),
+        LargeDisplayKind.Measuring => Texts.Get("GuidanceTitleMeasuring"),
+        LargeDisplayKind.NoPicture => Texts.Get("LargeNoPicture"),
+        LargeDisplayKind.Paused => Texts.Get("LargePaused"),
+        LargeDisplayKind.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        LargeDisplayKind.Doubtful => Texts.Get("GuidanceTitleGotWorse"),
+        LargeDisplayKind.Failed => Texts.Get("GuidanceTitleUncalibrated"),
+        _ => message.Problem switch
+        {
+            AnalysisQuality.Saturated => Texts.Get("LargeSaturated"),
+            AnalysisQuality.NearEdge => Texts.Get("LargeNearEdge"),
+            AnalysisQuality.NoShadow => Texts.Get("LargeNoShadow"),
+            AnalysisQuality.RatioImplausible => Texts.Get("LargeImplausible"),
+            AnalysisQuality.PoorFit => Texts.Get("LargePoorFit"),
+            _ => Texts.Get("LargeNoStar"),
+        },
+    };
+
+    /// <inheritdoc/>
+    private protected override void OnSessionChanged(string property) => message = Follow();
+
+    /// <summary>Shows the display or the panels.</summary>
+    /// <param name="wanted">True for the display.</param>
+    private void SetWanted(bool wanted)
+    {
+        isWanted = wanted;
+        Refresh();
+    }
+
+    /// <summary>Follows the session.</summary>
+    /// <returns>What to show now.</returns>
+    private LargeMessage Follow()
+    {
+        GuidanceState state = Session.Guidance;
+        GuidancePanel panel = Guidance.Panel;
+        isGuiding = panel switch
+        {
+            GuidancePanel.Calibrating or GuidancePanel.Instructions => true,
+            // Whether the camera has moved is asked before guidance starts, a worse reading during it.
+            GuidancePanel.Doubtful => state.CalibrationDoubt == CalibrationDoubt.GotWorse,
+            // Centering the star, or finding it collimated already, does not start guidance.
+            GuidancePanel.Paused or GuidancePanel.Collimated => isGuiding,
+            _ => false,
+        };
+        var step = new LargeDisplayStep(state.Mode, state.Mirror, panel, state.CalibrationPhase, Session.LatestResult is not null);
+        return steady.Update(Wanted(step), state.Instructions, Session.Time.GetElapsedTime(0).TotalSeconds);
+    }
+
+    /// <summary>What the display would say about this moment alone.</summary>
+    /// <param name="step">Where the guidance is.</param>
+    /// <returns>The message.</returns>
+    private LargeMessage Wanted(LargeDisplayStep step)
+    {
+        switch (step.Panel)
+        {
+            case GuidancePanel.Paused: return new LargeMessage(step, LargeDisplayKind.Paused);
+            case GuidancePanel.Collimated: return new LargeMessage(step, LargeDisplayKind.Collimated);
+            case GuidancePanel.Doubtful: return new LargeMessage(step, LargeDisplayKind.Doubtful);
+        }
+        if (step.Phase is { Kind: CalibrationPhaseKind.Failed }) return new LargeMessage(step, LargeDisplayKind.Failed);
+        if (step.Phase is { Kind: CalibrationPhaseKind.AwaitingTurn, Screw: { } screw })
+            return new LargeMessage(step, LargeDisplayKind.Turn, Turn: new ScrewInstruction(screw, Session.Guidance.CalibrationStep));
+        if (Session.LatestResult is not { } result) return new LargeMessage(step, LargeDisplayKind.NoPicture);
+        if (Session.Guidance.Instructions.Count > 0) return new LargeMessage(step, LargeDisplayKind.Turn);
+        if (!result.IsUsable) return new LargeMessage(step, LargeDisplayKind.NotMeasured,
+            StatusViewModel.Problems.FirstOrDefault(p => result.Quality.HasFlag(p), AnalysisQuality.NoStar));
+        bool isMeasured = step.Phase is null && Session.Estimate is { SampleCount: >= ScopeSession.InstructionSamples } e && e.Mode == step.Mode;
+        return new LargeMessage(step, isMeasured ? LargeDisplayKind.Settling : LargeDisplayKind.Measuring);
+    }
+}

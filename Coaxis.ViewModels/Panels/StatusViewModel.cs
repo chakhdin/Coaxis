@@ -12,6 +12,13 @@ namespace Coaxis.ViewModels.Panels;
 /// <summary>The status panel and the focus meter.</summary>
 public sealed class StatusViewModel : PanelViewModel
 {
+    /// <summary>What can be wrong with a picture, in the order shown.</summary>
+    internal static readonly IReadOnlyList<AnalysisQuality> Problems = new[]
+    {
+        AnalysisQuality.NoStar, AnalysisQuality.Saturated, AnalysisQuality.NearEdge, AnalysisQuality.NoShadow,
+        AnalysisQuality.RatioImplausible, AnalysisQuality.PoorFit,
+    };
+
     /// <summary>Backs <see cref="Warnings"/>.</summary>
     private IReadOnlyList<string> warnings = Array.Empty<string>();
 
@@ -128,13 +135,18 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>Explains the flags of an analysis.</summary>
     /// <param name="quality">The flags.</param>
     /// <returns>One line per problem.</returns>
-    private static IEnumerable<string> WarningsFor(AnalysisQuality quality)
+    private static IEnumerable<string> WarningsFor(AnalysisQuality quality) => Problems.Where(p => quality.HasFlag(p)).Select(WarningFor);
+
+    /// <summary>Explains one problem.</summary>
+    /// <param name="problem">One of <see cref="Problems"/>.</param>
+    /// <returns>What is wrong and what to do.</returns>
+    internal static string WarningFor(AnalysisQuality problem) => problem switch
     {
-        if (quality.HasFlag(AnalysisQuality.NoStar)) yield return Texts.Get("WarningNoStar");
-        if (quality.HasFlag(AnalysisQuality.Saturated)) yield return Texts.Get("WarningSaturated");
-        if (quality.HasFlag(AnalysisQuality.NearEdge)) yield return Texts.Get("WarningNearEdge");
-        if (quality.HasFlag(AnalysisQuality.NoShadow)) yield return Texts.Get("WarningNoShadow");
-        if (quality.HasFlag(AnalysisQuality.RatioImplausible)) yield return Texts.Get("WarningImplausible");
-        if (quality.HasFlag(AnalysisQuality.PoorFit)) yield return Texts.Get("WarningPoorFit");
-    }
+        AnalysisQuality.Saturated => Texts.Get("WarningSaturated"),
+        AnalysisQuality.NearEdge => Texts.Get("WarningNearEdge"),
+        AnalysisQuality.NoShadow => Texts.Get("WarningNoShadow"),
+        AnalysisQuality.RatioImplausible => Texts.Get("WarningImplausible"),
+        AnalysisQuality.PoorFit => Texts.Get("WarningPoorFit"),
+        _ => Texts.Get("WarningNoStar"),
+    };
 }

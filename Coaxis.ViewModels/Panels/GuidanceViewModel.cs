@@ -213,9 +213,12 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>How to go about the instructions.</summary>
     /// <param name="instructions">The instructions, the largest first; not empty.</param>
     /// <returns>The advice.</returns>
-    internal static string Advice(IReadOnlyList<ScrewInstruction> instructions) => Math.Abs(instructions[0].Turns) > 0.5
-        ? Texts.Get("GuidanceAdviceBig")
-        : Texts.Get("GuidanceAdvice");
+    internal static string Advice(IReadOnlyList<ScrewInstruction> instructions) => AdviceForBig(instructions[0]) ?? Texts.Get("GuidanceAdvice");
+
+    /// <summary>How to go about a turn of more than half a turn.</summary>
+    /// <param name="instruction">The turn.</param>
+    /// <returns>The advice, or null for a smaller turn.</returns>
+    internal static string? AdviceForBig(ScrewInstruction instruction) => Math.Abs(instruction.Turns) > 0.5 ? Texts.Get("GuidanceAdviceBig") : null;
 
     /// <summary>What comes after being collimated.</summary>
     /// <param name="mode">The mode.</param>

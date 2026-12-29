@@ -36,6 +36,7 @@ public sealed partial class ScrewDiagram : Canvas
     {
         ActualThemeChanged += (_, _) => Draw();
         Loaded += (_, _) => Draw();
+        SizeChanged += (_, _) => Draw();
     }
 
     /// <summary>Shows a turn.</summary>
@@ -51,6 +52,11 @@ public sealed partial class ScrewDiagram : Canvas
         Draw();
     }
 
+    /// <summary>The width of the lines, which grows with a large drawing.</summary>
+    /// <param name="r">Half the size of the drawing.</param>
+    /// <returns>The width.</returns>
+    private static double LineWidth(double r) => Math.Max(1.5, 0.035 * r);
+
     /// <summary>Draws everything.</summary>
     private void Draw()
     {
@@ -58,7 +64,7 @@ public sealed partial class ScrewDiagram : Canvas
         AutomationProperties.SetName(this, screw is { } s ? Texts.Format("DiagramScrew", s.Label())
             : mirror == Mirror.Primary ? Texts.Get("DiagramScrewsPrimary") : Texts.Get("DiagramScrews"));
         double r = Math.Min(Width, Height) / 2;
-        if (!double.IsFinite(r)) return;
+        if (!double.IsFinite(r) || r <= 1) return;
         Rgba white = new(255, 255, 255), turn = tighten ? new Rgba(255, 214, 10) : new Rgba(255, 159, 10);
         Add(new Ellipse { Width = 2 * r - 2, Height = 2 * r - 2, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 1, 1);
         if (mirror == Mirror.Primary)
@@ -77,7 +83,7 @@ public sealed partial class ScrewDiagram : Canvas
             };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Add(label, at.X - label.DesiredSize.Width / 2, at.Y - label.DesiredSize.Height / 2);
-            if (on) AddTurn(at, dot * 1.9, 0.12 * r, turn);
+            if (on) AddTurn(at, dot * 1.9, 0.12 * r, turn, LineWidth(r));
         }
     }
 
@@ -86,7 +92,8 @@ public sealed partial class ScrewDiagram : Canvas
     /// <param name="radius">The arrow's distance from its middle.</param>
     /// <param name="head">The length of the arrow's head.</param>
     /// <param name="color">Its color.</param>
-    private void AddTurn(Point center, double radius, double head, Rgba color)
+    /// <param name="width">The width of its lines.</param>
+    private void AddTurn(Point center, double radius, double head, Rgba color, double width)
     {
         double one = (-150 - 60) * Math.PI / 180, other = 0; // 210 degrees, turned with the diagram
         (double start, double end) = tighten ? (one, other) : (other, one);
@@ -108,7 +115,7 @@ public sealed partial class ScrewDiagram : Canvas
             line.Segments.Add(new LineSegment { Point = new Point(tip.X - head * Math.Cos(way + side), tip.Y - head * Math.Sin(way + side)) });
             shape.Figures.Add(line);
         }
-        Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = shape, Stroke = Brush(color), StrokeThickness = 1.5 });
+        Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = shape, Stroke = Brush(color), StrokeThickness = width });
     }
 
     /// <summary>Adds an element.</summary>

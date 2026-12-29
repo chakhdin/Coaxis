@@ -8,7 +8,7 @@ using Coaxis.Core;
 
 namespace Coaxis.ViewModels.Drawing;
 
-/// <summary>The place of the picture in its view, as large as fits and centered.</summary>
+/// <summary>The place of the picture in its view, or around it when only a part is shown.</summary>
 /// <param name="X">The left edge.</param>
 /// <param name="Y">The top edge.</param>
 /// <param name="Width">The width.</param>
@@ -30,6 +30,18 @@ public readonly record struct PictureLayout(double X, double Y, double Width, do
         double width = imageWidth * scale, height = imageHeight * scale;
         return new PictureLayout((viewWidth - width) / 2, (viewHeight - height) / 2, width, height, scale);
     }
+
+    /// <summary>Places a picture so that a part of it is as large as fits in a view, and centered; the rest lies around it.</summary>
+    /// <param name="imageWidth">The picture's width, pixels.</param>
+    /// <param name="imageHeight">The picture's height, pixels.</param>
+    /// <param name="part">The part.</param>
+    /// <param name="viewWidth">The view's width.</param>
+    /// <param name="viewHeight">The view's height.</param>
+    /// <returns>The place of the whole picture, or null when the part or the view has no size.</returns>
+    public static PictureLayout? FitPart(int imageWidth, int imageHeight, PixelRect part, double viewWidth, double viewHeight) =>
+        Fit(part.Width, part.Height, viewWidth, viewHeight) is { } at
+            ? new PictureLayout(at.X - part.X * at.Scale, at.Y - part.Y * at.Scale, imageWidth * at.Scale, imageHeight * at.Scale, at.Scale)
+            : null;
 
     /// <summary>The place of a point of the picture; whole numbers are the middles of pixels.</summary>
     /// <param name="p">The point, pixels.</param>

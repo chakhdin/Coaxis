@@ -1,0 +1,19 @@
+<!-- Coaxis.App/Views/GuidanceButtons.xaml -->
+<!-- Purpose: -->
+<!--   The buttons of the guidance, for the guidance panel and the large display. -->
+<!-- Copyright (c) 2026 David Mercer -->
+<!-- SPDX-License-Identifier: MIT -->
+<UserControl
+    x:Class="Coaxis.App.Views.GuidanceButtons"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Coaxis.App.Views"
+    IsTabStop="False">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="Calibrate" Content="{x:Bind Guidance.CalibrateLabel, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.CalibrateCommand}" />
+        <Button x:Name="Keep" Content="{x:Bind Guidance.KeepLabel, Mode=OneWay}" Command="{x:Bind Guidance.KeepCommand}" />
+        <Button x:Name="Done" Content="{local:ResourceText Key=GuidanceDone}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.DoneCommand}" />
+        <Button x:Name="Fine" Content="{local:ResourceText Key=GuidanceSwitchToFine}" Command="{x:Bind Guidance.SwitchToFineCommand}" />
+        <Button x:Name="Cancel" Content="{local:ResourceText Key=GuidanceCancel}" Command="{x:Bind Guidance.CancelCommand}" />
+    </StackPanel>
+</UserControl>

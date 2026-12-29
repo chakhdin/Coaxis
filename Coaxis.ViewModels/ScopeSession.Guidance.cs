@@ -11,6 +11,9 @@ namespace Coaxis.ViewModels;
 /// <content>What the measurements mean and what to do about them.</content>
 public sealed partial class ScopeSession
 {
+    /// <summary>Smoothed samples needed for instructions.</summary>
+    internal const int InstructionSamples = 5;
+
     /// <summary>Smoothed samples needed for one screw-calibration measurement.</summary>
     private const int CalibrationSamples = 10;
 
@@ -286,7 +289,7 @@ public sealed partial class ScopeSession
             return;
         }
         if (!g.IsCollimated && calibration is not null) g = g with { CalibrationDoubt = calibrationMonitor.Doubt(AnalysisMode) };
-        if (!g.IsCollimated && g.CalibrationDoubt is null && calibration is not null && Estimate is { SampleCount: >= 5 } e && e.Mode == AnalysisMode)
+        if (!g.IsCollimated && g.CalibrationDoubt is null && calibration is not null && Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == AnalysisMode)
             g = g with { Instructions = GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration) };
         Guidance = g;
     }
