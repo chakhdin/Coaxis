@@ -49,7 +49,7 @@ public sealed class SettingsViewModel : PanelViewModel
         CreateProfileCommand = Command(CreateProfile, () => IsUsable(NewProfileName));
         DeleteProfileCommand = Command(() => session.DeleteProfile(session.ActiveProfileId), () => Profiles.Count > 1);
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
-        ClearCalibrationCommand = Command(session.ClearScrewCalibration, () => session.Guidance.IsCalibrated);
+        ClearCalibrationCommand = Command(session.ClearScrewCalibration, () => session.Guidance.IsCalibrated && session.Replay is null);
         RotateCommand = Command(session.RotateImage);
         StopReplayCommand = Command(session.StopReplay, () => session.Replay is not null);
     }
@@ -117,7 +117,7 @@ public sealed class SettingsViewModel : PanelViewModel
         set => _ = RecordAsync(value);
     }
 
-    /// <summary>"12 of 600 frames", or null when not recording.</summary>
+    /// <summary>"12 of 3600 frames", or null when not recording.</summary>
     public string? Saved => Session.RecordedFrames is { } n ? Texts.Format("SettingsSavedFrames", n, FrameRecorder.MaxFrames) : null;
 
     /// <summary>Whether frames can be recorded: not while a recording is played back.</summary>

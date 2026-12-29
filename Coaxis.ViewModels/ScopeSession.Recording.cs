@@ -39,6 +39,9 @@ public sealed partial class ScopeSession
     /// </summary>
     public string? Replay { get => replay; private set => SetProperty(ref replay, value); }
 
+    /// <summary>The mirror whose screws the replayed screw calibration is for; null until the replay has shown one, and without a replay.</summary>
+    private Mirror? recordedMirror;
+
     /// <summary>Whether a recording is played back.</summary>
     private bool IsReplaying => replay is not null;
 
@@ -77,6 +80,8 @@ public sealed partial class ScopeSession
         ReplaceSource(() =>
         {
             Replay = name;
+            recordedMirror = null;
+            sourceCalls = Task.WhenAll(sourceCalls, recordingsEnded); // it may be the recording that has just ended
             calibrations = new Dictionary<(Mirror, AnalysisMode), ScrewCalibration>();
             ForgetSetup();
         });
@@ -91,6 +96,7 @@ public sealed partial class ScopeSession
         ReplaceSource(() =>
         {
             Replay = null;
+            recordedMirror = null;
             CameraSettings = UsesSimulatedStar ? preferences.SimulatedCamera : profileStore.Active.CameraSettings;
             LoadCalibrations();
             ForgetSetup();
@@ -116,6 +122,7 @@ public sealed partial class ScopeSession
             lastSide = recorded.Side;
             SideChanged(before);
         }
+        recordedMirror = recorded.ScrewCalibration?.Mirror ?? recordedMirror; // the telescope in use may be of another type
         if (recorded.ScrewCalibration == ActiveScrewCalibration) return;
         if (recorded.ScrewCalibration is { } calibration)
         {

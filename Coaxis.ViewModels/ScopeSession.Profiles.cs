@@ -26,8 +26,8 @@ public sealed partial class ScopeSession
     /// <summary>What the user said about the telescope in use.</summary>
     public Telescope Telescope => profileStore.Active.Telescope;
 
-    /// <summary>Whether the telescope in use has any screw calibration.</summary>
-    internal bool HasScrewCalibrations => calibrations.Count > 0;
+    /// <summary>Whether any screw calibration is saved for the telescope in use; one from a recording does not count.</summary>
+    internal bool HasScrewCalibrations => profileStore.Active.Calibrations.Count > 0;
 
     /// <summary>How frames are turned and mirrored before they are analysed and shown.</summary>
     public ImageOrientation ImageOrientation => profileStore.Active.Orientation;
@@ -50,9 +50,9 @@ public sealed partial class ScopeSession
     public void SetTelescope(Telescope telescope)
     {
         services.Ui.VerifyAccess();
-        StopReplay();
         Telescope before = Telescope;
         if (telescope == before) return;
+        StopReplay();
         UpdateActiveProfile(p => p with { Telescope = telescope });
         if (telescope.Type != before.Type)
         {
@@ -90,8 +90,8 @@ public sealed partial class ScopeSession
     private void SetImageOrientation(ImageOrientation orientation)
     {
         services.Ui.VerifyAccess();
-        StopReplay();
         if (orientation == ImageOrientation) return;
+        StopReplay();
         VectorTransform delta = orientation.Change(ImageOrientation);
         foreach (var key in calibrations.Keys.ToArray()) calibrations[key] = calibrations[key].Transformed(delta);
         UpdateActiveProfile(p => p with { Orientation = orientation });

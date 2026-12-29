@@ -114,7 +114,8 @@ public sealed class GuidanceViewModel : PanelViewModel
         : Guidance.IsSeeingTooPoor ? GuidancePanel.SeeingTooPoor
         : Session.LatestResult is null ? GuidancePanel.Camera
         : Guidance.FocusNeed is FocusNeed.TooClose or FocusNeed.TooFar ? GuidancePanel.Focus
-        : Session is { Estimate: null, LatestResult: { } result } && result.Quality.HasFlag(AnalysisQuality.NoStar) ? GuidancePanel.Star
+        // While the mount is being calibrated, the app moves the telescope, not the user.
+        : !IsMountCalibrating && Session is { Estimate: null, LatestResult: { } result } && result.Quality.HasFlag(AnalysisQuality.NoStar) ? GuidancePanel.Star
         : Guidance.FocusNeed == FocusNeed.Side ? GuidancePanel.Focus
         // Before the first instruction. Later, a mount that has lost its calibration says so itself.
         : Session.OffersMountCalibration && (!Guidance.IsCalibrated || Guidance.CalibrationDoubt == CalibrationDoubt.MayHaveMoved) ? GuidancePanel.MountCalibration
@@ -221,7 +222,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>How much of the measurement is done, 0 to 1.</summary>
     public double MeasurementProgress => Guidance.MeasurementProgress;
 
-    /// <summary>True when the wizard failed: <see cref="Text"/> says why and <see cref="CalibrateCommand"/> is "Try Again".</summary>
+    /// <summary>True when the wizard failed: <see cref="Text"/> says why and <see cref="CalibrateCommand"/> starts it again.</summary>
     public bool HasFailed => Phase?.Kind == CalibrationPhaseKind.Failed;
 
     /// <summary>The screws to turn, the largest turn first.</summary>
@@ -285,8 +286,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Turns a simulated screw as the given step says.</summary>
     public IRelayCommand<ScrewStep> ApplyCommand { get; }
 
-    /// <summary>True while the user is asked for the side of focus.</summary>
-    private bool AsksSide => Panel == GuidancePanel.Focus && Guidance.FocusNeed == FocusNeed.Side;
+    /// <summary>True while the user is asked for the side of focus; a recording has its own, or none.</summary>
+    private bool AsksSide => Session.Replay is null && Panel == GuidancePanel.Focus && Guidance.FocusNeed == FocusNeed.Side;
 
     /// <summary>True while the mount is being calibrated.</summary>
     private bool IsMountCalibrating => Session.Mount.Activity.Kind == MountActivityKind.Calibrating;
@@ -309,6 +310,7 @@ public sealed class GuidanceViewModel : PanelViewModel
                 (FocusNeed.TooFar, FocusSide.Inside) => Texts.Get("FocusHintFarInside"),
                 (FocusNeed.TooFar, FocusSide.Outside) => Texts.Get("FocusHintFarOutside"),
                 (FocusNeed.TooFar, _) => Texts.Get("FocusHintFar"),
+                _ when Session.Replay is not null => Texts.Get("FocusHintSideReplay"),
                 _ when Session.SimulatedSide is { } side =>
                     side == FocusSide.Inside ? Texts.Get("FocusHintSimulatedInside") : Texts.Get("FocusHintSimulatedOutside"),
                 _ => DefocusCommand.CanExecute(null) ? Texts.Get("FocusHintSideMotor") : Texts.Get("FocusHintSide"),

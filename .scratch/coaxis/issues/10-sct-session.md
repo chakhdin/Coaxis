@@ -50,3 +50,26 @@ Known limits:
 - A long recording at full camera resolution: its size on disk (the help says more than 1 GB) and the speed of the live picture meanwhile.
 - The changed help topics fit.
 - On a real star before any claim of accuracy for SCTs: a full session, and whether a calibration that fits is ever doubted.
+
+29/12/2026, comment:
+Review: checked against the ticket, stories 6, 11-14, 16-20, 22-24, 29-37, 46-47, 49 and 50, and every rule of CODING_STANDARDS.md. The three automated criteria are met.
+
+Found and fixed, each with a test unless noted:
+- While the app calibrated the mount and the star left the picture, the panel said "Find a star" and asked the user to point the telescope. It now keeps saying "Calibrating the mount".
+- During a replay, a change from SCT to RC (or back) could delete the saved screw calibrations without the question that normally comes first, because only the calibrations of the recording were counted.
+- A recording made with an RC gave no instructions while an SCT was chosen, and the other way round. The replay now uses the mirror of the recording.
+- Replaying the recording in progress could start before its last frames were on disk, so frames were missing or it "held no frames". The replay now waits for them.
+- When a recording has no side of focus (all older ones, for example), the replay asked for it with buttons that did nothing. It now says that the side was not known.
+- "Clear screw calibration" could be tapped during a replay, without an effect. It is off then.
+- Setting the telescope to the value it already had ended a replay. The same for the image orientation (no test of its own).
+- New texts said "calibration" alone where the glossary asks for "screw calibration"; two doc comments were out of date. No test.
+
+Tests: the solution builds without warnings, and all 1481 tests that run on Linux pass.
+
+Not fixed:
+- After a turn without a measurable effect, Repeat Screw and Start Over are both drawn as the main button. That is XAML, which cannot be seen here.
+- Coaxis.App was only read, not compiled.
+
+**Needs manual verification**, in addition to the list above:
+- After a turn without a measurable effect, it is clear at a glance that Repeat Screw is the button to tap first.
+- On Windows: record, and without ending the recording tap Replay a Recording and choose the newest. It plays from its first to its last frame.

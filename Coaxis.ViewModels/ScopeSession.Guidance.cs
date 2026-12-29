@@ -82,8 +82,8 @@ public sealed partial class ScopeSession
     /// <summary>Calibrating the mount measures its backlash, and the app's own moves make up for it on each reversal.</summary>
     public bool CompensatesBacklash => preferences.CompensatesBacklash;
 
-    /// <summary>The mirror whose screws are calibrated and turned now.</summary>
-    private Mirror Mirror => Telescope.CenterStarMirror;
+    /// <summary>The mirror whose screws are calibrated and turned now, or were when the replayed frame was recorded.</summary>
+    private Mirror Mirror => recordedMirror ?? Telescope.CenterStarMirror;
 
     /// <summary>The screw calibration for the mirror and the mode in use, or null.</summary>
     private ScrewCalibration? ActiveScrewCalibration => calibrations.GetValueOrDefault((Mirror, AnalysisMode));

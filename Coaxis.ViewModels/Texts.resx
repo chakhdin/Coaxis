@@ -1090,7 +1090,7 @@
     <value>The star did not respond as expected</value>
   </data>
   <data name="GuidanceHintUnexpected" xml:space="preserve">
-    <value>If you turned the screw as shown, the calibration does not fit: recalibrate. If you turned another screw or the other way, tap Keep Going.</value>
+    <value>If you turned the screw as shown, the screw calibration does not fit: recalibrate. If you turned another screw or the other way, tap Keep Going.</value>
   </data>
   <data name="LargeUnexpected" xml:space="preserve">
     <value>Unexpected response</value>
@@ -1108,6 +1108,9 @@
   <data name="GuidanceHintReplay" xml:space="preserve">
     <value>This is a recording. The app had no screw calibration in use at this moment.</value>
   </data>
+  <data name="FocusHintSideReplay" xml:space="preserve">
+    <value>This is a recording. The side of focus was not known at this moment.</value>
+  </data>
   <data name="StatusReplay" xml:space="preserve">
     <value>Replaying {0}</value>
     <comment>{0} is the recording's name, a date and time.</comment>
@@ -1122,9 +1125,9 @@
     <value>If a turn makes no measurable change, the app says so. Check that it was the right screw, then tap **Repeat Screw**: only that turn is made again. **Start Over** begins with screw A.</value>
   </data>
   <data name="HelpCalibratingTheScrewsUnexpected" xml:space="preserve">
-    <value>The app also compares how the star moves with what the calibration predicts. If it says **The star did not respond as expected**, the choice is the same: **Recalibrate** if you turned the screw as shown, **Keep Going** if you did not.</value>
+    <value>The app also compares how the star moves with what the screw calibration predicts. If it says **The star did not respond as expected**, the choice is the same: **Recalibrate** if you turned the screw as shown, **Keep Going** if you did not.</value>
   </data>
   <data name="HelpRecordingFramesReplay" xml:space="preserve">
-    <value>To go through a session again indoors, tap **Replay a Recording** in Settings. The app measures the recorded pictures anew and shows the reading, the instructions and the verdict. It disconnects the mount and the focuser first, and nothing goes into the history. The steps of a calibration are not shown. **Stop Replay** goes back to the live star.</value>
+    <value>To go through a session again indoors, tap **Replay a Recording** in Settings. The app measures the recorded pictures anew and shows the reading, the instructions and the verdict. It disconnects the mount and the focuser first, and nothing goes into the history. The steps of a screw calibration are not shown. **Stop Replay** goes back to the live star.</value>
   </data>
 </root>

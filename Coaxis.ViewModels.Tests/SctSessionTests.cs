@@ -50,6 +50,23 @@ public class SctSessionTests
         Assert.Equal(GuidancePanel.Uncalibrated, user.Panel.Panel);
         user.Session.Stop();
     });
+
+    /// <summary>While the app moves the telescope to calibrate the mount, it does not ask the user to do so.</summary>
+    [Fact]
+    public Task AStarLostInTheMountCalibrationIsNotSoughtByHand() => Run(async f =>
+    {
+        using var user = new SctSessionUser(f, StarWith(5, 0));
+        await user.Open(hasMount: true);
+        await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
+        user.Session.SetFocusSide(FocusSide.Outside);
+        await user.Frame();
+        user.Panel.CalibrateMountCommand.Execute(null);
+        await WaitFor(() => user.Session.Mount.Activity.Kind == MountActivityKind.Calibrating, "the mount calibration");
+        await f.FeedOne(user.Session, SessionFixture.Dark());
+        Assert.Equal((GuidancePanel.MountCalibration, "Calibrating the mount"), (user.Panel.Panel, user.Panel.Title));
+        user.Session.StopMotion();
+        user.Session.Stop();
+    });
 }
 
 /// <summary>Closed-loop tests of an SCT session with a mount and a motor focuser.</summary>
@@ -218,4 +235,105 @@ public class SctReplayTests
             s.Stop();
         }
     });
+
+    /// <summary>
+    /// A replay is not asked what only the user at the telescope could have answered, and it does not hide that the telescope
+    /// in use has saved screw calibrations.
+    /// </summary>
+    [Fact]
+    public Task AReplayWithoutASide() => Run(async f =>
+    {
+        SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, StarWith(0, 0).Scene.ScrewResponses, side: FocusSide.Outside) } });
+        ScopeSession s = await f.StartAsync();
+        string name = await Record(f, s, 2);
+        s.StartReplay(name);
+        await PlayToTheEnd(f, s);
+        using var panel = new GuidanceViewModel(s);
+        Assert.Equal(GuidancePanel.Focus, panel.Panel);
+        Assert.False(panel.InsideCommand.CanExecute(null) || panel.OutsideCommand.CanExecute(null));
+        Assert.Equal("This is a recording. The side of focus was not known at this moment.", panel.Hint);
+
+        using var settings = new SettingsViewModel(s);
+        Assert.False(settings.ClearCalibrationCommand.CanExecute(null));
+        s.SetTelescope(s.Telescope); // no change
+        Assert.Equal(name, s.Replay);
+        bool asked = false;
+        await settings.ChangeTelescopeAsync(new Telescope(TelescopeType.Rc), (_, _) =>
+        {
+            asked = true;
+            return Task.FromResult(false);
+        });
+        Assert.True(asked);
+        s.Stop();
+    });
+
+    /// <summary>A recording made with an RC gives its instructions also while an SCT is chosen.</summary>
+    [Fact]
+    public Task AReplayUsesTheMirrorOfTheRecording() => Run(async f =>
+    {
+        f.SkipPictures();
+        f.Side = FocusSide.Outside;
+        ScopeSession s = await f.StartAsync();
+        s.SetTelescope(new Telescope(TelescopeType.Rc));
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        string name = await Record(f, s, 40, new Point2(8, 0));
+        ScrewInstruction[] live = s.Guidance.Instructions.ToArray();
+        Assert.NotEmpty(live);
+        s.CreateProfile("SCT");
+        s.StartReplay(name);
+        await PlayToTheEnd(f, s);
+        Assert.Equal(Mirror.Primary, s.Guidance.Mirror);
+        Assert.Equal(live.Select(i => i.Screw), s.Guidance.Instructions.Select(i => i.Screw));
+        s.StopReplay();
+        Assert.Equal(Mirror.Secondary, s.Guidance.Mirror);
+        s.Stop();
+    });
+
+    /// <summary>A recording that is still being written is played back whole.</summary>
+    [Fact]
+    public Task AReplayWaitsForTheLastFrame() => Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await f.StartAsync();
+        await s.SetRecordingAsync(true);
+        var noise = new byte[1200 * 900];
+        new Random(1).NextBytes(noise);
+        const int Frames = 12;
+        for (int i = 0; i < Frames; i++)
+        {
+            f.Time.Advance(TimeSpan.FromSeconds(0.5));
+            await f.FeedOne(s, new LumaImage(1200, 900, noise));
+        }
+        Assert.Equal(Frames, s.RecordedFrames);
+        s.StartReplay(Assert.Single(await s.RecordingsAsync()));
+        int shown = 0;
+        s.PropertyChanged += (_, e) => shown += e.PropertyName == nameof(ScopeSession.LatestImage) && s.LatestImage is not null ? 1 : 0;
+        await PlayToTheEnd(f, s);
+        Assert.Equal(Frames, shown);
+        s.Stop();
+    });
+
+    /// <summary>Records some frames.</summary>
+    /// <param name="f">The fixture.</param>
+    /// <param name="s">The running session.</param>
+    /// <param name="count">How many frames the camera sends.</param>
+    /// <param name="shadow">The shadow's offset, pixels.</param>
+    /// <returns>The recording's name.</returns>
+    private static async Task<string> Record(SessionFixture f, ScopeSession s, int count, Point2 shadow = default)
+    {
+        await s.SetRecordingAsync(true);
+        await f.Feed(s, count, shadow, interval: 0.4);
+        await s.SetRecordingAsync(false);
+        return Assert.Single(await s.RecordingsAsync());
+    }
+
+    /// <summary>Lets time pass until a replay has ended.</summary>
+    /// <param name="f">The fixture.</param>
+    /// <param name="s">The session.</param>
+    /// <returns>A task that completes then.</returns>
+    private static Task PlayToTheEnd(SessionFixture f, ScopeSession s) => WaitFor(() =>
+    {
+        f.Time.Advance(TimeSpan.FromSeconds(0.1));
+        return s.StatusMessage?.StartsWith("The recording has ended.", StringComparison.Ordinal) == true;
+    }, "the end of the replay");
 }
