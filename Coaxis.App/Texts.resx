@@ -497,4 +497,43 @@
   <data name="LargeShowPanels" xml:space="preserve">
     <value>Show Panels</value>
   </data>
+  <data name="SessionFocus" xml:space="preserve">
+    <value>Focus</value>
+  </data>
+  <data name="SessionStopMotion" xml:space="preserve">
+    <value>Stop the mount and the focuser</value>
+  </data>
+  <data name="GuidanceInside" xml:space="preserve">
+    <value>Inside</value>
+  </data>
+  <data name="GuidanceOutside" xml:space="preserve">
+    <value>Outside</value>
+  </data>
+  <data name="GuidanceDefocus" xml:space="preserve">
+    <value>Defocus the Star</value>
+  </data>
+  <data name="FocuserSideTitle" xml:space="preserve">
+    <value>Side of Focus</value>
+  </data>
+  <data name="FocuserOtherSide" xml:space="preserve">
+    <value>Other Side of Focus</value>
+  </data>
+  <data name="FocuserTitle" xml:space="preserve">
+    <value>Motor Focuser</value>
+  </data>
+  <data name="FocuserChooseAscom" xml:space="preserve">
+    <value>Choose ASCOM Focuser…</value>
+  </data>
+  <data name="FocuserFindAlpaca" xml:space="preserve">
+    <value>Find Alpaca Focusers</value>
+  </data>
+  <data name="FocuserFound" xml:space="preserve">
+    <value>Focusers found</value>
+  </data>
+  <data name="FocuserMove" xml:space="preserve">
+    <value>Move the Focuser</value>
+  </data>
+  <data name="FocuserDisconnect" xml:space="preserve">
+    <value>Disconnect</value>
+  </data>
 </root>

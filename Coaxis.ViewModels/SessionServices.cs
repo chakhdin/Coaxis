@@ -107,6 +107,22 @@ public sealed class SessionServices
     public Func<string?, CancellationToken, Task<IReadOnlyList<MountChoice>>> FindAlpacaMounts { get; init; } =
         new AlpacaDiscovery(AlpacaDevice.SharedClient).FindMountsAsync;
 
+    /// <summary>Makes the focuser the user picked; called for each connect.</summary>
+    public Func<FocuserChoice, IFocuser> CreateFocuser { get; init; } = static choice => choice.CreateFocuser();
+
+    /// <summary>
+    /// Lets the user pick an ASCOM focuser in ASCOM's own dialog. Given the ProgID picked before, or null; gives the new one,
+    /// or null when cancelled. Fails with <see cref="AscomException"/>.
+    /// </summary>
+    public Func<string?, Task<string?>> PickAscomFocuser { get; init; } = static current => PickAscom("Focuser", current);
+
+    /// <summary>
+    /// Lists the Alpaca focusers of a server, or of the whole network when the address is null or blank. Fails with
+    /// <see cref="AscomException"/>.
+    /// </summary>
+    public Func<string?, CancellationToken, Task<IReadOnlyList<FocuserChoice>>> FindAlpacaFocusers { get; init; } =
+        new AlpacaDiscovery(AlpacaDevice.SharedClient).FindFocusersAsync;
+
     /// <summary>Sounds and other cues.</summary>
     public required IFeedback Feedback { get; init; }
 

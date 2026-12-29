@@ -69,6 +69,8 @@ public sealed partial class ScopeSession : ObservableObject
         coordinator.CompensatesBacklash = preferences.CompensatesBacklash;
         coordinator.OnChange += MountChanged;
         mount = coordinator.State;
+        focusing = new FocuserCoordinator(MeasureSizeAsync, services.MountClock, services.Time);
+        focusing.Changed += FocuserChanged;
         _ = coordinator.SetJogRate(preferences.JogRate);
         _ = coordinator.SetPulseGuiding(preferences.Mount is { UsesPulseGuiding: true });
         _ = KeepStarsFreshAsync();

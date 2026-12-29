@@ -139,6 +139,17 @@ public class AlpacaTests
         Assert.Equal(new CameraChoice(DriverKind.Alpaca, "http://one:2", 3, "Cam"), Assert.Single(await discovery.FindCamerasAsync(null, CancellationToken.None)));
     }
 
+    /// <summary>The same search lists the focusers.</summary>
+    [Fact]
+    public async Task ListsFocusers()
+    {
+        FakeServer server = Always("""
+            {"Value":[{"DeviceName":"Sky","DeviceType":"Telescope","DeviceNumber":1},{"DeviceName":"Foc","DeviceType":"focuser","DeviceNumber":2}]}
+            """);
+        var discovery = new AlpacaDiscovery(new HttpClient(server), _ => Task.FromResult<IReadOnlyList<Uri>>(new Uri[] { new("http://one:2") }));
+        Assert.Equal(new FocuserChoice(DriverKind.Alpaca, "http://one:2", 2, "Foc"), Assert.Single(await discovery.FindFocusersAsync(null, CancellationToken.None)));
+    }
+
     /// <summary>The question goes out over UDP, and the port in the answer gives the server.</summary>
     [Fact]
     public async Task AsksTheNetwork()

@@ -1,0 +1,75 @@
+<!-- Coaxis.App/Views/FocuserView.xaml -->
+<!-- Purpose: -->
+<!--   The side of focus, and picking, connecting and moving the motor focuser. -->
+<!-- Copyright (c) 2026 chakhdin -->
+<!-- SPDX-License-Identifier: MIT -->
+<UserControl
+    x:Class="Coaxis.App.Views.FocuserView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Coaxis.App.Views"
+    IsTabStop="False">
+    <ScrollViewer Padding="16,12" HorizontalScrollMode="Disabled">
+        <StackPanel Spacing="8">
+            <TextBlock Text="{local:ResourceText Key=FocuserSideTitle}" Style="{StaticResource SectionTitle}" />
+            <StackPanel Style="{StaticResource Card}">
+                <TextBlock Text="{x:Bind Focuser.SideText, Mode=OneWay}" Style="{StaticResource BodyText}" AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="{local:ResourceText Key=GuidanceInside}" Command="{x:Bind Focuser.InsideCommand}" />
+                    <Button Content="{local:ResourceText Key=GuidanceOutside}" Command="{x:Bind Focuser.OutsideCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+            <TextBlock Text="{local:ResourceText Key=FocuserTitle}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
+            <StackPanel Style="{StaticResource Card}">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind Focuser.ConnectionTitle, Mode=OneWay}" Style="{StaticResource BodyText}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <ProgressRing Grid.Column="1" Width="20" Height="20" IsActive="{x:Bind Focuser.IsConnecting, Mode=OneWay}" AutomationProperties.Name="{local:ResourceText Key=MountConnecting}" />
+                    <Button x:Name="ConnectButton" Grid.Column="2" Content="{local:ResourceText Key=MountConnect}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Focuser.ConnectCommand}" />
+                    <Button x:Name="DisconnectButton" Grid.Column="2" Content="{local:ResourceText Key=FocuserDisconnect}" Command="{x:Bind Focuser.DisconnectCommand}" />
+                </Grid>
+                <StackPanel Spacing="8" Visibility="{x:Bind Focuser.ShowsChoice, Mode=OneWay}">
+                    <TextBlock Text="{x:Bind Focuser.ChosenFocuser, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                    <Button Content="{local:ResourceText Key=FocuserChooseAscom}" Style="{StaticResource WideButton}" Command="{x:Bind Focuser.PickAscomCommand}" />
+                    <TextBox Header="{local:ResourceText Key=MountAlpacaAddress}" MaxLength="200"
+                             Text="{x:Bind Focuser.AlpacaAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button Content="{local:ResourceText Key=FocuserFindAlpaca}" Style="{StaticResource WideButton}" Command="{x:Bind Focuser.FindAlpacaCommand}" />
+                    <TextBlock local:Show.Text="{x:Bind Focuser.ChoiceMessage, Mode=OneWay}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+                    <ComboBox x:Name="Found" Header="{local:ResourceText Key=FocuserFound}" HorizontalAlignment="Stretch" DisplayMemberPath="Name"
+                              IsEnabled="{x:Bind Focuser.CanChoose, Mode=OneWay}" SelectionChanged="OnFound" />
+                </StackPanel>
+                <TextBlock local:Show.Text="{x:Bind Focuser.Message, Mode=OneWay}" Style="{StaticResource WarningText}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <TextBlock Text="{x:Bind Focuser.ConnectionHint, Mode=OneWay}" Style="{StaticResource SectionNote}" />
+
+            <StackPanel Spacing="8" Visibility="{x:Bind Focuser.IsConnected, Mode=OneWay}">
+                <Grid Margin="0,8,0,0">
+                    <TextBlock Text="{local:ResourceText Key=FocuserMove}" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{x:Bind Focuser.Activity, Mode=OneWay}" Visibility="{x:Bind Focuser.IsMoving, Mode=OneWay}" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+                <StackPanel Style="{StaticResource Card}">
+                    <TextBlock Text="{x:Bind Focuser.Position, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                    <Grid ColumnSpacing="4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button HorizontalAlignment="Stretch" Padding="4,6" Content="{x:Bind Focuser.InTitle, Mode=OneWay}" Command="{x:Bind Focuser.InCommand}" />
+                        <Button Grid.Column="1" HorizontalAlignment="Stretch" Padding="4,6" Content="{x:Bind Focuser.InSlightlyTitle, Mode=OneWay}" Command="{x:Bind Focuser.InSlightlyCommand}" />
+                        <Button Grid.Column="2" HorizontalAlignment="Stretch" Padding="4,6" Content="{x:Bind Focuser.OutSlightlyTitle, Mode=OneWay}" Command="{x:Bind Focuser.OutSlightlyCommand}" />
+                        <Button Grid.Column="3" HorizontalAlignment="Stretch" Padding="4,6" Content="{x:Bind Focuser.OutTitle, Mode=OneWay}" Command="{x:Bind Focuser.OutCommand}" />
+                    </Grid>
+                    <Button Content="{local:ResourceText Key=GuidanceDefocus}" Style="{StaticResource WideButton}" Command="{x:Bind Focuser.DefocusCommand}" />
+                    <Button Content="{local:ResourceText Key=FocuserOtherSide}" Style="{StaticResource WideButton}" Command="{x:Bind Focuser.OtherSideCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

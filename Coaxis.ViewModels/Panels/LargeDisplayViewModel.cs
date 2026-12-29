@@ -34,7 +34,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public LargeDisplayViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.LatestImage), nameof(ScopeSession.LatestResult),
-            nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Telescope))
+            nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Telescope),
+            nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
     {
         Guidance = new GuidanceViewModel(session);
         status = new StatusViewModel(session);
@@ -60,7 +61,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     public string? ScrewTitle => Turn is { } turn ? Texts.Format("ScrewTitle", turn.Screw.Label()) : null;
 
     /// <summary>"Tighten", "Loosen", or a few words that say why there is no turn.</summary>
-    public string Headline => HeadlineFor(message);
+    public string Headline => Kind == LargeDisplayKind.Paused && Session.Focuser.IsBusy ? Texts.Get("LargePausedFocuser") : HeadlineFor(message);
 
     /// <summary>"1/8 turn", or null without a turn.</summary>
     public string? Amount => Turn?.AmountText;
@@ -117,6 +118,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         LargeDisplayKind.Measuring => Texts.Get("GuidanceTitleMeasuring"),
         LargeDisplayKind.NoPicture => Texts.Get("LargeNoPicture"),
         LargeDisplayKind.Paused => Texts.Get("LargePaused"),
+        LargeDisplayKind.TooClose => GuidanceViewModel.FocusTitle(FocusNeed.TooClose),
+        LargeDisplayKind.TooFar => GuidanceViewModel.FocusTitle(FocusNeed.TooFar),
         LargeDisplayKind.Collimated => Texts.Get("GuidanceTitleCollimated"),
         LargeDisplayKind.Doubtful => Texts.Get("GuidanceTitleGotWorse"),
         LargeDisplayKind.Failed => Texts.Get("GuidanceTitleUncalibrated"),
@@ -162,6 +165,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             GuidancePanel.Calibrating or GuidancePanel.Instructions => true,
             // Whether the camera has moved is asked before guidance starts, a worse reading during it.
             GuidancePanel.Doubtful => state.CalibrationDoubt == CalibrationDoubt.GotWorse,
+            // The question about the side of focus needs the panel's longer explanation.
+            GuidancePanel.Focus => isGuiding && state.FocusNeed != FocusNeed.Side,
             // Centering the star, or finding it collimated already, does not start guidance.
             GuidancePanel.Paused or GuidancePanel.Collimated => isGuiding,
             _ => false,
@@ -179,6 +184,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         switch (step.Panel)
         {
             case GuidancePanel.Paused: return new LargeMessage(step, LargeDisplayKind.Paused);
+            case GuidancePanel.Focus when Session.Guidance.FocusNeed == FocusNeed.TooFar: return new LargeMessage(step, LargeDisplayKind.TooFar);
+            case GuidancePanel.Focus when Session.Guidance.FocusNeed == FocusNeed.TooClose: return new LargeMessage(step, LargeDisplayKind.TooClose);
             case GuidancePanel.Collimated: return new LargeMessage(step, LargeDisplayKind.Collimated);
             case GuidancePanel.Doubtful: return new LargeMessage(step, LargeDisplayKind.Doubtful);
         }

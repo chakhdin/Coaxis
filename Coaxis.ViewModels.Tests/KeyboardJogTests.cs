@@ -151,7 +151,7 @@ public class KeyboardJogTests
         s.Jog(JogDirection.Left);
         await WaitFor(() => s.Mount.Activity.Kind == MountActivityKind.Jogging);
         Assert.False(keys.KeyDown(JogKey.R, KeyUse.None));
-        s.StopMount();
+        s.StopMotion();
         await WaitFor(() => s.Mount.Activity.Kind == MountActivityKind.Idle);
         Assert.True(keys.KeyDown(JogKey.R, KeyUse.None));
         s.ClearMountCalibration();

@@ -1,6 +1,6 @@
 // Coaxis.Core/AscomDriver.cs
 // Purpose:
-//   Opens the driver of a device the user picked, on this PC or on an Alpaca server.
+//   Opens the driver of a device the user picked, on this PC or on an Alpaca server, and limits the wait for its answers.
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
 
@@ -19,9 +19,30 @@ public enum DriverKind
     Alpaca,
 }
 
-/// <summary>Opens drivers.</summary>
+/// <summary>Opens drivers, and waits for their answers.</summary>
 public static class AscomDriver
 {
+    /// <summary>Makes a request that must be answered in time.</summary>
+    /// <typeparam name="T">The type of its result.</typeparam>
+    /// <param name="request">The request.</param>
+    /// <param name="limit">How long it may take.</param>
+    /// <param name="late">What to tell the user when there was no answer in time.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>Its result.</returns>
+    /// <exception cref="AscomException">Also when there was no answer in time, which counts as a lost connection.</exception>
+    /// <exception cref="OperationCanceledException">When cancelled.</exception>
+    public static async Task<T> AnswerAsync<T>(Func<CancellationToken, Task<T>> request, TimeSpan limit, string late, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        time.CancelAfter(limit);
+        try { return await request(time.Token).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AscomException(AscomErrorKind.Unreachable, late);
+        }
+    }
+
     /// <summary>Opens a driver.</summary>
     /// <param name="kind">How the device is reached.</param>
     /// <param name="address">The ASCOM driver's ProgID, or the Alpaca server's root.</param>

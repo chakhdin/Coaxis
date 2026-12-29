@@ -30,8 +30,14 @@ public enum LargeDisplayKind
     /// <summary>No frames arrive.</summary>
     NoPicture,
 
-    /// <summary>The mount moves.</summary>
+    /// <summary>The mount or the focuser moves.</summary>
     Paused,
+
+    /// <summary>The star is too close to focus.</summary>
+    TooClose,
+
+    /// <summary>The star is too far from focus.</summary>
+    TooFar,
 
     /// <summary>The scope is collimated.</summary>
     Collimated,

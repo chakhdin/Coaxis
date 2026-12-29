@@ -39,6 +39,9 @@ public sealed record SessionPreferences
     /// <summary>The ASCOM or Alpaca camera the user picked, or null for a ZWO or USB camera.</summary>
     public CameraChoice? Camera { get; init; }
 
+    /// <summary>The focuser the user picked, or null.</summary>
+    public FocuserChoice? Focuser { get; init; }
+
     /// <summary>How close counts as collimated.</summary>
     public CollimationTolerance Tolerance { get; init; } = CollimationTolerance.Standard;
 
@@ -130,6 +133,7 @@ public sealed record SessionPreferences
             JogRate = Math.Clamp(JogRate, SlewRate.Min, SlewRate.Max),
             Mount = Mount is { Address: not null, Name: not null } ? Mount : null,
             Camera = Camera is { Address: not null, Name: not null } ? Camera : null,
+            Focuser = Focuser is { Address: not null, Name: not null } ? Focuser : null,
             StarMinAltitude = altitudes ? StarMinAltitude : StarFinder.DefaultMinAltitude,
             StarMaxAltitude = altitudes ? StarMaxAltitude : StarFinder.DefaultMaxAltitude,
             Location = onEarth ? Location : null,

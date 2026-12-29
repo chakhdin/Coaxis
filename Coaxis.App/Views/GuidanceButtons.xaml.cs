@@ -28,6 +28,9 @@ public sealed partial class GuidanceButtons : UserControl
     /// <summary>Shows the buttons that belong to the step.</summary>
     private void Update()
     {
+        Defocus.Visibility = Show.If(Guidance.DefocusCommand.CanExecute(null));
+        Inside.Visibility = Show.If(Guidance.InsideCommand.CanExecute(null));
+        Outside.Visibility = Show.If(Guidance.OutsideCommand.CanExecute(null));
         Calibrate.Visibility = Show.If(Guidance.Panel is GuidancePanel.Uncalibrated or GuidancePanel.Doubtful || Guidance.HasFailed);
         Keep.Visibility = Show.If(Guidance.KeepCommand.CanExecute(null));
         Done.Visibility = Show.If(Guidance.DoneCommand.CanExecute(null));

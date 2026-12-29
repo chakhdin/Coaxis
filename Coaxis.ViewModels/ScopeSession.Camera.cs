@@ -183,6 +183,7 @@ public sealed partial class ScopeSession
         services.Ui.VerifyAccess();
         if (enabled == UsesSimulatedStar) return;
         if (Mount.Connection.Kind != MountConnectionKind.Disconnected) DisconnectMount(); // the mount kind follows the star
+        DisconnectFocuser(); // so does the focuser's
         ReplaceSource(() =>
         {
             PersistCameraSettings(); // under the source being left
@@ -191,6 +192,7 @@ public sealed partial class ScopeSession
             CameraSettings = enabled ? preferences.SimulatedCamera : profileStore.Active.CameraSettings;
             _ = coordinator.RefreshCalibrationState(); // zoom and lens may differ
             calibrationMonitor.DoubtAll(); // a calibration for the simulated star doesn't fit the real one
+            ForgetFocusSide();
         });
     }
 
@@ -212,6 +214,7 @@ public sealed partial class ScopeSession
             ClearMountCalibration();
             calibrationMonitor.DoubtAll();
             calibrator = null; // it has measured with the other camera
+            ForgetFocusSide(); // it may sit at another distance from the telescope
         });
         OnPropertyChanged(nameof(CameraChoice));
     }
@@ -444,12 +447,13 @@ public sealed partial class ScopeSession
 
         double now = Elapsed;
         LatestImage = image;
-        if (MountIsIdle)
+        FollowSize(result, number);
+        if (IsStill && SizeNeed == FocusNeed.None)
         {
             estimator.Add(result);
             Estimate = estimator.Current;
         }
-        else ResetEstimate(); // the scope is moving, so the frame is smeared
+        else ResetEstimate(); // the frame is smeared, or the star has the wrong size to be measured
         ReportStar(result, number);
         if (lastFrameTime is { } last)
         {
@@ -458,7 +462,7 @@ public sealed partial class ScopeSession
         }
         lastFrameTime = now;
         LatestResult = result;
-        if (MountIsIdle)
+        if (IsStill)
         {
             MeasureFocusAndSeeing(result, frame.Timestamp);
             Record(image, result);
@@ -495,6 +499,7 @@ public sealed partial class ScopeSession
     {
         ResetEstimate();
         ResetFocusAndSeeing();
+        defocus.Reset();
         _ = coordinator.RefreshCalibrationState();
     }
 

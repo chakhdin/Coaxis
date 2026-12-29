@@ -28,8 +28,11 @@ public enum GuidancePanel
     /// <summary>The scope is collimated.</summary>
     Collimated,
 
-    /// <summary>The mount moves, so nothing is measured and no screw may be turned.</summary>
+    /// <summary>The mount or the focuser moves, so nothing is measured and no screw may be turned.</summary>
     Paused,
+
+    /// <summary>The star has the wrong size, or the app must know on which side of focus it is.</summary>
+    Focus,
 }
 
 /// <summary>One screw to turn.</summary>
@@ -72,10 +75,14 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public GuidanceViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AnalysisMode),
-            nameof(ScopeSession.Telescope))
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.LatestResult))
     {
-        CalibrateCommand = Command(session.StartScrewCalibration);
-        KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful);
+        CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
+        KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide);
+        InsideCommand = Command(() => session.SetFocusSide(FocusSide.Inside), () => AsksSide);
+        OutsideCommand = Command(() => session.SetFocusSide(FocusSide.Outside), () => AsksSide);
+        DefocusCommand = Command(() => session.Defocus(), () => session.CanDefocus
+            && (Panel == GuidancePanel.Focus || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt == CalibrationDoubt.OtherSide)));
         DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating && Phase!.Kind == CalibrationPhaseKind.AwaitingTurn);
         CancelCommand = Command(session.CancelScrewCalibration, () => Phase is not null);
         SwitchToFineCommand = Command(() => session.SetAnalysisMode(AnalysisMode.Fine),
@@ -88,16 +95,23 @@ public sealed class GuidanceViewModel : PanelViewModel
     public GuidancePanel Panel => Guidance.IsPaused ? GuidancePanel.Paused
         : Phase is not null ? GuidancePanel.Calibrating
         : Guidance.IsCollimated ? GuidancePanel.Collimated
+        : Guidance.FocusNeed != FocusNeed.None ? GuidancePanel.Focus
         : Guidance.CalibrationDoubt is not null ? GuidancePanel.Doubtful
         : Guidance.IsCalibrated ? GuidancePanel.Instructions : GuidancePanel.Uncalibrated;
 
     /// <summary>The panel's title.</summary>
     public string Title => Panel switch
     {
-        GuidancePanel.Paused => Texts.Get("GuidanceTitlePaused"),
+        GuidancePanel.Paused => Session.Focuser.IsBusy ? Texts.Get("GuidanceTitlePausedFocuser") : Texts.Get("GuidanceTitlePaused"),
         GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
         GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
-        GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? Texts.Get("GuidanceTitleGotWorse") : Texts.Get("GuidanceTitleMayHaveMoved"),
+        GuidancePanel.Focus => FocusTitle(Guidance.FocusNeed),
+        GuidancePanel.Doubtful => Guidance.CalibrationDoubt switch
+        {
+            CalibrationDoubt.GotWorse => Texts.Get("GuidanceTitleGotWorse"),
+            CalibrationDoubt.OtherSide => Texts.Get("GuidanceTitleOtherSide"),
+            _ => Texts.Get("GuidanceTitleMayHaveMoved"),
+        },
         GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring")
             : Mirror == Mirror.Primary ? Texts.Get("GuidanceTitleAdjustPrimary") : Texts.Get("GuidanceTitleAdjust"),
         _ => Texts.Get("GuidanceTitleUncalibrated"),
@@ -119,7 +133,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The smaller text below, or null.</summary>
     public string? Hint => Panel switch
     {
-        GuidancePanel.Paused => Texts.Get("GuidanceHintPaused"),
+        GuidancePanel.Paused => Session.Focuser.IsBusy ? Texts.Get("GuidanceHintPausedFocuser") : Texts.Get("GuidanceHintPaused"),
+        GuidancePanel.Focus => FocusHint,
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
             CalibrationPhaseKind.MeasuringBaseline => Mirror == Mirror.Primary
@@ -132,9 +147,14 @@ public sealed class GuidanceViewModel : PanelViewModel
         },
         GuidancePanel.Collimated when Session.Telescope.Type == TelescopeType.Rc => Texts.Get("GuidanceCollimatedRc"),
         GuidancePanel.Collimated => CollimatedHint(Guidance.Mode),
-        GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse
-            ? Texts.Get("GuidanceHintGotWorse")
-            : Texts.Get("GuidanceHintMayHaveMoved"),
+        GuidancePanel.Doubtful => Guidance.CalibrationDoubt switch
+        {
+            CalibrationDoubt.GotWorse => Texts.Get("GuidanceHintGotWorse"),
+            CalibrationDoubt.OtherSide => Session.CalibratedSide == FocusSide.Inside
+                ? Texts.Get("GuidanceHintCalibratedInside") : Texts.Get("GuidanceHintCalibratedOutside"),
+            _ when Session.CalibratedSide is null => Texts.Get("GuidanceHintSideNotSaved"),
+            _ => Texts.Get("GuidanceHintMayHaveMoved"),
+        },
         GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? null : Advice(Guidance.Instructions),
         _ => Guidance.Mode == AnalysisMode.Coarse
             ? Texts.Get("GuidanceHintArrowCoarse")
@@ -192,6 +212,15 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Goes on with a calibration that may not fit.</summary>
     public IRelayCommand KeepCommand { get; }
 
+    /// <summary>The user says that the star is inside focus.</summary>
+    public IRelayCommand InsideCommand { get; }
+
+    /// <summary>The user says that the star is outside focus.</summary>
+    public IRelayCommand OutsideCommand { get; }
+
+    /// <summary>Lets the focuser give the star the right size, on the side of the screw calibration when there is one.</summary>
+    public IRelayCommand DefocusCommand { get; }
+
     /// <summary>The user has turned the screw.</summary>
     public IRelayCommand DoneCommand { get; }
 
@@ -204,11 +233,45 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Turns a simulated screw as the given step says.</summary>
     public IRelayCommand<ScrewStep> ApplyCommand { get; }
 
+    /// <summary>True while the user is asked for the side of focus.</summary>
+    private bool AsksSide => Panel == GuidancePanel.Focus && Guidance.FocusNeed == FocusNeed.Side;
+
+    /// <summary>What to do about the focus.</summary>
+    private string FocusHint
+    {
+        get
+        {
+            if (Guidance.FocusNeed != FocusNeed.Side && DefocusCommand.CanExecute(null)) return Texts.Get("FocusHintMotor");
+            return (Guidance.FocusNeed, Session.FocusSide) switch
+            {
+                (FocusNeed.TooClose, FocusSide.Inside) => Texts.Get("FocusHintCloseInside"),
+                (FocusNeed.TooClose, FocusSide.Outside) => Texts.Get("FocusHintCloseOutside"),
+                (FocusNeed.TooClose, _) => Texts.Get("FocusHintClose"),
+                (FocusNeed.TooFar, FocusSide.Inside) => Texts.Get("FocusHintFarInside"),
+                (FocusNeed.TooFar, FocusSide.Outside) => Texts.Get("FocusHintFarOutside"),
+                (FocusNeed.TooFar, _) => Texts.Get("FocusHintFar"),
+                _ when Session.SimulatedSide is { } side =>
+                    side == FocusSide.Inside ? Texts.Get("FocusHintSimulatedInside") : Texts.Get("FocusHintSimulatedOutside"),
+                _ => DefocusCommand.CanExecute(null) ? Texts.Get("FocusHintSideMotor") : Texts.Get("FocusHintSide"),
+            };
+        }
+    }
+
     /// <summary>The session's guidance.</summary>
     private GuidanceState Guidance => Session.Guidance;
 
     /// <summary>The wizard's step, or null.</summary>
     private CalibrationPhase? Phase => Guidance.CalibrationPhase;
+
+    /// <summary>What is wrong with the focus, or what is asked about it.</summary>
+    /// <param name="need">What is needed; not <see cref="FocusNeed.None"/>.</param>
+    /// <returns>The title.</returns>
+    internal static string FocusTitle(FocusNeed need) => need switch
+    {
+        FocusNeed.TooClose => Texts.Get("FocusTitleTooClose"),
+        FocusNeed.TooFar => Texts.Get("FocusTitleTooFar"),
+        _ => Texts.Get("FocusTitleSide"),
+    };
 
     /// <summary>How to go about the instructions.</summary>
     /// <param name="instructions">The instructions, the largest first; not empty.</param>

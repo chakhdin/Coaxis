@@ -64,6 +64,7 @@ public sealed partial class SessionPage : UserControl
         JogPlace.Child = arrows;
         Guidance.Children.Add(new GuidanceView(session));
         Panels.Children.Add(mountView);
+        Panels.Children.Add(new FocuserView(session));
         Panels.Children.Add(new CameraView(session));
         Panels.Children.Add(new SettingsView(session));
         mountView.FindStarAsked += ShowStarGuide;
@@ -74,7 +75,7 @@ public sealed partial class SessionPage : UserControl
         largeView.StarPlaceChanged += PlaceStar;
         display.PropertyChanged += (_, _) => ShowLarge();
         ShowLarge();
-        StopMount.Command = mount.StopCommand;
+        StopMotion.Command = mount.StopCommand;
         mount.PropertyChanged += (_, _) => ShowStop();
         ShowStop();
         ShowTab();
@@ -102,10 +103,10 @@ public sealed partial class SessionPage : UserControl
         finally { view.Guide.Dispose(); }
     }
 
-    /// <summary>Shows the large Stop button while there is a mount to stop.</summary>
-    private void ShowStop() => StopMount.Visibility = Show.If(mount.CanStop);
+    /// <summary>Shows the large Stop button while there is a mount or a focuser to stop.</summary>
+    private void ShowStop() => StopMotion.Visibility = Show.If(mount.CanStop);
 
-    /// <summary>Esc went down, whatever has the focus: stops a moving mount.</summary>
+    /// <summary>Esc went down, whatever has the focus: stops a moving mount or focuser.</summary>
     internal void OnEscape() => keyboard.KeyDown(JogKey.Escape, KeyUse.None);
 
     /// <summary>Marks the session's mode.</summary>

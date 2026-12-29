@@ -23,7 +23,7 @@
     <value>2. Take the diagonal off, put the camera in its place at prime focus, and plug it into the PC by USB. Open Coaxis. ZWO cameras work once ZWO's driver is installed; use a USB 3 port and cable if the camera has USB 3. Without a ZWO camera, the app uses the first ordinary USB camera (one that works as a webcam), but not one that is part of the PC. If it picks the PC's own webcam all the same, turn that webcam off in Device Manager. If Windows blocks it, turn on camera access for desktop apps in Windows Settings &gt; Privacy &amp; security &gt; Camera. Close other programs that use the camera. To try the app without a camera, turn on **Simulated Star** in Settings.</value>
   </data>
   <data name="HelpGettingStarted4" xml:space="preserve">
-    <value>3. Center the star, then turn the focuser until the star becomes a donut about a quarter of the screen across, with the dark shadow of the secondary in the middle.</value>
+    <value>3. Center the star, then turn the focuser until the star becomes a donut about a quarter of the picture high, with the dark shadow of the secondary in the middle.</value>
   </data>
   <data name="HelpGettingStarted5" xml:space="preserve">
     <value>4. Check **Camera**: Auto Exposure keeps the ring bright without saturating it. Tap **Calibrate** to teach the app your screws, then follow its instructions.</value>
@@ -146,7 +146,7 @@
     <value>**Keep Centered** recenters automatically when the star drifts, for example because the polar alignment is not perfect. If the PC goes to sleep, the app stops the mount first and turns Keep Centered off.</value>
   </data>
   <data name="HelpMovingTheTelescopeStop" xml:space="preserve">
-    <value>The large **Stop** button on the image stops the mount at once, whatever it is doing. So does the **Esc** key, wherever the keyboard focus is. While the mount moves, and until it has confirmed that it stopped, the screw instructions pause; don't turn a screw then. If the mount doesn't confirm a stop, the app says so and keeps trying.</value>
+    <value>The large **Stop** button on the image stops the mount and a motor focuser at once, whatever they are doing. So does the **Esc** key, wherever the keyboard focus is. While the mount moves, and until it has confirmed that it stopped, the screw instructions pause; don't turn a screw then. If the mount doesn't confirm a stop, the app says so and keeps trying.</value>
   </data>
   <data name="HelpMovingTheTelescopeSafety" xml:space="preserve">
     <value>Recentering also stops by itself when the star is lost after a move, when the star moves the wrong way for the mount calibration, or when the app has moved the mount 2° in total from the place you last confirmed. You confirm a place when you hold an arrow, tap Calibrate Mount or Recenter, or turn on automatic recentering; a recentering that succeeds doesn't count. After any stop, automatic recentering stays off, and the app shows why. Turn on **Keep Centered** or **Recenter While Collimating** again when all is well.</value>
@@ -904,5 +904,142 @@
   </data>
   <data name="HelpFollowingTheInstructionsLarge" xml:space="preserve">
     <value>While you calibrate the screws or follow the instructions, the **large display** takes the place of the panels, to be read from the telescope. It shows one turn at a time and stays with a screw until its turn is done. When it says "Stop turning", let go of the screw and wait for the next words. When the app cannot measure, it says why in the same place. **Show Panels** brings the panels back; the button with the two arrows next to Coarse and Fine opens the large display again.</value>
+  </data>
+  <data name="FocuserNoPicture" xml:space="preserve">
+    <value>No picture arrives, so the app cannot see what the focuser does.</value>
+  </data>
+  <data name="GuidanceTitlePausedFocuser" xml:space="preserve">
+    <value>Paused while the focuser moves</value>
+  </data>
+  <data name="GuidanceHintPausedFocuser" xml:space="preserve">
+    <value>Don't turn a screw now. Guidance goes on when the focuser has stopped.</value>
+  </data>
+  <data name="GuidanceTitleOtherSide" xml:space="preserve">
+    <value>Calibrated on the other side of focus</value>
+  </data>
+  <data name="GuidanceHintCalibratedInside" xml:space="preserve">
+    <value>The screws were calibrated with the star inside focus, and it is outside focus now. Defocus it inside focus again, or recalibrate.</value>
+  </data>
+  <data name="GuidanceHintCalibratedOutside" xml:space="preserve">
+    <value>The screws were calibrated with the star outside focus, and it is inside focus now. Defocus it outside focus again, or recalibrate.</value>
+  </data>
+  <data name="FocusTitleTooClose" xml:space="preserve">
+    <value>Too close to focus</value>
+    <comment>Large display: at most three short lines.</comment>
+  </data>
+  <data name="FocusTitleTooFar" xml:space="preserve">
+    <value>Too far from focus</value>
+    <comment>Large display: at most three short lines.</comment>
+  </data>
+  <data name="FocusTitleSide" xml:space="preserve">
+    <value>Which side of focus is the star on?</value>
+  </data>
+  <data name="FocusHintMotor" xml:space="preserve">
+    <value>Tap Defocus the Star, and the focuser gives the star the right size.</value>
+  </data>
+  <data name="FocusHintCloseInside" xml:space="preserve">
+    <value>Turn the focuser further in, until the ring is about a quarter of the picture high.</value>
+  </data>
+  <data name="FocusHintCloseOutside" xml:space="preserve">
+    <value>Turn the focuser further out, until the ring is about a quarter of the picture high.</value>
+  </data>
+  <data name="FocusHintClose" xml:space="preserve">
+    <value>Turn the focuser either way, until the ring is about a quarter of the picture high.</value>
+  </data>
+  <data name="FocusHintFarInside" xml:space="preserve">
+    <value>Turn the focuser out, until the ring is about a quarter of the picture high.</value>
+  </data>
+  <data name="FocusHintFarOutside" xml:space="preserve">
+    <value>Turn the focuser in, until the ring is about a quarter of the picture high.</value>
+  </data>
+  <data name="FocusHintFar" xml:space="preserve">
+    <value>Turn the focuser so that the star shrinks, until the ring is about a quarter of the picture high.</value>
+  </data>
+  <data name="FocusHintSide" xml:space="preserve">
+    <value>Turn the focuser a little out, as if to focus on something nearer. If the star grows, it is outside focus. If it shrinks, it is inside focus.</value>
+  </data>
+  <data name="FocusHintSideMotor" xml:space="preserve">
+    <value>Tap Defocus the Star, and the focuser finds out. Or move it a little out: if the star grows, it is outside focus; if it shrinks, it is inside focus.</value>
+  </data>
+  <data name="FocusHintSimulatedInside" xml:space="preserve">
+    <value>The simulated star is inside focus now. With a real star, you find out by turning the focuser a little out: a star inside focus then shrinks.</value>
+  </data>
+  <data name="FocusHintSimulatedOutside" xml:space="preserve">
+    <value>The simulated star is outside focus now. With a real star, you find out by turning the focuser a little out: a star outside focus then grows.</value>
+  </data>
+  <data name="LargePausedFocuser" xml:space="preserve">
+    <value>Wait: focuser is moving</value>
+    <comment>Large display: at most three short lines.</comment>
+  </data>
+  <data name="FocuserSideInside" xml:space="preserve">
+    <value>The star is inside focus.</value>
+  </data>
+  <data name="FocuserSideOutside" xml:space="preserve">
+    <value>The star is outside focus.</value>
+  </data>
+  <data name="FocuserSideUnknown" xml:space="preserve">
+    <value>The app does not know yet on which side of focus the star is.</value>
+  </data>
+  <data name="FocuserConnected" xml:space="preserve">
+    <value>Focuser connected</value>
+  </data>
+  <data name="FocuserChosen" xml:space="preserve">
+    <value>Focuser: {0}</value>
+    <comment>{0} is the name of the focuser or its driver.</comment>
+  </data>
+  <data name="FocuserNoneChosen" xml:space="preserve">
+    <value>No focuser chosen yet</value>
+  </data>
+  <data name="FocuserSearching" xml:space="preserve">
+    <value>Looking for Alpaca focusers…</value>
+  </data>
+  <data name="FocuserNoneFound" xml:space="preserve">
+    <value>No Alpaca focuser found. Check that its server is running, or type the server's address.</value>
+  </data>
+  <data name="FocuserHintSimulated" xml:space="preserve">
+    <value>The simulated focuser defocuses the simulated star, on both sides of focus.</value>
+  </data>
+  <data name="FocuserHintConnect" xml:space="preserve">
+    <value>A motor focuser is optional. With one, the app defocuses the star itself. Pick your focuser once; the app remembers it.</value>
+  </data>
+  <data name="FocuserPosition" xml:space="preserve">
+    <value>Position {0}</value>
+    <comment>{0} is a number of steps.</comment>
+  </data>
+  <data name="FocuserPositionOf" xml:space="preserve">
+    <value>Position {0} of {1}</value>
+    <comment>{0} is a number of steps, {1} the highest position.</comment>
+  </data>
+  <data name="FocuserIn" xml:space="preserve">
+    <value>In {0}</value>
+    <comment>Button: moves the focuser in. {0} is a number of steps.</comment>
+  </data>
+  <data name="FocuserOut" xml:space="preserve">
+    <value>Out {0}</value>
+    <comment>Button: moves the focuser out. {0} is a number of steps.</comment>
+  </data>
+  <data name="FocuserStopping" xml:space="preserve">
+    <value>Stopping the focuser…</value>
+  </data>
+  <data name="FocuserDefocusing" xml:space="preserve">
+    <value>Defocusing the star…</value>
+  </data>
+  <data name="FocuserMoving" xml:space="preserve">
+    <value>Moving the focuser…</value>
+  </data>
+  <data name="HelpGettingStartedSide" xml:space="preserve">
+    <value>The donut looks almost the same on both sides of focus, so the app asks which side the star is on. Turn the focuser a little out, as if to focus on something nearer: a star outside focus grows, and one inside focus shrinks. Tap **Inside** or **Outside**. The app asks again when the star may have gone through focus. It also says when the star is too close to focus or too far from it to be measured.</value>
+  </data>
+  <data name="HelpGettingStartedFocuser" xml:space="preserve">
+    <value>A motor focuser with an **ASCOM** driver, or offered by an **Alpaca** server, saves you the question. Choose and connect it in the Focus panel, then tap **Defocus the Star**: the app moves the focuser in small steps, sees from the size of the star where the focus is, and gives the star the right size. **Other Side of Focus** does the same on the other side. The focuser never goes beyond the limits set by its driver, and the large **Stop** button and the **Esc** key stop it too. While it is connected, the app turns off the temperature compensation of its driver.</value>
+  </data>
+  <data name="HelpGettingStartedFocuser2" xml:space="preserve">
+    <value>The app takes higher positions of a motor focuser as further out. If yours counts the other way, inside and outside are exchanged in the app. That does no harm as long as you always use the focuser; if you also name the side by hand, use the names that the app gives with the focuser.</value>
+  </data>
+  <data name="HelpCalibratingTheScrewsSide" xml:space="preserve">
+    <value>A screw calibration belongs to the side of focus on which it was made. When the star is on the other side, the app gives no instructions: go back to the first side, or tap **Recalibrate**. A calibration made before the app asked for the side is taken for the present side when you tap **It Hasn't Moved**.</value>
+  </data>
+  <data name="GuidanceHintSideNotSaved" xml:space="preserve">
+    <value>The screws were calibrated before the app asked for the side of focus. If the camera has been taken off or turned since then, or the star was on the other side of focus, recalibrate.</value>
   </data>
 </root>

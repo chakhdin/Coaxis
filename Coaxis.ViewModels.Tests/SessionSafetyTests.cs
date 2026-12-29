@@ -306,7 +306,7 @@ public class SessionSafetyTests
         await WaitFor(() => r.Moves > 0);
         r.Mount.RefusesStops = true;
         s.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ScopeSession.Mount)) shown.Add(s.Mount); };
-        s.StopMount();
+        s.StopMotion();
         await WaitFor(() => r.Mount.Calls.Count(c => c == "stop all") >= 4, "the repeats");
         Assert.DoesNotContain(shown, m => m.Activity.Kind == MountActivityKind.Idle && m.Stopping == MountStopping.None);
         Assert.Equal(MountStopping.NotConfirmed, s.Mount.Stopping);
@@ -340,7 +340,7 @@ public class SessionSafetyTests
         s.Jog(JogDirection.Left);
         await WaitFor(() => r.Moves > 0);
         r.Mount.RefusesStops = true;
-        s.StopMount();
+        s.StopMotion();
         await WaitFor(() => s.Mount.Stopping == MountStopping.NotConfirmed);
         s.DisconnectMount();
         await WaitFor(() => s.Mount.Connection.Kind == MountConnectionKind.Disconnected);
@@ -351,7 +351,7 @@ public class SessionSafetyTests
         s.Coordinator.Tuning = s.Coordinator.Tuning with { Heartbeat = 0.02 };
         s.ConnectMount();
         await WaitFor(() => s.Mount.Connection.IsConnected && r.IsStill, "the connection");
-        s.StopMount();
+        s.StopMotion();
         await WaitFor(() => s.Mount.StopReason is not null && r.IsStill);
         r.Mount.Reading = new MountReading(null, false);
         await WaitFor(() => s.Mount.IsTrackingLost, "the reading");
@@ -396,7 +396,7 @@ public class SessionSafetyTests
         await f.Feed(s, 6, shadow + new Point2(10, 0));
         AssertPaused();
         mount.AnswerDelay = TimeSpan.FromMilliseconds(200);
-        s.StopMount();
+        s.StopMotion();
         await WaitFor(() => s.Mount is { Activity.Kind: MountActivityKind.Idle, Stopping: MountStopping.Asked });
         AssertPaused();
         await WaitFor(() => s.Mount.Stopping == MountStopping.None);

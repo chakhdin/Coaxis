@@ -12,6 +12,10 @@ _Avoid_: Calibration (on its own)
 The measured relation between mount moves and the star's shift on the sensor.
 _Avoid_: Calibration (on its own)
 
+**Side of focus**:
+Whether the camera sits nearer to the telescope than the sharp star ("inside focus") or beyond it ("outside focus").
+_Avoid_: Intrafocal, extrafocal
+
 **Primary step**:
 The part of RC collimation that removes coma from the star in the centre of the field by adjusting the primary mirror.
 _Avoid_: Step 1, coma step

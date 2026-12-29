@@ -248,6 +248,8 @@ public class PanelTests
         vm.CancelCommand.Execute(null);
         Assert.Equal(GuidancePanel.Uncalibrated, vm.Panel);
         s.SetAnalysisMode(AnalysisMode.Fine);
+        Assert.Equal(GuidancePanel.Focus, vm.Panel); // the user turns the focuser now, perhaps through focus
+        s.SetFocusSide(FocusSide.Outside);
         Assert.Equal("The arrow points to the bright side of the rings. Calibrate in Fine mode for instructions.", vm.Hint);
     });
 
@@ -256,7 +258,7 @@ public class PanelTests
     public Task InstructionsThenCollimated() => Run(async f =>
     {
         var responses = SessionGuidanceTests.Responses.ToDictionary(r => r.Key, r => r.Value * (1 / 60.0)); // pixels to star radii
-        SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, responses) } });
+        SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, responses) { Side = FocusSide.Outside } } });
         ScopeSession s = await f.StartAsync();
         using var vm = new GuidanceViewModel(s);
         Assert.Equal(GuidancePanel.Doubtful, vm.Panel);

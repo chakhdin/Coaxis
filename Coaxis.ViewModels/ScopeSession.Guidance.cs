@@ -90,14 +90,26 @@ public sealed partial class ScopeSession
         AnalysisMode = mode;
         calibrator = null; // calibrations are per mode
         calibrationMonitor.Restart();
+        if (Focuser.Activity == FocuserActivity.Defocusing) _ = focusing.StopAsync();
+        defocus.Reset();
+        if (Focuser.Side is null)
+        {
+            // The two modes need the star at different distances from focus, so the user is about to turn the focuser.
+            lastSide = null;
+            OnPropertyChanged(nameof(FocusSide));
+        }
         ResetMeasurements();
     }
 
-    /// <summary>Starts the wizard that learns what each screw does.</summary>
+    /// <summary>
+    /// Starts the wizard that learns what each screw does. Ignored until the side of focus is known, because what it learns
+    /// belongs to that side, while the focuser moves, and when the star is too close to or too far from focus.
+    /// </summary>
     public void StartScrewCalibration()
     {
         services.Ui.VerifyAccess();
-        calibrator = new ScrewCalibrator(AnalysisMode, Mirror);
+        if (!CanCalibrateScrews || FocusSide is not { } side) return;
+        calibrator = new ScrewCalibrator(AnalysisMode, Mirror, side);
         ResetEstimate();
         detector.Reset();
         RefreshGuidance();
@@ -125,10 +137,19 @@ public sealed partial class ScopeSession
         RefreshGuidance();
     }
 
-    /// <summary>Goes on with the calibration that <see cref="GuidanceState.CalibrationDoubt"/> is about.</summary>
+    /// <summary>
+    /// Goes on with the calibration that <see cref="GuidanceState.CalibrationDoubt"/> is about. Ignored for one made on the
+    /// other side of focus, and until the side is known. One made before the app asked for the side then belongs to this side.
+    /// </summary>
     public void KeepScrewCalibration()
     {
         services.Ui.VerifyAccess();
+        if (FocusSide is not { } side || ActiveScrewCalibration is not { } kept || (kept.Side ?? side) != side) return;
+        if (kept.Side is null)
+        {
+            calibrations[(kept.Mirror, kept.Mode)] = kept with { Side = side };
+            PersistCalibrations();
+        }
         calibrationMonitor.Keep(AnalysisMode, calibrations.Values.Where(c => c.Mirror == Mirror));
         RefreshGuidance();
     }
@@ -274,8 +295,10 @@ public sealed partial class ScopeSession
             Mirror = Mirror,
             IsCalibrated = calibration is not null,
             CalibrationStep = ScrewCalibrator.StepFor(AnalysisMode),
-            // With neither a wizard that goes on nor a calibration there is nothing to pause.
-            IsPaused = !MountIsIdle && (calibrator is null ? calibration is not null : calibrator.Phase.Kind != CalibrationPhaseKind.Failed),
+            FocusNeed = SizeNeed != FocusNeed.None ? SizeNeed : FocusSide is null ? FocusNeed.Side : FocusNeed.None,
+            // A moving focuser changes what is asked about the focus. While the mount moves, there is nothing to pause with
+            // neither a wizard that goes on nor a calibration.
+            IsPaused = Focuser.IsBusy || !MountIsIdle && (calibrator is null ? calibration is not null : calibrator.Phase.Kind != CalibrationPhaseKind.Failed),
         };
         if (calibrator is not null)
         {
@@ -292,11 +315,19 @@ public sealed partial class ScopeSession
             Guidance = g;
             return;
         }
-        if (!g.IsCollimated && calibration is not null) g = g with { CalibrationDoubt = calibrationMonitor.Doubt(AnalysisMode) };
-        if (!g.IsCollimated && g.CalibrationDoubt is null && calibration is not null && Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == AnalysisMode)
+        if (!g.IsCollimated && calibration is not null) g = g with { CalibrationDoubt = DoubtAbout(calibration) };
+        if (!g.IsCollimated && g.FocusNeed == FocusNeed.None && g.CalibrationDoubt is null && calibration is not null && Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == AnalysisMode)
             g = g with { Instructions = GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration) };
         Guidance = g;
     }
+
+    /// <summary>Why a screw calibration may not fit the star as it is now.</summary>
+    /// <param name="calibration">The calibration for the mirror and the mode in use.</param>
+    /// <returns>The reason, or null when there is none.</returns>
+    private CalibrationDoubt? DoubtAbout(ScrewCalibration calibration) =>
+        calibration.Side is { } made && FocusSide is { } now && made != now ? CalibrationDoubt.OtherSide
+        : calibration.Side is null ? CalibrationDoubt.MayHaveMoved // also when one for another mode is trusted
+        : calibrationMonitor.Doubt(AnalysisMode);
 
     /// <summary>Forgets everything measured from frames: the estimate, the collimated state, focus and seeing.</summary>
     private void ResetMeasurements()

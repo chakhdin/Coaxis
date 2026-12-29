@@ -23,13 +23,13 @@ public enum JogKey
     /// <summary>Moves the star right.</summary>
     Right,
 
-    /// <summary>Stops the mount.</summary>
+    /// <summary>Stops the mount and the focuser.</summary>
     Space,
 
     /// <summary>Recenters the star.</summary>
     R,
 
-    /// <summary>Stops the mount, whatever has the focus, also a text box.</summary>
+    /// <summary>Stops the mount and the focuser, whatever has the focus, also a text box.</summary>
     Escape,
 }
 
@@ -62,18 +62,21 @@ public sealed class KeyboardJog(MountViewModel mount)
     {
         if (key == JogKey.Escape)
         {
-            // Not while the mount stands still: closing a list or a dialog must not turn off automatic recentering.
+            // Not while everything stands still: closing a list or a dialog must not turn off automatic recentering.
             if (!isRepeat && (mount.IsMoving || held is not null)) Stop();
             return false;
         }
-        if (!mount.IsConnected || use == KeyUse.Text) return false;
+        if (use == KeyUse.Text) return false;
+        if (key == JogKey.Space)
+        {
+            // Before anything else that Space can do: stopping must not depend on which button has the focus.
+            if (!mount.IsMoving && held is null) return false;
+            Stop();
+            return true;
+        }
+        if (!mount.IsConnected) return false;
         switch (key)
         {
-            case JogKey.Space:
-                // Before anything else that Space can do: stopping must not depend on which button has the focus.
-                if (!mount.IsMoving && held is null) return false;
-                Stop();
-                return true;
             case JogKey.R:
                 if (mount.IsMoving || !mount.RecenterCommand.CanExecute(null)) return false;
                 if (!isRepeat) mount.RecenterCommand.Execute(null);
@@ -111,7 +114,7 @@ public sealed class KeyboardJog(MountViewModel mount)
         mount.EndJog();
     }
 
-    /// <summary>Ends a move and stops the mount.</summary>
+    /// <summary>Ends a move and stops the mount and the focuser.</summary>
     private void Stop()
     {
         Release();

@@ -79,7 +79,7 @@ public class PanelMountTests
         await WaitFor(() => vm.IsJogging);
         Assert.Equal("Moving…", vm.Activity);
         Assert.False(vm.IsAutomating);
-        s.StopMount();
+        s.StopMotion();
         await WaitFor(() => !vm.IsMoving);
         Assert.False(vm.IsJogging);
         vm.KeepCentered = true;

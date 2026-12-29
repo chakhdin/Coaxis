@@ -34,7 +34,7 @@ public sealed class MountViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public MountViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Mount), nameof(ScopeSession.MountChoice), nameof(ScopeSession.MountLog), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AutoRecenter),
-            nameof(ScopeSession.IsPickingDevice))
+            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Focuser))
     {
         Jogging = session.Jog;
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
@@ -44,11 +44,11 @@ public sealed class MountViewModel : PanelViewModel
         StopCommand = Command(() =>
         {
             EndJog(); // an arrow still held must not start the mount again
-            session.StopMount();
+            session.StopMotion();
         });
         CalibrateCommand = Command(session.CalibrateMount, () => IsConnected && !IsBusy);
         RecenterCommand = Command(session.Recenter, () => IsConnected && !IsBusy && IsCalibrated);
-        RecenterOrStopCommand = Command(() => { if (IsRecentering) session.StopMount(); else session.Recenter(); }, () => IsConnected && IsCalibrated);
+        RecenterOrStopCommand = Command(() => { if (IsRecentering) session.StopMotion(); else session.Recenter(); }, () => IsConnected && IsCalibrated);
         ClearCalibrationCommand = Command(session.ClearMountCalibration, () => IsConnected && IsCalibrated && !IsBusy);
         ProbeCommand = Command(session.ProbeMount, () => IsConnected);
     }
@@ -117,11 +117,11 @@ public sealed class MountViewModel : PanelViewModel
     /// </summary>
     public string? Message => Mount.StopReason is null || !IsConnected ? Mount.Message : FaultOf(Mount);
 
-    /// <summary>Whether the large Stop button is shown: whenever there is a mount to stop.</summary>
-    public bool CanStop => Mount.Connection.Kind is MountConnectionKind.Connected or MountConnectionKind.Connecting or MountConnectionKind.Reconnecting;
+    /// <summary>Whether the large Stop button is shown: whenever there is a mount or a focuser to stop.</summary>
+    public bool CanStop => Session.Focuser.IsConnected || Mount.Connection.Kind is MountConnectionKind.Connected or MountConnectionKind.Connecting or MountConnectionKind.Reconnecting;
 
-    /// <summary>True while anything moves the mount, and until it has confirmed that it stopped.</summary>
-    public bool IsMoving => Mount.Activity.Kind != MountActivityKind.Idle || Mount.Stopping != MountStopping.None || Mount.WasLostWhileMoving;
+    /// <summary>True while anything moves the mount or the focuser, and until it has confirmed that it stopped.</summary>
+    public bool IsMoving => Session.Focuser.IsBusy || Mount.Activity.Kind != MountActivityKind.Idle || Mount.Stopping != MountStopping.None || Mount.WasLostWhileMoving;
 
     /// <summary>True while an arrow moves the mount or it comes to a stop. Shown beside the arrows' title, so that they stay in place.</summary>
     public bool IsJogging => Mount.Activity.Kind == MountActivityKind.Jogging
@@ -189,7 +189,7 @@ public sealed class MountViewModel : PanelViewModel
     /// <summary>Disconnects, or gives up reconnecting.</summary>
     public IRelayCommand DisconnectCommand { get; }
 
-    /// <summary>Stops all motion; always on.</summary>
+    /// <summary>Stops the mount and the focuser; always on.</summary>
     public IRelayCommand StopCommand { get; }
 
     /// <summary>Learns how the axes move the star.</summary>

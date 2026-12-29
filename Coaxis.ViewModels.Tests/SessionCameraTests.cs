@@ -259,6 +259,10 @@ public class SessionCameraTests
         Assert.False(old.IsRunning);
         Assert.Equal(new[] { null, choice }, f.CamerasMade);
         Assert.Equal(CalibrationDoubt.MayHaveMoved, s.Guidance.CalibrationDoubt);
+        Assert.Null(s.FocusSide);
+        s.KeepScrewCalibration(); // not before the side is known
+        Assert.Equal(CalibrationDoubt.MayHaveMoved, s.Guidance.CalibrationDoubt);
+        s.SetFocusSide(FocusSide.Outside);
         s.KeepScrewCalibration();
         s.ChooseCamera(choice with { Name = "Same" }); // starts it again, for a camera that had failed
         await WaitFor(() => f.Camera.Starts == 2);

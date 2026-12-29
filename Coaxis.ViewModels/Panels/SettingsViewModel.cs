@@ -40,11 +40,11 @@ public sealed class SettingsViewModel : PanelViewModel
             nameof(ScopeSession.AnalysisMode), nameof(ScopeSession.Tolerance), nameof(ScopeSession.Guidance), nameof(ScopeSession.SoundCues),
             nameof(ScopeSession.RecordedFrames), nameof(ScopeSession.ImageOrientation), nameof(ScopeSession.ShowStarInset),
             nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash),
-            nameof(ScopeSession.Telescope))
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
     {
         CreateProfileCommand = Command(CreateProfile, () => IsUsable(NewProfileName));
         DeleteProfileCommand = Command(() => session.DeleteProfile(session.ActiveProfileId), () => Profiles.Count > 1);
-        CalibrateCommand = Command(session.StartScrewCalibration);
+        CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         ClearCalibrationCommand = Command(session.ClearScrewCalibration, () => session.Guidance.IsCalibrated);
         RotateCommand = Command(session.RotateImage);
     }

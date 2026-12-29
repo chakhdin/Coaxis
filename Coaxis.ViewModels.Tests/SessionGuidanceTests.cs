@@ -35,6 +35,7 @@ public class SessionGuidanceTests
     /// <returns>Where the shadow is at the end.</returns>
     internal static async Task<Point2> CalibrateScrews(SessionFixture f, ScopeSession s, Point2 shadow)
     {
+        if (s.FocusSide is null) s.SetFocusSide(FocusSide.Outside); // another telescope was chosen
         s.StartScrewCalibration();
         for (int i = 0; i < 20 && s.Guidance.CalibrationPhase is { } phase; i++)
         {
@@ -160,7 +161,7 @@ public class SessionGuidanceTests
         Assert.Null(s.Estimate);
         Assert.Null(s.Focus);
         Assert.Null(s.Seeing);
-        Assert.Equal(new GuidanceState { Mode = AnalysisMode.Coarse, CalibrationStep = 1.0 / 8 }, s.Guidance);
+        Assert.Equal(new GuidanceState { Mode = AnalysisMode.Coarse, CalibrationStep = 1.0 / 8, FocusNeed = FocusNeed.Side }, s.Guidance);
         await f.Feed(s, 20);
         Assert.Null(s.Focus); // Coarse has no focus meter
         Assert.Equal(AnalysisMode.Coarse, s.Seeing!.Mode);

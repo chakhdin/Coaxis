@@ -83,7 +83,7 @@ public sealed partial class ScopeSession
     /// <summary>True when the mount may be changed: none is connected or being connected, and ASCOM's dialog is not open.</summary>
     public bool CanChooseMount => !IsPickingDevice && Mount.Connection.Kind is MountConnectionKind.Disconnected or MountConnectionKind.Failed;
 
-    /// <summary>True while ASCOM's own dialog for picking a mount or a camera is open; it does not block the app's window.</summary>
+    /// <summary>True while ASCOM's own dialog for picking a mount, a camera or a focuser is open; it does not block the app's window.</summary>
     public bool IsPickingDevice { get => isPickingDevice; private set => SetProperty(ref isPickingDevice, value); }
 
     /// <summary>Night sky, or an artificial star by day.</summary>
@@ -224,13 +224,14 @@ public sealed partial class ScopeSession
     }
 
     /// <summary>
-    /// The user's stop: stops all motion and whatever was moving the mount. The app recenters by itself again only after
+    /// The user's stop: stops the mount, the focuser and whatever was moving them. The app recenters by itself again only after
     /// <see cref="SetKeepCentered"/> or <see cref="SetAutoRecenter"/> turns that on.
     /// </summary>
-    public void StopMount()
+    public void StopMotion()
     {
         services.Ui.VerifyAccess();
         _ = coordinator.Stop();
+        _ = focusing.StopAsync();
     }
 
     /// <summary>Learns how each axis moves the star, then recenters.</summary>
@@ -288,6 +289,7 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (IsClosing || sleepStop is { IsCompleted: false }) return; // Windows may tell a window twice
+        if (Focuser.IsBusy) _ = focusing.StopAsync(); // it would also end by itself at the end of its move
         sleepStop = coordinator.StopForSleep();
         if (Mount.IsSimulated) return;
         try { sleepStop.Wait(TimeSpan.FromSeconds(SleepStopSeconds)); } // in real time, like Windows' limit
@@ -317,6 +319,7 @@ public sealed partial class ScopeSession
     {
         // First, because the motors matter most. Nothing below may keep this from running, so each step fails alone.
         Task<bool> mountStopped = coordinator.DisconnectAsync();
+        Task focuserStopped = focusing.DisconnectAsync(); // at worst it ends its move and stands still by itself
         Attempt(starsCancel.Cancel);
         Attempt(logger.EndSession);
         Attempt(Stop);
@@ -327,7 +330,7 @@ public sealed partial class ScopeSession
 
         using var limit = new CancellationTokenSource();
         Task timeUp = Task.Delay(TimeSpan.FromSeconds(ShutdownSeconds), services.Time, limit.Token);
-        await Task.WhenAny(Task.WhenAll(mountStopped, recorded, cameraStopped, saved), timeUp);
+        await Task.WhenAny(Task.WhenAll(mountStopped, focuserStopped, recorded, cameraStopped, saved), timeUp);
         // What stopping the mount may have changed.
         if (!timeUp.IsCompleted) await Task.WhenAny(saved = saver.FlushAsync(), timeUp);
         limit.Cancel();
@@ -335,6 +338,7 @@ public sealed partial class ScopeSession
         ShutdownProblems problems = Unless(mountStopped, ShutdownProblems.Mount) | Unless(cameraStopped, ShutdownProblems.Camera)
             | Unless(recorded, ShutdownProblems.Recording) | Unless(saved, ShutdownProblems.Saving);
         coordinator.OnChange -= MountChanged;
+        focusing.Changed -= FocuserChanged;
         done.SetResult(problems);
 
         // Runs a step and ignores its failure.
@@ -466,6 +470,6 @@ public sealed partial class ScopeSession
             foreach (var (from, done) in starWaiters)
                 if (frame >= from) done.TrySetResult(fix);
         }
-        _ = coordinator.Observe(fix, AutoRecenter && IsCollimating ? CollimatingRecenterBeyond : null);
+        _ = coordinator.Observe(fix, AutoRecenter && IsCollimating && !Focuser.IsBusy ? CollimatingRecenterBeyond : null);
     }
 }

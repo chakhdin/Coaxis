@@ -1,6 +1,6 @@
 // Coaxis.Core/AlpacaDiscovery.cs
 // Purpose:
-//   Finds the telescopes and cameras of Alpaca servers: asks the local network who is there (Alpaca's discovery protocol, IPv4), or
+//   Finds the telescopes, cameras and focusers of Alpaca servers: asks the local network who is there (Alpaca's discovery protocol, IPv4), or
 //   one server by its address, and then asks each server for its devices.
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
@@ -13,7 +13,7 @@ using System.Text.Json;
 
 namespace Coaxis.Core;
 
-/// <summary>Finds Alpaca mounts and cameras.</summary>
+/// <summary>Finds Alpaca mounts, cameras and focusers.</summary>
 /// <param name="http">Sends the requests to the servers; not disposed.</param>
 /// <param name="search">Finds servers on the network; null for the real search.</param>
 public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Task<IReadOnlyList<Uri>>>? search = null)
@@ -53,6 +53,16 @@ public sealed class AlpacaDiscovery(HttpClient http, Func<CancellationToken, Tas
     public async Task<IReadOnlyList<CameraChoice>> FindCamerasAsync(string? address, CancellationToken cancellationToken) =>
         (await FindAsync("Camera", address, cancellationToken).ConfigureAwait(false))
             .Select(d => new CameraChoice(DriverKind.Alpaca, d.Root, d.Number, d.Name)).ToArray();
+
+    /// <summary>Lists the focusers of one server, or of every server that answers on the network.</summary>
+    /// <param name="address">A host name or IP address, with or without a port; null or blank searches the network.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The focusers, possibly none.</returns>
+    /// <exception cref="AscomException">When the address makes no sense or that server fails, or the network cannot be searched.</exception>
+    /// <exception cref="OperationCanceledException">When cancelled.</exception>
+    public async Task<IReadOnlyList<FocuserChoice>> FindFocusersAsync(string? address, CancellationToken cancellationToken) =>
+        (await FindAsync("Focuser", address, cancellationToken).ConfigureAwait(false))
+            .Select(d => new FocuserChoice(DriverKind.Alpaca, d.Root, d.Number, d.Name)).ToArray();
 
     /// <summary>A device of a server.</summary>
     /// <param name="Id">An identifier that is the same at every address of the server.</param>

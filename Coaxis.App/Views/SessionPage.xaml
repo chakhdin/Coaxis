@@ -29,8 +29,8 @@
                 <Border x:Name="StatusPlace" MaxWidth="460" Margin="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
                 <local:StarInset x:Name="Inset" Margin="12" HorizontalAlignment="Right" VerticalAlignment="Top" />
                 <!-- Stops when it is pressed, not when it is released. -->
-                <Button x:Name="StopMount" Margin="12" Padding="24,10" MinWidth="150" HorizontalAlignment="Left" VerticalAlignment="Bottom" ClickMode="Press"
-                        BorderBrush="{ThemeResource AppDanger}" BorderThickness="3" AutomationProperties.Name="{local:ResourceText Key=JogPadStopMount}">
+                <Button x:Name="StopMotion" Margin="12" Padding="24,10" MinWidth="150" HorizontalAlignment="Left" VerticalAlignment="Bottom" ClickMode="Press"
+                        BorderBrush="{ThemeResource AppDanger}" BorderThickness="3" AutomationProperties.Name="{local:ResourceText Key=SessionStopMotion}">
                     <StackPanel>
                         <TextBlock Text="{local:ResourceText Key=MountStop}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" />
                         <TextBlock Text="{local:ResourceText Key=SessionStopKey}" FontSize="13" HorizontalAlignment="Center" />
@@ -47,11 +47,13 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Border x:Name="NarrowMode" HorizontalAlignment="Left" />
                     <Button Grid.Column="1" Content="{local:ResourceText Key=SessionMount}" Tag="0" Click="OnOpenPanel" />
-                    <Button Grid.Column="2" Content="{local:ResourceText Key=SessionCamera}" Tag="1" Click="OnOpenPanel" />
-                    <Button Grid.Column="3" Content="{local:ResourceText Key=SessionSettings}" Tag="2" Click="OnOpenPanel" />
+                    <Button Grid.Column="2" Content="{local:ResourceText Key=SessionFocus}" Tag="1" Click="OnOpenPanel" />
+                    <Button Grid.Column="3" Content="{local:ResourceText Key=SessionCamera}" Tag="2" Click="OnOpenPanel" />
+                    <Button Grid.Column="4" Content="{local:ResourceText Key=SessionSettings}" Tag="3" Click="OnOpenPanel" />
                 </Grid>
             </StackPanel>
         </Grid>
@@ -86,6 +88,7 @@
                 <Grid Grid.Row="1" Padding="8,4,8,0">
                     <SelectorBar x:Name="Tabs" SelectionChanged="OnTab" AutomationProperties.Name="{local:ResourceText Key=SessionPanel}">
                         <SelectorBarItem Text="{local:ResourceText Key=SessionMount}" IsSelected="True" />
+                        <SelectorBarItem Text="{local:ResourceText Key=SessionFocus}" />
                         <SelectorBarItem Text="{local:ResourceText Key=SessionCamera}" />
                         <SelectorBarItem Text="{local:ResourceText Key=SessionSettings}" />
                     </SelectorBar>

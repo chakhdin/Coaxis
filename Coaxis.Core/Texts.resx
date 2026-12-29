@@ -826,4 +826,43 @@
   <data name="RecenterTooFar" xml:space="preserve">
     <value>Recentering stopped, because it would have taken the mount more than {0}° from where you last confirmed its position. Check that the right star is in view.</value>
   </data>
+  <data name="FocuserSimulated" xml:space="preserve">
+    <value>Simulated focuser</value>
+  </data>
+  <data name="FocuserNoAnswer" xml:space="preserve">
+    <value>The focuser does not answer.</value>
+  </data>
+  <data name="FocuserNotFound" xml:space="preserve">
+    <value>The driver did not find the focuser. Check its cable and power.</value>
+  </data>
+  <data name="FocuserNotConnected" xml:space="preserve">
+    <value>The focuser is not connected.</value>
+  </data>
+  <data name="FocuserAtLimit" xml:space="preserve">
+    <value>The focuser is at the limit set by its driver.</value>
+  </data>
+  <data name="FocuserLimitDefocus" xml:space="preserve">
+    <value>The focuser reaches the limit set by its driver before the star has the right size on this side of focus. Use the other side, or change the length between the focuser and the camera.</value>
+  </data>
+  <data name="FocuserStuck" xml:space="preserve">
+    <value>The focuser did not go where it was told. Something may block it, or it may be at its end.</value>
+  </data>
+  <data name="FocuserNoStar" xml:space="preserve">
+    <value>No star came into view while the focuser moved, so it went back. Center a bright star first.</value>
+  </data>
+  <data name="FocuserNoEffect" xml:space="preserve">
+    <value>Moving the focuser did not change the size of the star, so it went back. Check that it turns the focus, and that the picture shows the star.</value>
+  </data>
+  <data name="FocuserStarLost" xml:space="preserve">
+    <value>The star was lost while the focuser moved. Center it and try again.</value>
+  </data>
+  <data name="FocuserUnexpected" xml:space="preserve">
+    <value>The star did not change as expected while the focuser moved. Try again when the picture is steady.</value>
+  </data>
+  <data name="FocuserStopNotConfirmed" xml:space="preserve">
+    <value>The focuser did not confirm that it stopped. It may still be moving.</value>
+  </data>
+  <data name="FocuserCannotHalt" xml:space="preserve">
+    <value>This driver cannot stop a move, so the focuser moves in small steps and stops after one of them.</value>
+  </data>
 </root>

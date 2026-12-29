@@ -28,14 +28,16 @@ public sealed class StatusViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.Estimate), nameof(ScopeSession.LatestResult), nameof(ScopeSession.AnalysisMode),
             nameof(ScopeSession.FramesPerSecond), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.RecordedFrames),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.Guidance), nameof(ScopeSession.Focus), nameof(ScopeSession.Tolerance),
-            nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar)) =>
+            nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser)) =>
         ResetFocusCommand = Command(session.ResetFocus);
 
     /// <summary>True when there is a measurement for the mode on screen; otherwise <see cref="WaitingText"/> is shown.</summary>
     public bool HasReading => CurrentEstimate is not null;
 
     /// <summary>Shown while there is no measurement.</summary>
-    public string WaitingText => Session.LatestResult is null ? Texts.Get("StatusWaitingForFrames") : Texts.Get("StatusLookingForStar");
+    public string WaitingText => Session.LatestResult is null ? Texts.Get("StatusWaitingForFrames")
+        : Session.Guidance.FocusNeed is FocusNeed.TooClose or FocusNeed.TooFar ? GuidanceViewModel.FocusTitle(Session.Guidance.FocusNeed)
+        : Texts.Get("StatusLookingForStar");
 
     /// <summary>What is measured.</summary>
     public string ReadingTitle => Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Get("StatusShadowOffset") : Texts.Get("StatusRingAsymmetry");
@@ -74,10 +76,11 @@ public sealed class StatusViewModel : PanelViewModel
     public string? Message => Session.StatusMessage;
 
     /// <summary>
-    /// What the mount is doing or what is wrong with it, or that the star is simulated; null when there is a message or
-    /// nothing to say.
+    /// What the mount or the focuser is doing or what is wrong with it, or that the star is simulated; null when there is a
+    /// message or nothing to say.
     /// </summary>
-    public string? Note => Message is null ? NoteFor(Session.Mount, Session.UsesSimulatedStar) : null;
+    public string? Note => Message is not null ? null
+        : NoteFor(Session.Mount, false) ?? FocuserViewModel.NoteFor(Session.Focuser) ?? NoteFor(Session.Mount, Session.UsesSimulatedStar);
 
     /// <summary>What is wrong with the picture.</summary>
     public IReadOnlyList<string> Warnings => Keep(ref warnings, WarningsFor(Session.LatestResult?.Quality ?? AnalysisQuality.None));

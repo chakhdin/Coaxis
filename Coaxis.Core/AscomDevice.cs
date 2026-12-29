@@ -34,6 +34,9 @@ public sealed class AscomException(AscomErrorKind kind, string message) : Except
     /// <summary>The kind.</summary>
     public AscomErrorKind Kind { get; } = kind;
 
+    /// <summary>Whether the connection is gone, so that only connecting again can help.</summary>
+    public bool IsLoss => Kind is AscomErrorKind.NotConnected or AscomErrorKind.Unreachable;
+
     /// <summary>Makes the error for an ASCOM error number.</summary>
     /// <param name="number">Alpaca's number, or a COM error code, whose last three hexadecimal digits are the same.</param>
     /// <param name="message">The driver's message; may be empty.</param>

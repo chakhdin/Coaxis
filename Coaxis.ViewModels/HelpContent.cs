@@ -23,10 +23,13 @@ public static class HelpContent
             Texts.Get("HelpGettingStarted2"),
             Texts.Get("HelpGettingStarted3"),
             Texts.Get("HelpGettingStarted4"),
+            Texts.Get("HelpGettingStartedSide"),
             Texts.Get("HelpGettingStarted5"),
             Texts.Get("HelpGettingStarted6"),
             Texts.Get("HelpGettingStartedAscom"),
             Texts.Get("HelpGettingStartedAscom2"),
+            Texts.Get("HelpGettingStartedFocuser"),
+            Texts.Get("HelpGettingStartedFocuser2"),
         }),
         new(Texts.Get("HelpCoarseAndFine"), new[]
         {
@@ -39,6 +42,7 @@ public static class HelpContent
             Texts.Get("HelpCalibratingTheScrews1"),
             Texts.Get("HelpCalibratingTheScrews2"),
             Texts.Get("HelpCalibratingTheScrewsOrder"),
+            Texts.Get("HelpCalibratingTheScrewsSide"),
             Texts.Get("HelpCalibratingTheScrews3"),
             Texts.Get("HelpCalibratingTheScrews4"),
             Texts.Get("HelpCalibratingTheScrews5"),

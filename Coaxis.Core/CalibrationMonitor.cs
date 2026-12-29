@@ -18,6 +18,9 @@ public enum CalibrationDoubt
 
     /// <summary>The reading got worse after a turn.</summary>
     GotWorse,
+
+    /// <summary>It was made on the other side of focus.</summary>
+    OtherSide,
 }
 
 /// <summary>

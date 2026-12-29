@@ -138,6 +138,7 @@ public sealed partial class ScopeSession
         calibrator = null;
         calibrationMonitor.DoubtAll(); // the camera goes from one telescope to another
         LoadCalibrations();
+        ForgetFocusSide();
         OnPropertyChanged(nameof(Telescope));
         OnPropertyChanged(nameof(ImageOrientation));
         if (!UsesSimulatedStar) SetCameraSettings(profileStore.Active.CameraSettings);

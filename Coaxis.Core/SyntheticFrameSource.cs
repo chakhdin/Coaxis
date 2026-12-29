@@ -50,6 +50,13 @@ public sealed class SyntheticFrameSource : IFrameSource
         /// <summary>Shadow radius at zoom 1, pixels. Default 25.</summary>
         public double InnerRadius { get; init; } = 25.0;
 
+        /// <summary>
+        /// How far the star is from focus: 1 for the radii above outside focus, -1 for the same size inside focus, 0 in
+        /// focus. The ring grows with the distance. <see cref="ShadowOffset"/> comes from a tilted mirror, whose coma moves
+        /// the shadow by the same amount in the same direction at any distance and on both sides. Default 1.
+        /// </summary>
+        public double Defocus { get; init; } = 1;
+
         /// <summary>RMS image motion from seeing, pixels. Default 0.6.</summary>
         public double SeeingJitter { get; init; } = 0.6;
 
@@ -77,7 +84,7 @@ public sealed class SyntheticFrameSource : IFrameSource
         public bool Equals(SceneSettings? other) =>
             other is not null && Width == other.Width && Height == other.Height && StarOffset.Equals(other.StarOffset)
             && ShadowOffset.Equals(other.ShadowOffset) && OuterRadius.Equals(other.OuterRadius)
-            && InnerRadius.Equals(other.InnerRadius) && SeeingJitter.Equals(other.SeeingJitter) && Noise.Equals(other.Noise)
+            && InnerRadius.Equals(other.InnerRadius) && Defocus.Equals(other.Defocus) && SeeingJitter.Equals(other.SeeingJitter) && Noise.Equals(other.Noise)
             && FramesPerSecond.Equals(other.FramesPerSecond) && screwResponses.Count == other.screwResponses.Count
             && screwResponses.All(kv => other.screwResponses.TryGetValue(kv.Key, out var v) && v.Equals(kv.Value));
 
@@ -86,7 +93,7 @@ public sealed class SyntheticFrameSource : IFrameSource
         public override int GetHashCode()
         {
             var h = new HashCode();
-            h.Add(Width); h.Add(Height); h.Add(StarOffset); h.Add(ShadowOffset); h.Add(OuterRadius); h.Add(InnerRadius);
+            h.Add(Width); h.Add(Height); h.Add(StarOffset); h.Add(ShadowOffset); h.Add(OuterRadius); h.Add(InnerRadius); h.Add(Defocus);
             h.Add(SeeingJitter); h.Add(Noise); h.Add(FramesPerSecond);
             foreach (var kv in screwResponses.OrderBy(kv => kv.Key)) { h.Add(kv.Key); h.Add(kv.Value); }
             return h.ToHashCode();
@@ -109,6 +116,9 @@ public sealed class SyntheticFrameSource : IFrameSource
             return new ReadOnlyDictionary<ScrewID, Point2>(r);
         }
     }
+
+    /// <summary>The radius of the star in focus at zoom 1, pixels: the seeing keeps it from becoming a point.</summary>
+    private const double FocusedRadius = 3;
 
     /// <summary>Longest wait between frames, seconds; longer (or infinite) intervals are cut to this. Swift has no limit.</summary>
     private const double MaxIntervalSeconds = 3600;
@@ -187,6 +197,13 @@ public sealed class SyntheticFrameSource : IFrameSource
     public void MoveShadow(Point2 delta)
     {
         lock (gate) scene = scene with { ShadowOffset = scene.ShadowOffset + delta };
+    }
+
+    /// <summary>Focuses the telescope (used by the simulated focuser).</summary>
+    /// <param name="defocus">The distance from focus; see <see cref="SceneSettings.Defocus"/>.</param>
+    public void SetDefocus(double defocus)
+    {
+        lock (gate) scene = scene with { Defocus = defocus };
     }
 
     /// <summary>Simulates turning a screw of the mirror in use; does nothing for a screw with no response.</summary>
@@ -354,13 +371,14 @@ public sealed class SyntheticFrameSource : IFrameSource
             var jitter = new Point2(jx, jy) * scene.SeeingJitter;
             var center = new Point2((double)(scene.Width - 1) / 2, (double)(scene.Height - 1) / 2)
                          + scene.StarOffset * zoom + jitter;
-            double outerRadius = scene.OuterRadius * zoom;
-            double innerRadius = scene.InnerRadius * zoom;
+            double size = Math.Max(Math.Abs(scene.Defocus), FocusedRadius / scene.OuterRadius);
+            double outerRadius = scene.OuterRadius * size * zoom;
+            double innerRadius = scene.InnerRadius * Math.Abs(scene.Defocus) * zoom;
             double sx = rng.NextGaussian();
             double sy = rng.NextGaussian();
             var shadowOffset = scene.ShadowOffset * zoom + new Point2(sx, sy) * (scene.SeeingJitter * 0.3);
-            // Same light spread over a larger disk when zoomed in.
-            double brightness = 170 * (s.ExposureDuration * s.Iso) / (400.0 / 30) / (zoom * zoom);
+            // Same light spread over a larger disk when zoomed in or further from focus.
+            double brightness = 170 * (s.ExposureDuration * s.Iso) / (400.0 / 30) / (zoom * zoom) / (size * size);
             double edgeWidth = 1.5 + 25 * Math.Abs(1 - s.LensPosition);
             double noise = scene.Noise * Math.Sqrt(s.Iso / 400);
             ulong seed = rng.Next();

@@ -101,7 +101,7 @@ internal sealed partial class AscomCamera
     /// <summary>Whether an error means that the connection is gone.</summary>
     /// <param name="error">The error.</param>
     /// <returns>True when only connecting again can help.</returns>
-    public static bool IsLoss(AscomException error) => error.Kind is AscomErrorKind.NotConnected or AscomErrorKind.Unreachable;
+    public static bool IsLoss(AscomException error) => error.IsLoss;
 
     /// <summary>Opens a driver, connects it to its camera and asks what the camera can do.</summary>
     /// <param name="open">Opens the driver.</param>
@@ -114,7 +114,7 @@ internal sealed partial class AscomCamera
     public static async Task<AscomCamera> ConnectAsync(
         Func<CancellationToken, Task<IAscomDevice>> open, IMountClock clock, AscomCameraLimits limits, CancellationToken cancellationToken)
     {
-        AscomCamera camera = new(await AnswerAsync(open, limits.Connect, cancellationToken).ConfigureAwait(false), clock, limits);
+        AscomCamera camera = new(await AscomDriver.AnswerAsync(open, limits.Connect, Texts.Get("AscomNoAnswer"), cancellationToken).ConfigureAwait(false), clock, limits);
         try
         {
             await camera.InTimeAsync(token => camera.device.SetAsync("Connected", true, token), limits.Connect, cancellationToken).ConfigureAwait(false);
@@ -384,29 +384,11 @@ internal sealed partial class AscomCamera
     /// <returns>Its result.</returns>
     private async Task<T> InTimeAsync<T>(Func<CancellationToken, Task<T>> request, TimeSpan limit, CancellationToken cancellationToken)
     {
-        try { return await AnswerAsync(request, limit, cancellationToken).ConfigureAwait(false); }
+        try { return await AscomDriver.AnswerAsync(request, limit, Texts.Get("AscomNoAnswer"), cancellationToken).ConfigureAwait(false); }
         catch (AscomException e) when (IsLoss(e))
         {
             isLost = true;
             throw;
-        }
-    }
-
-    /// <summary>Makes a request that must be answered in time.</summary>
-    /// <typeparam name="T">The type of its result.</typeparam>
-    /// <param name="request">The request.</param>
-    /// <param name="limit">How long it may take.</param>
-    /// <param name="cancellationToken">Cancels it.</param>
-    /// <returns>Its result.</returns>
-    /// <exception cref="AscomException">Also when there was no answer in time, which counts as a lost connection.</exception>
-    private static async Task<T> AnswerAsync<T>(Func<CancellationToken, Task<T>> request, TimeSpan limit, CancellationToken cancellationToken)
-    {
-        using var time = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        time.CancelAfter(limit);
-        try { return await request(time.Token).ConfigureAwait(false); }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            throw new AscomException(AscomErrorKind.Unreachable, Texts.Get("AscomNoAnswer"));
         }
     }
 

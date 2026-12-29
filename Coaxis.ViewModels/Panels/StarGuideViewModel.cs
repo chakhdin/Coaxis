@@ -38,7 +38,7 @@ public sealed class StarGuideViewModel : PanelViewModel
         SyncCommand = Add(new AsyncRelayCommand<string>(
             name => name is null ? Task.CompletedTask : session.SyncOnStarAsync(name), _ => Mount.Connection.IsConnected && IsIdle));
         GoCommand = Add(new RelayCommand<string>(name => { if (name is not null) session.SlewToStar(name); }, _ => SlewBlocker is null && IsIdle));
-        StopCommand = Command(session.StopMount);
+        StopCommand = Command(session.StopMotion);
         ForgetSyncsCommand = Command(session.ClearStarSyncs, () => IsSynced);
         UpdateLocationCommand = Add(new AsyncRelayCommand(session.UpdateLocationAsync));
     }

@@ -65,6 +65,21 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
     /// <summary>The cameras that sources were made for, in order.</summary>
     public List<CameraChoice?> CamerasMade { get; } = new();
 
+    /// <summary>The motor focuser.</summary>
+    public Func<IFocuser> Focuser { get; set; } = () => throw new InvalidOperationException("No focuser in this test.");
+
+    /// <summary>A focuser for tests that do not care which.</summary>
+    public static FocuserChoice SomeFocuser { get; } = new(DriverKind.Ascom, "Some.Focuser", 0, "Some focuser");
+
+    /// <summary>What ASCOM's dialog gives for a focuser.</summary>
+    public Func<Task<string?>> PickFocuser { get; set; } = () => Task.FromResult<string?>(null);
+
+    /// <summary>What a search for Alpaca focusers gives for an address.</summary>
+    public Func<string?, Task<IReadOnlyList<FocuserChoice>>> FindFocusers { get; set; } = _ => Task.FromResult<IReadOnlyList<FocuserChoice>>(Array.Empty<FocuserChoice>());
+
+    /// <summary>The side of focus that the user names as soon as a session is open; null to leave the question open.</summary>
+    public FocusSide? Side { get; set; } = FocusSide.Outside;
+
     /// <summary>Replaces the analysis.</summary>
     public Func<LumaImage, ImageOrientation, AnalysisMode, (LumaImage, AnalysisResult)>? Analyze { get; set; }
 
@@ -93,15 +108,18 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
     /// <summary>Opens a session.</summary>
     /// <param name="simulated">The first-start choice of star.</param>
     /// <returns>The session, not started.</returns>
-    public Task<ScopeSession> CreateAsync(bool simulated = false)
+    public async Task<ScopeSession> CreateAsync(bool simulated = false)
     {
         if (RecordingsDirectory.Length == 0) RecordingsDirectory = Path.Combine(folder, "Recordings");
-        return ScopeSession.CreateAsync(new SessionServices
+        ScopeSession session = await ScopeSession.CreateAsync(new SessionServices
         {
             Ui = Ui, Store = Store, HistoryDirectory = HistoryDirectory, RecordingsDirectory = RecordingsDirectory, AppVersion = "1.2",
             CreateCamera = MakeCamera, PickAscomCamera = _ => PickCamera(), FindAlpacaCameras = (address, _) => FindCameras(address), CreateSimulatedStar = () => Star, SimulatedByDefault = simulated, Time = Time,
             MountClock = MountClock, CreateMount = _ => Mount(), PickAscomMount = _ => PickAscom(), FindAlpacaMounts = (address, _) => FindAlpaca(address), Feedback = this, Jpeg = this, Location = this, Analyze = Analyze,
+            CreateFocuser = _ => Focuser(), PickAscomFocuser = _ => PickFocuser(), FindAlpacaFocusers = (address, _) => FindFocusers(address),
         });
+        if (Side is { } side) session.SetFocusSide(side);
+        return session;
     }
 
     /// <summary>Makes the source for a camera, and notes which one.</summary>
