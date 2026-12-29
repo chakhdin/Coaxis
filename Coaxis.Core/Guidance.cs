@@ -1,8 +1,8 @@
 // Coaxis.Core/Guidance.cs
 // Purpose:
-//   Collimation guidance (port of Guidance.swift): the three screws of a mirror, the screw calibration and the wizard that learns it, the solver that turns
-//   the measured error into screw turns, the detector that decides when the scope is collimated, and
-//   the guidance state shown by the UI.
+//   Collimation guidance (port of Guidance.swift): the three screws of a mirror, the screw calibration
+//   and the wizard that learns it, the solver that turns the measured error into screw turns, the
+//   detector that decides when the scope is collimated, and the guidance state shown by the UI.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -690,6 +690,7 @@ public sealed class CollimationDetector
             return false;
         }
         double limit = MeasurementUncertainty.Limit(e.Mode);
+        if (Verdict == CollimationVerdict.SeeingTooPoor && u < limit / LimitMargin) Reset(); // good enough now: judge anew
         if (Verdict != CollimationVerdict.None)
         {
             if (e.Error > u * ReleaseFactor)
@@ -700,11 +701,6 @@ public sealed class CollimationDetector
             }
             aboveSince = null;
             if (IsCollimated && u > limit * LimitMargin) Verdict = CollimationVerdict.SeeingTooPoor;
-            else if (!IsCollimated && measured && e.Error < u && u < limit / LimitMargin)
-            {
-                Verdict = CollimationVerdict.Collimated;
-                return true;
-            }
             return false;
         }
         if (!(e.Error < u))

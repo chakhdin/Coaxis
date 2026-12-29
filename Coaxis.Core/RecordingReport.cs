@@ -97,7 +97,7 @@ public sealed class RecordingReport
             if (!estimators.TryGetValue(mode, out var estimator)) estimators[mode] = estimator = new RollingEstimator();
             estimator.Add(result);
             var estimate = estimator.Current;
-            if (!seeing.TryGetValue(mode, out var monitor)) seeing[mode] = monitor = new SeeingMonitor();
+            if (!seeing.TryGetValue(mode, out var monitor)) seeing[mode] = monitor = new SeeingMonitor(maxGap: SeeingMonitor.SlowestFrames);
             monitor.Add(result, record.Time);
             double? uncertainty = MeasurementUncertainty.Of(estimate, monitor.Reading(MeasurementUncertainty.SeeingReference(mode)));
             if (uncertainty is { } known) uncertainties[mode] = known;

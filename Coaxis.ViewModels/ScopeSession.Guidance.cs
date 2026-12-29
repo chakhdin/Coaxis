@@ -20,9 +20,6 @@ public sealed partial class ScopeSession
     /// <summary>Confidence needed for one screw-calibration measurement, 0 to 1.</summary>
     private const double CalibrationConfidence = 0.35;
 
-    /// <summary>Seconds between frames up to which the seeing is measured: a long exposure and its download.</summary>
-    private const double SlowestFrames = 5;
-
     /// <summary>Decides when the scope is collimated.</summary>
     private readonly CollimationDetector detector = new();
 
@@ -33,7 +30,7 @@ public sealed partial class ScopeSession
     private readonly FocusTracker focusTracker = new();
 
     /// <summary>Rates how steady the air is.</summary>
-    private readonly SeeingMonitor seeingMonitor = new(maxGap: SlowestFrames);
+    private readonly SeeingMonitor seeingMonitor = new(maxGap: SeeingMonitor.SlowestFrames);
 
     /// <summary>The active profile's screw calibrations, per mirror and kind of measurement.</summary>
     private Dictionary<(Mirror Mirror, AnalysisMode Mode), ScrewCalibration> calibrations = new();

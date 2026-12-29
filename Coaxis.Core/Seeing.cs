@@ -66,9 +66,8 @@ public sealed record SeeingReading(AnalysisMode Mode, SeeingRating Rating, doubl
 /// <summary>
 /// Rates the seeing from the scatter between consecutive measurements, and from how much the medians of consecutive groups
 /// of frames disagree (see <see cref="SeeingReading.Wobble"/>).
-/// Differences between consecutive frames cancel slow changes, such as a screw being turned,
-/// so only the fast wobble from the air counts. For independent Gaussian scatter sigma per axis,
-/// the length of a difference vector is Rayleigh distributed with scale sigma*sqrt(2), whose median is
+/// Both cancel a steady change, such as a screw being turned evenly, so that the wobble from the air is left.
+/// For independent Gaussian scatter sigma per axis, the length of a difference vector is Rayleigh distributed with scale sigma*sqrt(2), whose median is
 /// sigma*sqrt(4 ln 2), about 1.665 sigma. A class here (a mutable struct in Swift); not thread-safe.
 /// Deviation from Swift, which does not guard: results or times that are not finite are ignored.
 /// </summary>
@@ -82,6 +81,9 @@ public sealed class SeeingMonitor
 
     /// <summary>How far past a boundary the ratio must go before the rating changes (fraction of the boundary).</summary>
     public const double Hysteresis = 0.15;
+
+    /// <summary>The longest time between frames for a camera with long exposures: an exposure and its download, seconds.</summary>
+    public const double SlowestFrames = 5;
 
     /// <summary>Median of a Rayleigh distribution with scale 1, sqrt(4 ln 2).</summary>
     internal static readonly double RayleighMedian = Math.Sqrt(4 * Math.Log(2.0));
@@ -137,7 +139,7 @@ public sealed class SeeingMonitor
     /// <summary>Consecutive usable frames further apart than this are not compared, seconds.</summary>
     public double MaxGap { get; set; }
 
-    /// <summary>Forgets the mode, the last frame, the differences and the remembered rating.</summary>
+    /// <summary>Forgets the mode, all frames and what was made of them, and the remembered rating.</summary>
     public void Reset()
     {
         mode = null;

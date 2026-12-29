@@ -114,6 +114,21 @@ public class LargeDisplayTests
         Assert.DoesNotContain(said, t => t.EndsWith("Loosen", StringComparison.Ordinal)); // tightening alone can correct every error here
     });
 
+    /// <summary>The screen is told of an uncertainty with the frame that made it known, not with the next one.</summary>
+    [Fact]
+    public Task TheUncertaintyIsShownAtOnce() => PanelTests.Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await StartCalibrated(f);
+        using var vm = new LargeDisplayViewModel(s);
+        s.KeepScrewCalibration();
+        string? onScreen = null;
+        vm.PropertyChanged += (_, _) => onScreen = vm.Reading;
+        for (int i = 0; i < 40 && s.Uncertainty is null; i++) await f.Feed(s, 1, new Point2(8, 0));
+        Assert.NotNull(s.Uncertainty);
+        Assert.Equal(vm.Reading, onScreen);
+    });
+
     /// <summary>During guidance, the display says that the seeing is too poor to judge.</summary>
     [Fact]
     public Task SeeingTooPoorIsShown() => PanelTests.Run(async f =>

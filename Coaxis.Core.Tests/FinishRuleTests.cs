@@ -206,12 +206,26 @@ public class FinishRuleTests
         Assert.False(detector.Update(estimate, 1.1 * limit, 3));
         Assert.Equal(CollimationVerdict.SeeingTooPoor, detector.Verdict);
         Assert.False(detector.Update(estimate, 0.9 * limit, 4)); // not clearly better
-        Assert.True(detector.Update(estimate, 0.5 * limit, 5));
-        Assert.True(detector.IsCollimated);
-        Assert.False(detector.Update(estimate, 1.2 * limit, 6));
-        Assert.True(detector.IsCollimated);
-        Assert.False(detector.Update(estimate, 1.5 * limit, 7));
         Assert.Equal(CollimationVerdict.SeeingTooPoor, detector.Verdict);
+        Assert.False(detector.Update(estimate, 0.5 * limit, 5)); // must hold in the better seeing too
+        Assert.Equal(CollimationVerdict.None, detector.Verdict);
+        Assert.True(detector.Update(estimate, 0.5 * limit, 8));
+        Assert.True(detector.IsCollimated);
+        Assert.False(detector.Update(estimate, 1.2 * limit, 9));
+        Assert.True(detector.IsCollimated);
+        Assert.False(detector.Update(estimate, 1.5 * limit, 10));
+        Assert.Equal(CollimationVerdict.SeeingTooPoor, detector.Verdict);
+    }
+
+    /// <summary>When the air calms down enough to measure the error, the app no longer says that the seeing is too poor.</summary>
+    [Fact]
+    public void CalmerAirEndsTooPoorAlsoWhenTheErrorShows()
+    {
+        const double error = 0.015;
+        List<Step> steps = Follow(Measured(_ => error, 0.05, 100).Concat(Measured(_ => error, 0.01, 200, seed: 6)));
+        Assert.Contains(steps.Take(100), s => s.Verdict == CollimationVerdict.SeeingTooPoor);
+        Assert.InRange(error / steps[^1].Uncertainty!.Value, 1, 2); // measurable, but not by twice the uncertainty
+        Assert.Equal(CollimationVerdict.None, steps[^1].Verdict);
     }
 
     /// <summary>Perfectly equal frames still have the error that is the same in each of them; seeing of the other mode does not count.</summary>

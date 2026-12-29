@@ -34,8 +34,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public LargeDisplayViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.LatestImage), nameof(ScopeSession.LatestResult),
-            nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Telescope),
-            nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
+            nameof(ScopeSession.Seeing), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar),
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
     {
         Guidance = new GuidanceViewModel(session);
         status = new StatusViewModel(session);

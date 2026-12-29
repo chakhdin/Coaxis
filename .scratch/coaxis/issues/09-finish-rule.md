@@ -42,3 +42,22 @@ The app now says "collimated" when the error stays below its own uncertainty. Th
 - Instructions of "a tiny amount" read well in the guidance panel and on the large display.
 - History rows show ±, and the help topics read well.
 - On a real star: whether the uncertainty matches what the eye sees, and whether `CoarseLimit` and above all `FineLimit` are sensible.
+
+29/12/2026, comment:
+Review of coaxis/09. The criteria, stories 46 and 47 (and the part of 49 on the history) and the coding standards were checked against the diff.
+
+Found and fixed. The first four have a test, or a changed test, that fails without the fix:
+- "Seeing too poor to judge" could stay after the air had calmed down: an error between one and two times the uncertainty neither ended nor changed it, so there were no instructions either. The app now judges anew as soon as the uncertainty is clearly under the limit.
+- From "too poor", the app went to "Collimated" at once in better seeing, without the 3 seconds that the settings and the help promise. It now waits for them.
+- The recording report compared only frames up to 1.5 seconds apart, the app up to 5. A recording with long exposures got no uncertainty and no verdict. Both now use `SeeingMonitor.SlowestFrames`.
+- The large display showed the uncertainty one frame late, several seconds with long exposures.
+- The help said that the seeing looks only at the wobble from frame to frame. It now says that steady changes are left out, and that turning in jerks can make the uncertainty too large for a few seconds. Comments and test names that no longer fitted are corrected.
+
+Found, not fixed:
+- Turning a screw in jerks widens the uncertainty for a few seconds, because only a steady change is taken out. In 960 simulated runs that stopped at an error of 3 % this never gave a wrong "Collimated"; smaller remaining errors were not tried.
+
+Checked: the solution builds without warnings, and all tests that run on Linux pass. In one run with four test processes at the same time, `AFocuserAtItsLimit` and `NoInstructionsWhileTheMountMoves` failed. Both depend on real time and passed when run again, five times, with less load. `Coaxis.App` was only read; no problem found there.
+
+**Needs manual verification** (in addition to the list above):
+- With seeing that goes from strong to weak on the simulated star: "Seeing too poor to judge" goes away, and instructions or "Collimated" follow.
+- On a real star: turn a screw in small jerks close to collimation. The uncertainty settles within a few seconds, and "Collimated" does not appear while the error is still plain to see.

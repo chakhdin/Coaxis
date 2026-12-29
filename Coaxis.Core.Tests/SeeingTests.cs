@@ -13,7 +13,7 @@ namespace Coaxis.Core.Tests;
 public class SeeingTests
 {
     /// <summary>What the Fine-mode wobble is compared with.</summary>
-    private const double Threshold = 0.05;
+    private const double Reference = 0.05;
 
     /// <summary>How much larger a more generous reference is.</summary>
     private const double GenerousFactor = 3;
@@ -59,23 +59,23 @@ public class SeeingTests
     {
         var m = new SeeingMonitor(capacity: 400);
         Feed(m, 401, sigma);
-        var r = m.Reading(Threshold);
+        var r = m.Reading(Reference);
         Assert.NotNull(r);
         Assert.True(Math.Abs(r!.Scatter / sigma - 1) < 0.15, $"sigma {sigma} gave {r.Scatter}");
     }
 
-    /// <summary>Scatter relative to the threshold gives good, fair and poor.</summary>
-    /// <param name="factor">Scatter as a multiple of the threshold.</param>
+    /// <summary>Scatter relative to the reference gives good, fair and poor.</summary>
+    /// <param name="factor">Scatter as a multiple of the reference.</param>
     /// <param name="expected">The expected rating.</param>
     [Theory]
     [InlineData(0.3, SeeingRating.Good)]
     [InlineData(0.85, SeeingRating.Fair)]
     [InlineData(2.0, SeeingRating.Poor)]
-    public void RatesAgainstTheThreshold(double factor, SeeingRating expected)
+    public void RatesAgainstTheReference(double factor, SeeingRating expected)
     {
         var m = new SeeingMonitor();
-        Feed(m, 41, factor * Threshold);
-        var r = m.Reading(Threshold);
+        Feed(m, 41, factor * Reference);
+        var r = m.Reading(Reference);
         Assert.NotNull(r);
         Assert.True(r!.Rating == expected, $"x{factor}: ratio {r.Ratio}");
         Assert.Equal(AnalysisMode.Fine, r.Mode);
@@ -86,9 +86,9 @@ public class SeeingTests
     public void AGenerousReferenceImprovesTheRating()
     {
         var m = new SeeingMonitor();
-        Feed(m, 41, 1.6 * Threshold);
-        Assert.Equal(SeeingRating.Poor, m.Reading(Threshold)?.Rating);
-        Assert.Equal(SeeingRating.Fair, m.Reading(Threshold * GenerousFactor)?.Rating);
+        Feed(m, 41, 1.6 * Reference);
+        Assert.Equal(SeeingRating.Poor, m.Reading(Reference)?.Rating);
+        Assert.Equal(SeeingRating.Fair, m.Reading(Reference * GenerousFactor)?.Rating);
     }
 
     /// <summary>A steady sweep (a screw being turned) is not bad seeing.</summary>
@@ -96,8 +96,8 @@ public class SeeingTests
     public void TurningAScrewIsNotBadSeeing()
     {
         var m = new SeeingMonitor();
-        Feed(m, 41, 0.2 * Threshold, i => new Point2(0.3 - 0.006 * i, 0.05));
-        Assert.Equal(SeeingRating.Good, m.Reading(Threshold)?.Rating);
+        Feed(m, 41, 0.2 * Reference, i => new Point2(0.3 - 0.006 * i, 0.05));
+        Assert.Equal(SeeingRating.Good, m.Reading(Reference)?.Rating);
     }
 
     /// <summary>No reading until minimumSamples differences exist.</summary>
@@ -106,9 +106,9 @@ public class SeeingTests
     {
         var m = new SeeingMonitor(minimumSamples: 12);
         Feed(m, 12, 0.01); // 11 differences
-        Assert.Null(m.Reading(Threshold));
+        Assert.Null(m.Reading(Reference));
         m.Add(Fine(new Point2(0.03, 0.01)), 1.2);
-        Assert.NotNull(m.Reading(Threshold));
+        Assert.NotNull(m.Reading(Reference));
     }
 
     /// <summary>Unusable frames are ignored and a gap breaks the comparison.</summary>
@@ -121,7 +121,7 @@ public class SeeingTests
         m.Add(Fine(new Point2(0.01, 0)), 0.2);
         m.Add(Fine(new Point2(0.5, 0)), 5); // after a gap: not compared
         m.Add(Fine(new Point2(0.51, 0)), 5.1);
-        var r = m.Reading(Threshold);
+        var r = m.Reading(Reference);
         Assert.NotNull(r);
         Assert.True(Math.Abs(r!.Scatter - 0.01 / SeeingMonitor.RayleighMedian) < 1e-9);
     }
@@ -133,7 +133,7 @@ public class SeeingTests
         var m = new SeeingMonitor();
         Feed(m, 41, 0.01);
         m.Add(Coarse(new Point2(1, 0)), 5);
-        Assert.Null(m.Reading(Threshold));
+        Assert.Null(m.Reading(Reference));
     }
 
     /// <summary>The rating holds near a boundary and changes once clearly past it.</summary>
@@ -163,7 +163,7 @@ public class SeeingTests
     [InlineData(2.0, SeeingRating.Poor)]
     public void RatesRenderedCoarseStars(double shadowJitter, SeeingRating expected)
     {
-        double coarseThreshold = MeasurementUncertainty.SeeingReference(AnalysisMode.Coarse);
+        double coarseReference = MeasurementUncertainty.SeeingReference(AnalysisMode.Coarse);
         var m = new SeeingMonitor();
         var rng = new SplitMix64(3);
         for (int i = 0; i < 20; i++)
@@ -180,7 +180,7 @@ public class SeeingTests
             };
             m.Add(RingAnalyzer.Analyze(StarRenderer.Render(star), AnalysisMode.Coarse), i / 10.0);
         }
-        var r = m.Reading(coarseThreshold);
+        var r = m.Reading(coarseReference);
         Assert.NotNull(r);
         Assert.True(r!.Rating == expected, $"jitter {shadowJitter}: ratio {r.Ratio}");
         Assert.Equal(AnalysisMode.Coarse, r.Mode);
@@ -219,17 +219,17 @@ public class SeeingTests
     public void ToleratesEmptyAndNonFiniteInput()
     {
         var m = new SeeingMonitor(minimumSamples: 2);
-        Assert.Null(m.Reading(Threshold));
+        Assert.Null(m.Reading(Reference));
         m.Add(Fine(new Point2(0.1, 0)), 0);
-        Assert.Null(m.Reading(Threshold));
+        Assert.Null(m.Reading(Reference));
         m.Add(Fine(new Point2(double.NaN, 0)), 0.1);
         m.Add(Fine(new Point2(double.PositiveInfinity, 0)), 0.2);
         m.Add(Fine(new Point2(0.1, 0)), double.NaN);
         m.Add(Fine(new Point2(0.1, 0)), double.PositiveInfinity);
-        Assert.Null(m.Reading(Threshold));
+        Assert.Null(m.Reading(Reference));
         m.Add(Fine(new Point2(0.11, 0)), 0.3);
         m.Add(Fine(new Point2(0.12, 0)), 0.4);
-        Assert.NotNull(m.Reading(Threshold));
+        Assert.NotNull(m.Reading(Reference));
         Assert.Null(m.Reading(0));
         Assert.Null(m.Reading(double.NaN));
         Assert.Null(m.Reading(-1));
@@ -241,9 +241,9 @@ public class SeeingTests
     {
         var m = new SeeingMonitor();
         Feed(m, 41, 0.01);
-        Assert.NotNull(m.Reading(Threshold));
+        Assert.NotNull(m.Reading(Reference));
         m.Reset();
-        Assert.Null(m.Reading(Threshold));
+        Assert.Null(m.Reading(Reference));
     }
 
     /// <summary>A reading serialises with the Swift shape and reads back.</summary>

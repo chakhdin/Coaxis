@@ -128,7 +128,7 @@
     <value>In Fine mode, poor seeing means Fine won't settle tonight: finish in Coarse, or come back on a steadier night. In Coarse mode, wait for the air to calm.</value>
   </data>
   <data name="HelpSeeing4" xml:space="preserve">
-    <value>Turning a screw doesn't count as bad seeing: the rating looks only at the fast frame-to-frame wobble. Seeing is usually better later in the night, with the star high in the sky, and once the telescope has cooled; a tube that is still cooling also makes the pattern shimmer.</value>
+    <value>Turning a screw evenly doesn't count as bad seeing: the app leaves steady changes out. After a turn in jerks, the uncertainty can be too large for a few seconds. Seeing is usually better later in the night, with the star high in the sky, and once the telescope has cooled; a tube that is still cooling also makes the pattern shimmer.</value>
   </data>
   <data name="HelpMovingTheTelescope" xml:space="preserve">
     <value>Moving the Telescope</value>

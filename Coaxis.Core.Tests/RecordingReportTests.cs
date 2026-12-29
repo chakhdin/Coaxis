@@ -148,6 +148,16 @@ public class RecordingReportTests
         Assert.NotNull(s.Spread);
     }
 
+    /// <summary>A recording of a camera with long exposures has an uncertainty, as it had in the app.</summary>
+    [Fact]
+    public void Report_JudgesSlowFrames()
+    {
+        var load = FrameRecording.Load(Path.Combine(FrameRecordingTests.FixtureDir, "three-frames", "folder"));
+        LoadedFrame coarse = load.Frames.First(f => f.Record.AnalysisMode == AnalysisMode.Coarse);
+        var slow = Enumerable.Range(0, 30).Select(i => new LoadedFrame(coarse.Record with { Index = i + 1, Time = i * 3.0 }, coarse.Image));
+        Assert.NotNull(RecordingReport.Make(slow).Summaries[0].Uncertainty);
+    }
+
     /// <summary>An empty recording gives an empty report, and one frame gives no spread; none of it throws.</summary>
     [Fact]
     public void Report_EmptyAndTinyInputs()
