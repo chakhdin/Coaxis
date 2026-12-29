@@ -32,7 +32,7 @@ public sealed partial class GuidanceView : UserControl
     {
         bool calibrating = Guidance.Panel == GuidancePanel.Calibrating;
         Diagram.Visibility = Show.If(calibrating);
-        if (calibrating) Diagram.ShowTurn(Guidance.Screw, tightens: true);
+        if (calibrating) Diagram.ShowTurn(Guidance.Mirror, Guidance.Screw, tightens: true);
         Calibrate.Visibility = Show.If(Guidance.Panel is GuidancePanel.Uncalibrated or GuidancePanel.Doubtful || Guidance.HasFailed);
         Keep.Visibility = Show.If(Guidance.KeepCommand.CanExecute(null));
         Done.Visibility = Show.If(Guidance.DoneCommand.CanExecute(null));
@@ -49,8 +49,8 @@ public sealed partial class GuidanceView : UserControl
     {
         var diagram = (ScrewDiagram)sender;
         if (diagram.DataContext is not ScrewStep step) return;
-        diagram.ShowTurn(step.Instruction.Screw, step.Instruction.Tighten);
-        step.PropertyChanged += (_, _) => diagram.ShowTurn(step.Instruction.Screw, step.Instruction.Tighten); // both live as long as the row
+        diagram.ShowTurn(Guidance.Mirror, step.Instruction.Screw, step.Instruction.Tighten);
+        step.PropertyChanged += (_, _) => diagram.ShowTurn(Guidance.Mirror, step.Instruction.Screw, step.Instruction.Tighten); // both live as long as the row
     }
 
     /// <summary>A step's Apply button is on screen; it is for the simulated star only.</summary>

@@ -52,6 +52,9 @@
   <data name="HelpCalibratingTheScrews2" xml:space="preserve">
     <value>During calibration the app measures the pattern, then asks you to tighten each screw by a small amount (1/8 turn in Coarse, 1/16 in Fine). Turn it, keep your hand clear of the light path, tap **Done**, and wait while it measures. Recenter the star if it moved.</value>
   </data>
+  <data name="HelpCalibratingTheScrewsOrder" xml:space="preserve">
+    <value>Pick any screw as A; B and C follow clockwise. On an SCT, look at the secondary screws from the front. On an RC, look at the primary screws from behind. The drawing beside the instruction shows the screws as you see them there, and Settings shows them under Telescope.</value>
+  </data>
   <data name="HelpCalibratingTheScrews3" xml:space="preserve">
     <value>Recalibrate after rotating the camera in the telescope, changing the diagonal, the lens, or a large zoom change.</value>
   </data>
@@ -65,10 +68,16 @@
     <value>Telescope Profiles</value>
   </data>
   <data name="HelpTelescopeProfiles1" xml:space="preserve">
-    <value>Each telescope keeps its own profile: the screw calibrations, image orientation, camera settings and mount calibration. Your first setup is in **My Telescope**.</value>
+    <value>Each telescope keeps its own profile: its type, the screw calibrations, image orientation, camera settings and mount calibration. Your first setup is in **My Telescope**.</value>
   </data>
   <data name="HelpTelescopeProfiles2" xml:space="preserve">
-    <value>When you start using another telescope, open Settings and tap **New Profile…** under Telescope. Name it, and the app switches to it, uncalibrated. Set the orientation and camera, then calibrate the screws and the mount.</value>
+    <value>When you start using another telescope, open Settings and tap **New Profile…** under Telescope. Name it and choose **SCT** or **RC**, and the app switches to it, uncalibrated. Set the orientation and camera, then calibrate the screws and the mount.</value>
+  </data>
+  <data name="HelpTelescopeProfilesType" xml:space="preserve">
+    <value>Under Telescope in Settings you can change the type later. If the telescope has screw calibrations, the app asks first, because those that do not fit the other type are deleted. A profile made before there was a choice is an SCT.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRc" xml:space="preserve">
+    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. For now, the app guides only the primary screws of an RC, by the star in the center. That alone does not prove that the telescope is collimated.</value>
   </data>
   <data name="HelpTelescopeProfiles3" xml:space="preserve">
     <value>To go back to a telescope, choose it in **Profile**. Everything you set up for it comes back.</value>
@@ -294,6 +303,10 @@
     <value>Tighten screw {0} by {1} (clockwise, facing the front).</value>
     <comment>{0} is the screw's letter, {1} an amount such as 1/8 turn.</comment>
   </data>
+  <data name="GuidanceTightenScrewPrimary" xml:space="preserve">
+    <value>Tighten screw {0} by {1} (clockwise, seen from behind).</value>
+    <comment>{0} is the screw's letter, {1} an amount such as 1/8 turn.</comment>
+  </data>
   <data name="GuidanceMeasuringScrew" xml:space="preserve">
     <value>Measuring the effect of screw {0}…</value>
     <comment>{0} is the screw's letter.</comment>
@@ -316,6 +329,9 @@
   <data name="GuidanceTitleAdjust" xml:space="preserve">
     <value>Adjust the secondary</value>
   </data>
+  <data name="GuidanceTitleAdjustPrimary" xml:space="preserve">
+    <value>Adjust the primary</value>
+  </data>
   <data name="GuidanceTitleUncalibrated" xml:space="preserve">
     <value>Screws not calibrated</value>
   </data>
@@ -324,6 +340,18 @@
   </data>
   <data name="GuidanceHintPickScrew" xml:space="preserve">
     <value>Pick any secondary screw as A. B and C follow clockwise as you face the front of the scope.</value>
+  </data>
+  <data name="GuidanceHintPickScrewPrimary" xml:space="preserve">
+    <value>Pick any primary screw as A. B and C follow clockwise as you look at the back of the scope.</value>
+  </data>
+  <data name="GuidanceCollimatedRc" xml:space="preserve">
+    <value>The star in the center looks right. That alone does not prove that an RC is collimated: the app cannot check the stars away from the center yet.</value>
+  </data>
+  <data name="GuidanceCautionReducer" xml:space="preserve">
+    <value>A reducer or flattener is fitted, so the results are less certain.</value>
+  </data>
+  <data name="GuidanceCautionReducerUnknown" xml:space="preserve">
+    <value>If a reducer or flattener is fitted, the results are less certain.</value>
   </data>
   <data name="GuidanceHintSimulated" xml:space="preserve">
     <value>Simulated star: Done turns the simulated screw.</value>
@@ -518,10 +546,10 @@
     <value>Moving…</value>
   </data>
   <data name="SettingsNoteProfile" xml:space="preserve">
-    <value>Calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
+    <value>The type of telescope, calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
   </data>
   <data name="SettingsNoteNewProfile" xml:space="preserve">
-    <value>Name the telescope. The new profile starts uncalibrated.</value>
+    <value>Name the telescope and choose its type. The new profile starts uncalibrated.</value>
   </data>
   <data name="SettingsNoteDelete" xml:space="preserve">
     <value>Its calibrations and history will be lost.</value>
@@ -538,6 +566,17 @@
   <data name="SettingsDeleteQuestion" xml:space="preserve">
     <value>Delete “{0}”?</value>
     <comment>{0} is the name of a telescope profile.</comment>
+  </data>
+  <data name="SettingsChangeToRcQuestion" xml:space="preserve">
+    <value>Change “{0}” to an RC?</value>
+    <comment>{0} is the name of a telescope profile.</comment>
+  </data>
+  <data name="SettingsChangeToSctQuestion" xml:space="preserve">
+    <value>Change “{0}” to an SCT?</value>
+    <comment>{0} is the name of a telescope profile.</comment>
+  </data>
+  <data name="SettingsNoteChangeType" xml:space="preserve">
+    <value>Its screw calibrations that do not fit the other type will be deleted. You then calibrate the screws again.</value>
   </data>
   <data name="SettingsCollimation" xml:space="preserve">
     <value>Collimation ({0})</value>

@@ -301,6 +301,51 @@ public class PanelTests
         Assert.False(vm.SwitchToFineCommand.CanExecute(null));
     });
 
+    /// <summary>For an RC the texts are about the primary, seen from behind, and do not call the telescope collimated by one star.</summary>
+    [Fact]
+    public Task RcTexts() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new GuidanceViewModel(s);
+        Assert.Equal(Mirror.Secondary, vm.Mirror);
+        s.SetTelescope(new Telescope(TelescopeType.Rc));
+        Assert.Equal(Mirror.Primary, vm.Mirror);
+        vm.CalibrateCommand.Execute(null);
+        Assert.Equal("Pick any primary screw as A. B and C follow clockwise as you look at the back of the scope.", vm.Hint);
+        await f.Feed(s, 10);
+        Assert.Equal("Tighten screw A by 1/8 turn (clockwise, seen from behind).", vm.Text);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await f.Feed(s, 6, new Point2(8, 0));
+        Assert.Equal("Adjust the primary", vm.Title);
+        await f.Feed(s, 60);
+        Assert.Equal(GuidancePanel.Collimated, vm.Panel);
+        Assert.StartsWith("The star in the center looks right. That alone does not prove that an RC is collimated", vm.Hint);
+    });
+
+    /// <summary>A reducer or flattener that is or may be fitted to an RC makes the results less certain.</summary>
+    [Fact]
+    public Task ReducerMakesResultsLessCertain() => Run(async f =>
+    {
+        ScopeSession s = await f.CreateAsync();
+        using var vm = new GuidanceViewModel(s);
+        int raised = 0;
+        vm.PropertyChanged += (_, _) => raised++;
+        // The caution for a telescope.
+        string? Caution(Telescope telescope)
+        {
+            s.SetTelescope(telescope);
+            return vm.Caution;
+        }
+        Assert.Null(vm.Caution);
+        Assert.Equal("If a reducer or flattener is fitted, the results are less certain.", Caution(new Telescope(TelescopeType.Rc)));
+        raised = 0;
+        Assert.Equal("A reducer or flattener is fitted, so the results are less certain.",
+            Caution(new Telescope(TelescopeType.Rc, HasReducerOrFlattener: Answer.Yes)));
+        Assert.True(raised > 0);
+        Assert.Null(Caution(new Telescope(TelescopeType.Rc, HasReducerOrFlattener: Answer.No)));
+        Assert.Null(Caution(new Telescope(TelescopeType.Sct, HasReducerOrFlattener: Answer.Yes)));
+    });
+
     /// <summary>What the panel says when a turn made the reading worse.</summary>
     [Fact]
     public Task WorseReadingTexts() => Run(async f =>

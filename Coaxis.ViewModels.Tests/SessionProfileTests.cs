@@ -77,6 +77,79 @@ public class SessionProfileTests
         Assert.Single(s.Profiles);
     });
 
+    /// <summary>An RC is adjusted on its primary, with a calibration that is kept with that mirror and its type.</summary>
+    [Fact]
+    public Task AnRcCalibratesItsPrimary() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        Assert.Equal(TelescopeType.Sct, s.Telescope.Type);
+        Assert.Equal(Mirror.Secondary, s.Guidance.Mirror);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        Guid sct = s.ActiveProfileId;
+
+        var rc = new Telescope(TelescopeType.Rc, Answer.Yes, Answer.No);
+        s.CreateProfile("RC10", rc);
+        Assert.Equal(rc, s.Telescope);
+        Assert.Equal(Mirror.Primary, s.Guidance.Mirror);
+        Assert.False(s.Guidance.IsCalibrated);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        Assert.True(s.Guidance.IsCalibrated);
+        await f.Feed(s, 6, new Point2(8, 0));
+        Assert.NotEmpty(s.Guidance.Instructions);
+        await s.FlushAsync();
+
+        ProfileStore saved = ProfileLoader.Load(f.Store).Profiles;
+        Assert.Equal(rc, saved.Active.Telescope);
+        Assert.Equal(Mirror.Primary, Assert.Single(saved.Active.Calibrations).Mirror);
+        Assert.Equal(Mirror.Secondary, Assert.Single(saved.Profiles.Single(p => p.Id == sct).Calibrations).Mirror);
+        s.SelectProfile(sct);
+        Assert.Equal(TelescopeType.Sct, s.Telescope.Type);
+        Assert.Equal(Mirror.Secondary, s.Guidance.Mirror);
+        Assert.True(s.Guidance.IsCalibrated);
+    });
+
+    /// <summary>A calibration of the other mirror gives no instructions, and clearing or replacing one leaves the other.</summary>
+    [Fact]
+    public Task MirrorsKeepSeparateCalibrations() => Run(async f =>
+    {
+        var secondary = new ScrewCalibration(AnalysisMode.Coarse, SessionGuidanceTests.Responses, DateTimeOffset.UnixEpoch);
+        SessionMountTests.Prepare(f, p => p with { Telescope = new Telescope(TelescopeType.Rc), Calibrations = new[] { secondary } });
+        ScopeSession s = await f.StartAsync();
+        Assert.False(s.Guidance.IsCalibrated);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await s.FlushAsync();
+        IReadOnlyList<ScrewCalibration> both = ProfileLoader.Load(f.Store).Profiles.Active.Calibrations;
+        Assert.Equal(new[] { Mirror.Secondary, Mirror.Primary }, both.Select(c => c.Mirror));
+        Assert.Equal(secondary, both[0]);
+        s.ClearScrewCalibration();
+        await s.FlushAsync();
+        Assert.Equal(secondary, Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations));
+    });
+
+    /// <summary>Another type ends the wizard and drops the calibrations of the old one; other answers change neither.</summary>
+    [Fact]
+    public Task AnotherTypeDropsCalibrationsThatNoLongerApply() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        s.StartScrewCalibration();
+        s.SetTelescope(s.Telescope); // no change
+        Assert.NotNull(s.Guidance.CalibrationPhase);
+        s.SetTelescope(new Telescope(TelescopeType.Rc));
+        Assert.Null(s.Guidance.CalibrationPhase);
+        Assert.False(s.Guidance.IsCalibrated);
+        Assert.Null(s.Estimate);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        s.SetTelescope(new Telescope(TelescopeType.Rc, Answer.No, Answer.Yes));
+        Assert.True(s.Guidance.IsCalibrated);
+        s.SetTelescope(new Telescope(TelescopeType.Sct));
+        Assert.False(s.Guidance.IsCalibrated);
+        await s.FlushAsync();
+        SetupProfile saved = ProfileLoader.Load(f.Store).Profiles.Active;
+        Assert.Empty(saved.Calibrations);
+        Assert.Equal(TelescopeType.Sct, saved.Telescope.Type);
+    });
+
     #endregion
 
     #region Orientation

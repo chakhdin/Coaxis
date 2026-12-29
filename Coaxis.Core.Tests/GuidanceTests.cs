@@ -225,10 +225,14 @@ public class GuidanceTests
     }
 
     /// <summary>Three screws moving the pattern the same way fail the calibration.</summary>
-    [Fact]
-    public void FailsWhenAllScrewsMoveTheSameWay()
+    /// <param name="mirror">The mirror whose screws are calibrated.</param>
+    /// <param name="side">Where the user looks at them from.</param>
+    [Theory]
+    [InlineData(Mirror.Secondary, "from the front")]
+    [InlineData(Mirror.Primary, "from behind")]
+    public void FailsWhenAllScrewsMoveTheSameWay(Mirror mirror, string side)
     {
-        var cal = new ScrewCalibrator(AnalysisMode.Coarse);
+        var cal = new ScrewCalibrator(AnalysisMode.Coarse, mirror);
         var v = new Point2(0.05, 0);
         cal.Record(v);
         foreach (var _ in ScrewIDs.AllCases)
@@ -239,7 +243,7 @@ public class GuidanceTests
         }
         Assert.Equal(CalibrationPhaseKind.Failed, cal.Phase.Kind);
         Assert.Equal(
-            "The three screws moved the pattern in the same direction. Check the screw order (A, B, C clockwise from the front) and try again.",
+            $"The three screws moved the pattern in the same direction. Check the screw order (A, B, C clockwise {side}) and try again.",
             cal.Phase.Message);
         Assert.Null(cal.Result);
     }

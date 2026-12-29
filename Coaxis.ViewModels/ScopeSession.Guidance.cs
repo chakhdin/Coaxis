@@ -29,8 +29,8 @@ public sealed partial class ScopeSession
     /// <summary>Rates how steady the air is.</summary>
     private readonly SeeingMonitor seeingMonitor = new();
 
-    /// <summary>The active profile's screw calibrations.</summary>
-    private Dictionary<AnalysisMode, ScrewCalibration> calibrations = new();
+    /// <summary>The active profile's screw calibrations, per mirror and kind of measurement.</summary>
+    private Dictionary<(Mirror Mirror, AnalysisMode Mode), ScrewCalibration> calibrations = new();
 
     /// <summary>The wizard while it runs, or null.</summary>
     private ScrewCalibrator? calibrator;
@@ -65,6 +65,12 @@ public sealed partial class ScopeSession
     /// <summary>Calibrating the mount measures its backlash, and the app's own moves make up for it on each reversal.</summary>
     public bool CompensatesBacklash => preferences.CompensatesBacklash;
 
+    /// <summary>The mirror whose screws are calibrated and turned now.</summary>
+    private Mirror Mirror => Telescope.CenterStarMirror;
+
+    /// <summary>The screw calibration for the mirror and the mode in use, or null.</summary>
+    private ScrewCalibration? ActiveScrewCalibration => calibrations.GetValueOrDefault((Mirror, AnalysisMode));
+
     /// <summary>The error that counts as collimated now.</summary>
     private double Threshold => CollimationThresholds.Threshold(AnalysisMode, Tolerance);
 
@@ -84,7 +90,7 @@ public sealed partial class ScopeSession
     public void StartScrewCalibration()
     {
         services.Ui.VerifyAccess();
-        calibrator = new ScrewCalibrator(AnalysisMode);
+        calibrator = new ScrewCalibrator(AnalysisMode, Mirror);
         ResetEstimate();
         detector.Reset();
         RefreshGuidance();
@@ -116,15 +122,15 @@ public sealed partial class ScopeSession
     public void KeepScrewCalibration()
     {
         services.Ui.VerifyAccess();
-        calibrationMonitor.Keep(AnalysisMode, calibrations.Values);
+        calibrationMonitor.Keep(AnalysisMode, calibrations.Values.Where(c => c.Mirror == Mirror));
         RefreshGuidance();
     }
 
-    /// <summary>Forgets the screw calibration for the current mode.</summary>
+    /// <summary>Forgets the screw calibration for the current mirror and mode.</summary>
     public void ClearScrewCalibration()
     {
         services.Ui.VerifyAccess();
-        calibrations.Remove(AnalysisMode);
+        calibrations.Remove((Mirror, AnalysisMode));
         PersistCalibrations();
         RefreshGuidance();
     }
@@ -197,14 +203,14 @@ public sealed partial class ScopeSession
     /// <summary>Takes the active profile's screw calibrations into use.</summary>
     private void LoadCalibrations()
     {
-        calibrations = new Dictionary<AnalysisMode, ScrewCalibration>();
-        foreach (ScrewCalibration c in profileStore.Active.Calibrations) calibrations[c.Mode] = c; // the last of a mode wins
+        calibrations = new Dictionary<(Mirror, AnalysisMode), ScrewCalibration>();
+        foreach (ScrewCalibration c in profileStore.Active.Calibrations) calibrations[(c.Mirror, c.Mode)] = c; // the last of a mirror and mode wins
     }
 
     /// <summary>Saves the screw calibrations in the active profile.</summary>
     private void PersistCalibrations()
     {
-        ScrewCalibration[] values = calibrations.Values.OrderBy(c => c.Mode).ToArray();
+        ScrewCalibration[] values = calibrations.Values.OrderBy(c => c.Mirror).ThenBy(c => c.Mode).ToArray();
         UpdateActiveProfile(p => p with { Calibrations = values });
     }
 
@@ -233,7 +239,7 @@ public sealed partial class ScopeSession
             ResetEstimate();
             if (wizard.Result is { } result)
             {
-                calibrations[result.Mode] = result;
+                calibrations[(result.Mirror, result.Mode)] = result;
                 PersistCalibrations();
                 calibrator = null;
                 calibrationMonitor.Calibrated(result.Mode);
@@ -244,7 +250,7 @@ public sealed partial class ScopeSession
         if (calibrator is null)
         {
             if (detector.Update(Estimate, Threshold, Elapsed, measured)) services.Feedback.Collimated(SoundCues);
-            calibrationMonitor.Observe(Estimate, measured, calibrations.ContainsKey(AnalysisMode), detector.IsCollimated,
+            calibrationMonitor.Observe(Estimate, measured, ActiveScrewCalibration is not null, detector.IsCollimated,
                 services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0);
         }
         LogHistory();
@@ -254,10 +260,11 @@ public sealed partial class ScopeSession
     /// <summary>Rebuilds <see cref="Guidance"/> from the state behind it.</summary>
     private void RefreshGuidance()
     {
-        ScrewCalibration? calibration = calibrations.GetValueOrDefault(AnalysisMode);
+        ScrewCalibration? calibration = ActiveScrewCalibration;
         var g = new GuidanceState
         {
             Mode = AnalysisMode,
+            Mirror = Mirror,
             IsCalibrated = calibration is not null,
             CalibrationStep = ScrewCalibrator.StepFor(AnalysisMode),
             // With neither a wizard that goes on nor a calibration there is nothing to pause.

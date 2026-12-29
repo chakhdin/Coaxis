@@ -38,6 +38,7 @@ public static class HelpContent
         {
             Texts.Get("HelpCalibratingTheScrews1"),
             Texts.Get("HelpCalibratingTheScrews2"),
+            Texts.Get("HelpCalibratingTheScrewsOrder"),
             Texts.Get("HelpCalibratingTheScrews3"),
             Texts.Get("HelpCalibratingTheScrews4"),
             Texts.Get("HelpCalibratingTheScrews5"),
@@ -46,6 +47,8 @@ public static class HelpContent
         {
             Texts.Get("HelpTelescopeProfiles1"),
             Texts.Get("HelpTelescopeProfiles2"),
+            Texts.Get("HelpTelescopeProfilesType"),
+            Texts.Get("HelpTelescopeProfilesRc"),
             Texts.Get("HelpTelescopeProfiles3"),
             Texts.Get("HelpTelescopeProfiles4"),
         }),

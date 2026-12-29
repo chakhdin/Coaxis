@@ -105,7 +105,7 @@ public sealed partial class ScopeSession
     private bool MountIsIdle => Mount.Activity.Kind == MountActivityKind.Idle && Mount.Stopping == MountStopping.None && !Mount.WasLostWhileMoving;
 
     /// <summary>Collimating by the screws (the wizard, or calibrated instructions) and not done yet.</summary>
-    private bool IsCollimating => calibrator is not null || (calibrations.ContainsKey(AnalysisMode) && !detector.IsCollimated);
+    private bool IsCollimating => calibrator is not null || (ActiveScrewCalibration is not null && !detector.IsCollimated);
 
     /// <summary>
     /// Picks the mount to connect to. Another mount than before drops the active telescope's mount calibration, which was

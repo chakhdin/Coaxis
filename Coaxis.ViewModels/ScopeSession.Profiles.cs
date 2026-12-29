@@ -23,6 +23,12 @@ public sealed partial class ScopeSession
     /// <summary>The profile in use.</summary>
     public Guid ActiveProfileId { get => activeProfileId; private set => SetProperty(ref activeProfileId, value); }
 
+    /// <summary>What the user said about the telescope in use.</summary>
+    public Telescope Telescope => profileStore.Active.Telescope;
+
+    /// <summary>Whether the telescope in use has any screw calibration.</summary>
+    internal bool HasScrewCalibrations => calibrations.Count > 0;
+
     /// <summary>How frames are turned and mirrored before they are analysed and shown.</summary>
     public ImageOrientation ImageOrientation => profileStore.Active.Orientation;
 
@@ -32,7 +38,32 @@ public sealed partial class ScopeSession
 
     /// <summary>Adds a fresh profile and switches to it. A refused name is shown in <see cref="StatusMessage"/>.</summary>
     /// <param name="name">The name; must not be empty or in use.</param>
-    public void CreateProfile(string name) => ChangeProfiles(p => p.Create(name, ProfileLoader.DefaultOrientation));
+    /// <param name="telescope">What the user said about the telescope. Default an SCT.</param>
+    public void CreateProfile(string name, Telescope telescope = default) =>
+        ChangeProfiles(p => p.Create(name, ProfileLoader.DefaultOrientation, telescope));
+
+    /// <summary>
+    /// Changes what is known about the telescope in use. Another type removes the screw calibrations that no longer apply
+    /// and starts the measurements over.
+    /// </summary>
+    /// <param name="telescope">What the user said.</param>
+    public void SetTelescope(Telescope telescope)
+    {
+        services.Ui.VerifyAccess();
+        Telescope before = Telescope;
+        if (telescope == before) return;
+        UpdateActiveProfile(p => p with { Telescope = telescope });
+        if (telescope.Type != before.Type)
+        {
+            calibrator = null; // it was for the other telescope's screws
+            foreach (var (key, calibration) in calibrations.ToArray())
+                if (!telescope.CanUse(calibration)) calibrations.Remove(key);
+            PersistCalibrations();
+            calibrationMonitor.DoubtAll();
+            ResetMeasurements();
+        }
+        OnPropertyChanged(nameof(Telescope));
+    }
 
     /// <summary>Deletes a profile and its history. Deleting the last one is refused in <see cref="StatusMessage"/>.</summary>
     /// <param name="id">The profile.</param>
@@ -60,7 +91,7 @@ public sealed partial class ScopeSession
         services.Ui.VerifyAccess();
         if (orientation == ImageOrientation) return;
         VectorTransform delta = orientation.Change(ImageOrientation);
-        foreach (AnalysisMode mode in calibrations.Keys.ToArray()) calibrations[mode] = calibrations[mode].Transformed(delta);
+        foreach (var key in calibrations.Keys.ToArray()) calibrations[key] = calibrations[key].Transformed(delta);
         UpdateActiveProfile(p => p with { Orientation = orientation });
         PersistCalibrations();
         OnPropertyChanged(nameof(ImageOrientation));
@@ -107,6 +138,7 @@ public sealed partial class ScopeSession
         calibrator = null;
         calibrationMonitor.DoubtAll(); // the camera goes from one telescope to another
         LoadCalibrations();
+        OnPropertyChanged(nameof(Telescope));
         OnPropertyChanged(nameof(ImageOrientation));
         if (!UsesSimulatedStar) SetCameraSettings(profileStore.Active.CameraSettings);
         MountCalibration? calibration = profileStore.Active.MountCalibration;

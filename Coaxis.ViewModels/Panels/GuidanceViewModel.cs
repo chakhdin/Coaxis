@@ -71,7 +71,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Creates the panel.</summary>
     /// <param name="session">The session.</param>
     public GuidanceViewModel(ScopeSession session)
-        : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AnalysisMode))
+        : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AnalysisMode),
+            nameof(ScopeSession.Telescope))
     {
         CalibrateCommand = Command(session.StartScrewCalibration);
         KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful);
@@ -97,7 +98,8 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
         GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? Texts.Get("GuidanceTitleGotWorse") : Texts.Get("GuidanceTitleMayHaveMoved"),
-        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring") : Texts.Get("GuidanceTitleAdjust"),
+        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring")
+            : Mirror == Mirror.Primary ? Texts.Get("GuidanceTitleAdjustPrimary") : Texts.Get("GuidanceTitleAdjust"),
         _ => Texts.Get("GuidanceTitleUncalibrated"),
     };
 
@@ -106,6 +108,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     {
         null => null,
         { Kind: CalibrationPhaseKind.MeasuringBaseline } => Texts.Get("GuidanceHoldSteady"),
+        { Kind: CalibrationPhaseKind.AwaitingTurn } when Mirror == Mirror.Primary =>
+            Texts.Format("GuidanceTightenScrewPrimary", Screw?.Label(), ScrewInstruction.FormatTurns(Guidance.CalibrationStep)),
         { Kind: CalibrationPhaseKind.AwaitingTurn } =>
             Texts.Format("GuidanceTightenScrew", Screw?.Label(), ScrewInstruction.FormatTurns(Guidance.CalibrationStep)),
         { Kind: CalibrationPhaseKind.MeasuringResponse } => Texts.Format("GuidanceMeasuringScrew", Screw?.Label()),
@@ -118,12 +122,15 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Paused => Texts.Get("GuidanceHintPaused"),
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
-            CalibrationPhaseKind.MeasuringBaseline => Texts.Get("GuidanceHintPickScrew"),
+            CalibrationPhaseKind.MeasuringBaseline => Mirror == Mirror.Primary
+                ? Texts.Get("GuidanceHintPickScrewPrimary")
+                : Texts.Get("GuidanceHintPickScrew"),
             CalibrationPhaseKind.AwaitingTurn => Session.UsesSimulatedStar
                 ? Texts.Get("GuidanceHintSimulated")
                 : Texts.Get("GuidanceHintRecenter"),
             _ => null,
         },
+        GuidancePanel.Collimated when Session.Telescope.Type == TelescopeType.Rc => Texts.Get("GuidanceCollimatedRc"),
         GuidancePanel.Collimated => CollimatedHint(Guidance.Mode),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse
             ? Texts.Get("GuidanceHintGotWorse")
@@ -133,6 +140,17 @@ public sealed class GuidanceViewModel : PanelViewModel
             ? Texts.Get("GuidanceHintArrowCoarse")
             : Texts.Get("GuidanceHintArrowFine"),
     };
+
+    /// <summary>Why the results are less certain than usual, or null: an RC has, or may have, a reducer or flattener.</summary>
+    public string? Caution => Session.Telescope switch
+    {
+        { Type: TelescopeType.Rc, HasReducerOrFlattener: Answer.Yes } => Texts.Get("GuidanceCautionReducer"),
+        { Type: TelescopeType.Rc, HasReducerOrFlattener: Answer.Unknown } => Texts.Get("GuidanceCautionReducerUnknown"),
+        _ => null,
+    };
+
+    /// <summary>The mirror whose screws are meant, for the drawing.</summary>
+    public Mirror Mirror => Guidance.Mirror;
 
     /// <summary>The screw the wizard is about, for the drawing; null when none.</summary>
     public ScrewID? Screw => Phase?.Screw;

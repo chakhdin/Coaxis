@@ -169,6 +169,36 @@ public class ProfileTests
         Assert.Equal(store, back);
     }
 
+    /// <summary>Both types of telescope load as they were saved, with a calibration for each mirror and kind of measurement.</summary>
+    [Fact]
+    public void Load_KeepsTelescopeTypesAndCalibrationsPerMirror()
+    {
+        var store = MakeStore();
+        var rc = new Telescope(TelescopeType.Rc, Answer.Yes, Answer.No);
+        store.Create("RC10", telescope: rc);
+        var onPrimary = Calibration with { Mirror = Mirror.Primary, Responses = new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(3, 0) } };
+        store.Active = store.Active with { Calibrations = new[] { Calibration, onPrimary, onPrimary with { Mode = AnalysisMode.Fine } } };
+        var kv = new MemoryKeyValueStore();
+        Assert.True(ProfilePersistence.Save(store, kv));
+        var loaded = ProfilePersistence.Load(kv);
+        Assert.Equal(store, loaded);
+        Assert.Equal(rc, loaded.Active.Telescope);
+        Assert.Equal(TelescopeType.Sct, loaded.Profiles[0].Telescope.Type);
+        Assert.Equal(new[] { Mirror.Secondary, Mirror.Primary, Mirror.Primary }, loaded.Active.Calibrations.Select(c => c.Mirror));
+        Assert.NotEqual(Calibration, Calibration with { Mirror = Mirror.Primary });
+        Assert.NotEqual(store.Active, store.Active with { Telescope = default });
+    }
+
+    /// <summary>The names in the file are fixed: other versions of the app must read them.</summary>
+    [Fact]
+    public void Json_WritesTheTelescopeByName()
+    {
+        var profile = new SetupProfile("RC10", new[] { Calibration with { Mirror = Mirror.Primary } }, telescope: new Telescope(TelescopeType.Rc, Answer.No));
+        string json = JsonSerializer.Serialize(profile, SwiftJson.Options);
+        Assert.Contains("\"telescope\":{\"type\":\"rc\",\"focuserMovesWithPrimary\":\"no\",\"hasReducerOrFlattener\":\"unknown\"}", json);
+        Assert.Contains("\"mirror\":\"primary\"", json);
+    }
+
     /// <summary>Profiles that share an id in a damaged file get their own when read, so deleting one leaves the others.</summary>
     [Fact]
     public void Json_GivesProfilesWithTheSameIdTheirOwn()
@@ -203,6 +233,8 @@ public class ProfileTests
         Assert.Equal(new ImageOrientation { Rotation = ImageRotation.UpsideDown, FlipHorizontal = true }, p.Orientation);
         Assert.Equal(Calibration with { Date = new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero).AddSeconds(800000000.25) }, Assert.Single(p.Calibrations));
         Assert.Equal(3, p.MountCalibration!.Rate);
+        Assert.Equal(TelescopeType.Sct, p.Telescope.Type); // from before there was a choice
+        Assert.Equal(Mirror.Secondary, p.Calibrations[0].Mirror);
         Assert.Equal(CameraSettings.Default, p.CameraSettings);
         Assert.Equal("\"11111111-2222-3333-4444-555555555555\"", JsonSerializer.Serialize(p.Id, SwiftJson.Options).ToLowerInvariant());
         Assert.Contains("\"activeID\":\"11111111-2222-3333-4444-555555555555\"", JsonSerializer.Serialize(store, SwiftJson.Options));

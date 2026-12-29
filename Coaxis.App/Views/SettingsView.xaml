@@ -15,6 +15,17 @@
             <TextBlock Text="{local:ResourceText Key=SettingsTelescope}" Style="{StaticResource SectionTitle}" />
             <StackPanel Style="{StaticResource Card}">
                 <ComboBox x:Name="Profile" Header="{local:ResourceText Key=SettingsProfile}" HorizontalAlignment="Stretch" DisplayMemberPath="Name" SelectionChanged="OnProfile" />
+                <local:TelescopeView x:Name="Scope" />
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <StackPanel x:Name="PrimaryScrews" Width="130" Spacing="4">
+                        <local:ScrewDiagram x:Name="PrimaryDiagram" Width="84" Height="84" HorizontalAlignment="Left" />
+                        <TextBlock Text="{local:ResourceText Key=SettingsPrimaryScrews}" Style="{StaticResource SecondaryText}" />
+                    </StackPanel>
+                    <StackPanel Width="130" Spacing="4">
+                        <local:ScrewDiagram Width="84" Height="84" HorizontalAlignment="Left" />
+                        <TextBlock Text="{local:ResourceText Key=SettingsSecondaryScrews}" Style="{StaticResource SecondaryText}" />
+                    </StackPanel>
+                </StackPanel>
                 <Button Content="{local:ResourceText Key=SettingsHistory}" Style="{StaticResource WideButton}" Click="OnHistory" />
                 <Button Content="{local:ResourceText Key=SettingsNewProfileAsk}" Style="{StaticResource WideButton}" Click="OnNewProfile" />
                 <Button x:Name="Delete" Content="{local:ResourceText Key=SettingsDeleteProfileAsk}" Style="{StaticResource WideButton}" Click="OnDeleteProfile" />

@@ -382,6 +382,9 @@
   <data name="DiagramScrews" xml:space="preserve">
     <value>Secondary screws</value>
   </data>
+  <data name="DiagramScrewsPrimary" xml:space="preserve">
+    <value>Primary screws</value>
+  </data>
   <data name="HistoryPercent" xml:space="preserve">
     <value>{0}%</value>
   </data>
@@ -395,6 +398,39 @@
   </data>
   <data name="SettingsName" xml:space="preserve">
     <value>Name</value>
+  </data>
+  <data name="SettingsChange" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="SettingsPrimaryScrews" xml:space="preserve">
+    <value>Primary, from behind</value>
+  </data>
+  <data name="SettingsSecondaryScrews" xml:space="preserve">
+    <value>Secondary, from the front</value>
+  </data>
+  <data name="TelescopeType" xml:space="preserve">
+    <value>Type of telescope</value>
+  </data>
+  <data name="TelescopeSct" xml:space="preserve">
+    <value>SCT (Schmidt-Cassegrain)</value>
+  </data>
+  <data name="TelescopeRc" xml:space="preserve">
+    <value>RC (Ritchey-Chrétien)</value>
+  </data>
+  <data name="TelescopeFocuserMoves" xml:space="preserve">
+    <value>Does the focuser move with the primary screws?</value>
+  </data>
+  <data name="TelescopeReducer" xml:space="preserve">
+    <value>Is a reducer or flattener fitted?</value>
+  </data>
+  <data name="TelescopeYes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="TelescopeNo" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="TelescopeUnknown" xml:space="preserve">
+    <value>I don't know</value>
   </data>
   <data name="SettingsNewProfileTitle" xml:space="preserve">
     <value>New Profile</value>

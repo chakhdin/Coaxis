@@ -33,14 +33,15 @@ public sealed record SetupProfile
     /// parameters cannot precede the required name).
     /// </summary>
     /// <param name="name">The profile name, as the user sees it.</param>
-    /// <param name="calibrations">Screw calibrations, one per analysis mode; copied. Default none.</param>
+    /// <param name="calibrations">Screw calibrations, one per mirror and analysis mode; copied. Default none.</param>
     /// <param name="orientation">The image orientation. Default <c>new ImageOrientation()</c> (Swift's default).</param>
     /// <param name="cameraSettings">Real-camera settings. Default <see cref="CameraSettings.Default"/>.</param>
     /// <param name="mountCalibration">The mount calibration, or null.</param>
     /// <param name="id">The id. Default a new random UUID.</param>
+    /// <param name="telescope">What the user said about the telescope. Default an SCT.</param>
     /// <exception cref="ArgumentNullException">When <paramref name="name"/> is null.</exception>
     public SetupProfile(string name, IEnumerable<ScrewCalibration>? calibrations = null, ImageOrientation? orientation = null,
-        CameraSettings? cameraSettings = null, MountCalibration? mountCalibration = null, Guid? id = null)
+        CameraSettings? cameraSettings = null, MountCalibration? mountCalibration = null, Guid? id = null, Telescope telescope = default)
     {
         Id = id ?? Guid.NewGuid();
         Name = name;
@@ -48,6 +49,7 @@ public sealed record SetupProfile
         Orientation = orientation ?? new ImageOrientation();
         CameraSettings = cameraSettings ?? CameraSettings.Default;
         MountCalibration = mountCalibration;
+        Telescope = telescope;
     }
 
     /// <summary>Used by the JSON reader, which then sets every property (so a missing key can be rejected, as Swift does).</summary>
@@ -67,7 +69,11 @@ public sealed record SetupProfile
         init => name = value ?? throw new ArgumentNullException(nameof(value));
     }
 
-    /// <summary>Screw calibrations, one per analysis mode. Copied on set; read-only.</summary>
+    /// <summary>What the user said about the telescope. Left out of the JSON when it is the default, so files without it are SCTs.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Telescope Telescope { get; init; }
+
+    /// <summary>Screw calibrations, one per mirror and analysis mode. Copied on set; read-only.</summary>
     [JsonRequired]
     public IReadOnlyList<ScrewCalibration> Calibrations
     {
@@ -106,7 +112,8 @@ public sealed record SetupProfile
     /// <returns>True when every field is equal.</returns>
     public bool Equals(SetupProfile? other) =>
         other is not null && Id == other.Id && Name == other.Name && Calibrations.SequenceEqual(other.Calibrations)
-        && Orientation == other.Orientation && CameraSettings == other.CameraSettings && Equals(MountCalibration, other.MountCalibration);
+        && Orientation == other.Orientation && CameraSettings == other.CameraSettings
+        && Telescope == other.Telescope && Equals(MountCalibration, other.MountCalibration);
 
     /// <summary>Hash consistent with <see cref="Equals(SetupProfile?)"/>.</summary>
     /// <returns>The hash code.</returns>
@@ -249,15 +256,16 @@ public sealed class ProfileStore : IEquatable<ProfileStore>
     /// </summary>
     /// <param name="name">The name; trimmed.</param>
     /// <param name="orientation">The new profile's orientation. Default <c>new ImageOrientation()</c> (Swift's default); the Windows app passes an unrotated one.</param>
+    /// <param name="telescope">What the user said about the telescope. Default an SCT.</param>
     /// <returns>The new profile.</returns>
     /// <exception cref="ProfileException"><see cref="ProfileError.EmptyName"/> when the trimmed name is empty; <see cref="ProfileError.DuplicateName"/> when a profile has it already (ignoring case).</exception>
-    public SetupProfile Create(string name, ImageOrientation? orientation = null)
+    public SetupProfile Create(string name, ImageOrientation? orientation = null, Telescope telescope = default)
     {
         var trimmed = (name ?? "").Trim();
         if (trimmed.Length == 0) throw new ProfileException(ProfileError.EmptyName);
         if (profiles.Any(p => string.Equals(p.Name, trimmed, StringComparison.OrdinalIgnoreCase)))
             throw new ProfileException(ProfileError.DuplicateName);
-        var profile = new SetupProfile(trimmed, orientation: orientation);
+        var profile = new SetupProfile(trimmed, orientation: orientation, telescope: telescope);
         profiles.Add(profile);
         ActiveID = profile.Id;
         return profile;

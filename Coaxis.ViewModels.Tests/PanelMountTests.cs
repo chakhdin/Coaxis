@@ -369,6 +369,83 @@ public class PanelMountTests
         Assert.Equal("C8", Assert.Single(vm.Profiles).Name);
     });
 
+    /// <summary>A new telescope gets the type and the answers given for it, and the next one starts as an SCT again.</summary>
+    [Fact]
+    public Task NewProfileHasAType() => Run(async f =>
+    {
+        ScopeSession s = await f.CreateAsync();
+        using var vm = new SettingsViewModel(s);
+        Assert.Equal(TelescopeType.Sct, vm.NewTelescope.Type);
+        var rc = new Telescope(TelescopeType.Rc, Answer.Unknown, Answer.Yes);
+        vm.NewProfileName = "RC10";
+        vm.NewTelescope = rc;
+        vm.CreateProfileCommand.Execute(null);
+        Assert.Equal(rc, vm.Telescope);
+        Assert.Equal(default, vm.NewTelescope);
+    });
+
+    /// <summary>Another type is asked about only when there are screw calibrations, and a refusal changes nothing.</summary>
+    [Fact]
+    public Task ChangingTheTypeAsksFirst() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new SettingsViewModel(s);
+        var asked = new List<string>();
+        bool agrees = false;
+        // Notes the question and answers it.
+        Task<bool> Ask(string question, string text)
+        {
+            Assert.Equal("Its screw calibrations that do not fit the other type will be deleted. You then calibrate the screws again.", text);
+            asked.Add(question);
+            return Task.FromResult(agrees);
+        }
+        var rc = new Telescope(TelescopeType.Rc);
+        await vm.ChangeTelescopeAsync(rc, Ask);
+        Assert.Empty(asked);
+        Assert.Equal(rc, vm.Telescope);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+
+        int raised = 0;
+        vm.PropertyChanged += (_, _) => raised++;
+        await vm.ChangeTelescopeAsync(default, Ask);
+        Assert.Equal(new[] { "Change “My Telescope” to an SCT?" }, asked);
+        Assert.Equal(rc, vm.Telescope);
+        Assert.True(s.Guidance.IsCalibrated);
+        Assert.Equal(1, raised); // so that the screen shows the old choice again
+
+        await vm.ChangeTelescopeAsync(rc with { HasReducerOrFlattener = Answer.Yes }, Ask); // the same type
+        Assert.Single(asked);
+        Assert.Equal(Answer.Yes, vm.Telescope.HasReducerOrFlattener);
+
+        agrees = true;
+        await vm.ChangeTelescopeAsync(default, Ask);
+        Assert.Equal(2, asked.Count);
+        Assert.Equal(TelescopeType.Sct, vm.Telescope.Type);
+        Assert.False(s.Guidance.IsCalibrated);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await vm.ChangeTelescopeAsync(rc, Ask);
+        Assert.Equal("Change “My Telescope” to an RC?", asked[^1]);
+        Assert.False(s.Guidance.IsCalibrated);
+    });
+
+    /// <summary>An answer that comes after another profile was chosen changes neither of them.</summary>
+    [Fact]
+    public Task ALateAnswerDoesNotChangeAnotherProfile() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        using var vm = new SettingsViewModel(s);
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await vm.ChangeTelescopeAsync(new Telescope(TelescopeType.Rc), (_, _) =>
+        {
+            s.CreateProfile("C8");
+            return Task.FromResult(true);
+        });
+        Assert.Equal(TelescopeType.Sct, vm.Telescope.Type);
+        vm.SelectedProfile = vm.Profiles[0];
+        Assert.Equal(TelescopeType.Sct, vm.Telescope.Type);
+        Assert.True(s.Guidance.IsCalibrated);
+    });
+
     /// <summary>The switches change the session and show its state.</summary>
     [Fact]
     public Task SettingsSwitches() => Run(async f =>

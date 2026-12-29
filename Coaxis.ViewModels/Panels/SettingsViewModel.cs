@@ -39,7 +39,8 @@ public sealed class SettingsViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.Profiles), nameof(ScopeSession.ActiveProfileId), nameof(ScopeSession.ObservingMode),
             nameof(ScopeSession.AnalysisMode), nameof(ScopeSession.Tolerance), nameof(ScopeSession.Guidance), nameof(ScopeSession.SoundCues),
             nameof(ScopeSession.RecordedFrames), nameof(ScopeSession.ImageOrientation), nameof(ScopeSession.ShowStarInset),
-            nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash))
+            nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash),
+            nameof(ScopeSession.Telescope))
     {
         CreateProfileCommand = Command(CreateProfile, () => IsUsable(NewProfileName));
         DeleteProfileCommand = Command(() => session.DeleteProfile(session.ActiveProfileId), () => Profiles.Count > 1);
@@ -64,6 +65,12 @@ public sealed class SettingsViewModel : PanelViewModel
         get => newProfileName;
         set { if (SetProperty(ref newProfileName, value ?? "")) CreateProfileCommand.NotifyCanExecuteChanged(); }
     }
+
+    /// <summary>What the user says about a new telescope.</summary>
+    public Telescope NewTelescope { get; set; }
+
+    /// <summary>What the user said about the telescope in use; <see cref="ChangeTelescopeAsync"/> changes it.</summary>
+    public Telescope Telescope => Session.Telescope;
 
     /// <summary>The question before deleting.</summary>
     public string DeleteQuestion => Texts.Format("SettingsDeleteQuestion", SelectedProfile?.Name);
@@ -179,6 +186,29 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>Turns the picture a further 90 degrees.</summary>
     public IRelayCommand RotateCommand { get; }
 
+    /// <summary>
+    /// Changes what is known about the telescope in use. Asks first when its type changes and it has screw calibrations.
+    /// </summary>
+    /// <param name="wanted">What the user chose.</param>
+    /// <param name="ask">Shows a question and its explanation; gives whether the user agrees.</param>
+    /// <returns>A task that completes when it is changed or refused.</returns>
+    public async Task ChangeTelescopeAsync(Telescope wanted, Func<string, string, Task<bool>> ask)
+    {
+        if (wanted.Type != Telescope.Type && Session.HasScrewCalibrations)
+        {
+            Guid asked = Session.ActiveProfileId;
+            string question = wanted.Type == TelescopeType.Rc
+                ? Texts.Format("SettingsChangeToRcQuestion", SelectedProfile?.Name)
+                : Texts.Format("SettingsChangeToSctQuestion", SelectedProfile?.Name);
+            if (!await ask(question, Texts.Get("SettingsNoteChangeType")) || asked != Session.ActiveProfileId)
+            {
+                Refresh(); // the screen shows the choice that was refused
+                return;
+            }
+        }
+        Session.SetTelescope(wanted);
+    }
+
     /// <summary>Whether a new telescope may have a name.</summary>
     /// <param name="name">The name.</param>
     /// <returns>False when it is empty or in use, ignoring case.</returns>
@@ -191,8 +221,9 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>Adds the named telescope.</summary>
     private void CreateProfile()
     {
-        Session.CreateProfile(NewProfileName.Trim());
+        Session.CreateProfile(NewProfileName.Trim(), NewTelescope);
         NewProfileName = "";
+        NewTelescope = default;
     }
 
     /// <summary>Starts or ends a recording, then shows what came of it. Never faults.</summary>

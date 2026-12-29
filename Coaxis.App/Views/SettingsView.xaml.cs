@@ -29,6 +29,8 @@ public sealed partial class SettingsView : UserControl
         this.session = session;
         Settings = new SettingsViewModel(session);
         InitializeComponent();
+        PrimaryDiagram.ShowTurn(Mirror.Primary, null, tightens: true);
+        Scope.Changed += OnTelescope;
         Settings.PropertyChanged += (_, _) => Update();
         Update();
     }
@@ -44,6 +46,8 @@ public sealed partial class SettingsView : UserControl
         {
             if (Profile.ItemsSource != Settings.Profiles) Profile.ItemsSource = Settings.Profiles;
             Profile.SelectedItem = Settings.SelectedProfile;
+            Scope.Set(Settings.Telescope);
+            PrimaryScrews.Visibility = Show.If(Settings.Telescope.Type == TelescopeType.Rc);
             Delete.Visibility = Show.If(Settings.DeleteProfileCommand.CanExecute(null));
             ClearScrews.Visibility = Show.If(Settings.ClearCalibrationCommand.CanExecute(null));
             (Settings.ObservingMode == ObservingMode.Night ? Night : Day).IsChecked = true;
@@ -65,6 +69,18 @@ public sealed partial class SettingsView : UserControl
         if (!isUpdating) Settings.SelectedProfile = Profile.SelectedItem as ProfileSummary;
     }
 
+    /// <summary>The user said something else about the telescope; another type may need a confirmation.</summary>
+    /// <param name="telescope">What the user said.</param>
+    private async void OnTelescope(Telescope telescope) => await Settings.ChangeTelescopeAsync(telescope, async (question, text) =>
+    {
+        var dialog = new ContentDialog
+        {
+            Title = question, Content = Text(text), PrimaryButtonText = Texts.Get("SettingsChange"), CloseButtonText = Texts.Get("SettingsCancel"),
+            DefaultButton = ContentDialogButton.Close,
+        };
+        return await Dialogs.ShowAsync(dialog, this) == ContentDialogResult.Primary;
+    });
+
     /// <summary>The user chose night or day.</summary>
     /// <param name="sender">The choice.</param>
     /// <param name="e">Unused.</param>
@@ -83,7 +99,7 @@ public sealed partial class SettingsView : UserControl
             : ReferenceEquals(sender, Relaxed) ? CollimationTolerance.Relaxed : CollimationTolerance.Standard;
     }
 
-    /// <summary>Asks for the name of a new telescope.</summary>
+    /// <summary>Asks for the name and the type of a new telescope.</summary>
     /// <param name="sender">The button.</param>
     /// <param name="e">Unused.</param>
     private async void OnNewProfile(object sender, RoutedEventArgs e)
@@ -92,12 +108,21 @@ public sealed partial class SettingsView : UserControl
         var content = new StackPanel { Spacing = 12 };
         content.Children.Add(Text(SettingsViewModel.NewProfileText));
         content.Children.Add(name);
+        var scope = new TelescopeView();
+        content.Children.Add(scope);
         var dialog = new ContentDialog
         {
             Title = Texts.Get("SettingsNewProfileTitle"), Content = content, PrimaryButtonText = Texts.Get("SettingsCreate"), CloseButtonText = Texts.Get("SettingsCancel"),
             DefaultButton = ContentDialogButton.Primary, IsPrimaryButtonEnabled = false,
         };
         Settings.NewProfileName = "";
+        Settings.NewTelescope = default;
+        scope.Set(Settings.NewTelescope);
+        scope.Changed += telescope =>
+        {
+            Settings.NewTelescope = telescope;
+            scope.Set(telescope);
+        };
         name.TextChanged += (_, _) =>
         {
             Settings.NewProfileName = name.Text;

@@ -1,0 +1,32 @@
+<!-- Coaxis.App/Views/TelescopeView.xaml -->
+<!-- Purpose: -->
+<!--   The type of a telescope, and the questions about an RC. -->
+<!-- Copyright (c) 2026 chakhdin -->
+<!-- SPDX-License-Identifier: MIT -->
+<UserControl
+    x:Class="Coaxis.App.Views.TelescopeView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Coaxis.App.Views"
+    IsTabStop="False">
+    <StackPanel Spacing="8">
+        <!-- The items stand in the order of TelescopeType. -->
+        <ComboBox x:Name="Kind" Header="{local:ResourceText Key=TelescopeType}" HorizontalAlignment="Stretch" SelectionChanged="OnChoice">
+            <ComboBoxItem Content="{local:ResourceText Key=TelescopeSct}" />
+            <ComboBoxItem Content="{local:ResourceText Key=TelescopeRc}" />
+        </ComboBox>
+        <StackPanel x:Name="Questions" Spacing="8">
+            <!-- The items stand in the order of Answer. -->
+            <ComboBox x:Name="FocuserMoves" Header="{local:ResourceText Key=TelescopeFocuserMoves}" HorizontalAlignment="Stretch" SelectionChanged="OnChoice">
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeUnknown}" />
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeNo}" />
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeYes}" />
+            </ComboBox>
+            <ComboBox x:Name="Reducer" Header="{local:ResourceText Key=TelescopeReducer}" HorizontalAlignment="Stretch" SelectionChanged="OnChoice">
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeUnknown}" />
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeNo}" />
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeYes}" />
+            </ComboBox>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

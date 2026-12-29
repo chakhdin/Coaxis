@@ -92,8 +92,8 @@ public static class CollimationToleranceExtensions
 // MARK: - Screws
 
 /// <summary>
-/// The three collimation screws on the SCT secondary holder. The user picks any screw as A; B and C
-/// follow clockwise as seen from the front of the telescope. Ordered A &lt; B &lt; C (Swift compares the
+/// The three collimation screws of a <see cref="Mirror"/>. The user picks any screw as A; B and C follow clockwise
+/// as the user looks at them: from the front for the secondary, from behind for the primary. Ordered A &lt; B &lt; C (Swift compares the
 /// raw values, which sort the same way). JSON is the raw value (<c>"a"</c>, <c>"b"</c>, <c>"c"</c>).
 /// </summary>
 [JsonConverter(typeof(RawValueEnumConverter<ScrewID>))]
@@ -168,9 +168,11 @@ public sealed record ScrewCalibration
     /// <param name="mode">The analysis mode it was measured in.</param>
     /// <param name="responses">Change of the error vector per full turn of tightening, per screw; copied.</param>
     /// <param name="date">When it was measured.</param>
+    /// <param name="mirror">The mirror the screws tilt.</param>
     /// <exception cref="ArgumentNullException">When <paramref name="responses"/> is null.</exception>
-    public ScrewCalibration(AnalysisMode mode, IReadOnlyDictionary<ScrewID, Point2> responses, DateTimeOffset date)
+    public ScrewCalibration(AnalysisMode mode, IReadOnlyDictionary<ScrewID, Point2> responses, DateTimeOffset date, Mirror mirror = Mirror.Secondary)
     {
+        Mirror = mirror;
         Mode = mode;
         Responses = responses;
         Date = date;
@@ -186,9 +188,14 @@ public sealed record ScrewCalibration
     /// <summary>Creates a calibration dated now.</summary>
     /// <param name="mode">The analysis mode it was measured in.</param>
     /// <param name="responses">Change of the error vector per full turn of tightening, per screw; copied.</param>
+    /// <param name="mirror">The mirror the screws tilt.</param>
     /// <exception cref="ArgumentNullException">When <paramref name="responses"/> is null.</exception>
-    public ScrewCalibration(AnalysisMode mode, IReadOnlyDictionary<ScrewID, Point2> responses)
-        : this(mode, responses, DateTimeOffset.UtcNow) { }
+    public ScrewCalibration(AnalysisMode mode, IReadOnlyDictionary<ScrewID, Point2> responses, Mirror mirror = Mirror.Secondary)
+        : this(mode, responses, DateTimeOffset.UtcNow, mirror) { }
+
+    /// <summary>The mirror the screws tilt. Left out of the JSON for the secondary, as in files from before there was a choice.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Mirror Mirror { get; init; }
 
     /// <summary>The analysis mode the calibration was measured in.</summary>
     [JsonRequired]
@@ -227,15 +234,15 @@ public sealed record ScrewCalibration
 
     /// <summary>Value equality that compares the responses by content, as Swift's dictionary equality does.</summary>
     /// <param name="other">The other calibration.</param>
-    /// <returns>True when mode, date and every response are equal.</returns>
+    /// <returns>True when mirror, mode, date and every response are equal.</returns>
     public bool Equals(ScrewCalibration? other) =>
-        other is not null && Mode == other.Mode && Date == other.Date && Responses.Count == other.Responses.Count
+        other is not null && Mirror == other.Mirror && Mode == other.Mode && Date == other.Date && Responses.Count == other.Responses.Count
         && Responses.All(kv => other.Responses.TryGetValue(kv.Key, out var v) && v == kv.Value);
 
     /// <summary>Hash consistent with <see cref="Equals(ScrewCalibration?)"/>.</summary>
     /// <returns>The hash code.</returns>
     public override int GetHashCode() =>
-        HashCode.Combine(Mode, Date, Responses.Aggregate(0, (h, kv) => h ^ HashCode.Combine(kv.Key, kv.Value)));
+        HashCode.Combine(Mirror, Mode, Date, Responses.Aggregate(0, (h, kv) => h ^ HashCode.Combine(kv.Key, kv.Value)));
 }
 
 /// <summary>
@@ -278,7 +285,7 @@ public sealed class ScrewResponsesJsonConverter : JsonConverter<IReadOnlyDiction
     }
 }
 
-/// <summary>One instruction: turn <paramref name="Screw"/> by <paramref name="Turns"/> (positive = tighten, clockwise from the front).</summary>
+/// <summary>One instruction: turn <paramref name="Screw"/> by <paramref name="Turns"/> (positive = tighten, clockwise as the user looks at the screw).</summary>
 /// <param name="Screw">The screw to turn.</param>
 /// <param name="Turns">Full turns; positive tightens, negative loosens.</param>
 public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
@@ -490,13 +497,18 @@ public sealed class ScrewCalibrator
 
     /// <summary>Starts a calibration at the baseline measurement for screw A.</summary>
     /// <param name="mode">The analysis mode to calibrate.</param>
-    public ScrewCalibrator(AnalysisMode mode)
+    /// <param name="mirror">The mirror whose screws are calibrated.</param>
+    public ScrewCalibrator(AnalysisMode mode, Mirror mirror = Mirror.Secondary)
     {
+        Mirror = mirror;
         Mode = mode;
         Step = StepFor(mode);
         MinimumChange = mode == AnalysisMode.Coarse ? 0.004 : 0.02;
         Phase = CalibrationPhase.MeasuringBaseline(ScrewID.A);
     }
+
+    /// <summary>The mirror whose screws are calibrated.</summary>
+    public Mirror Mirror { get; }
 
     /// <summary>The analysis mode being calibrated.</summary>
     public AnalysisMode Mode { get; }
@@ -578,10 +590,10 @@ public sealed class ScrewCalibrator
         // All three moving the pattern along one line means two of them were not really turned.
         if (!(spread > 0.15 * longest * longest))
         {
-            Phase = CalibrationPhase.Failed(Texts.Get("ScrewsSameDirection"));
+            Phase = CalibrationPhase.Failed(Mirror == Mirror.Primary ? Texts.Get("ScrewsSameDirectionPrimary") : Texts.Get("ScrewsSameDirection"));
             return;
         }
-        Result = new ScrewCalibration(Mode, responses);
+        Result = new ScrewCalibration(Mode, responses, Mirror);
     }
 }
 
@@ -723,7 +735,11 @@ public sealed record GuidanceState
     [JsonRequired]
     public AnalysisMode Mode { get; init; } = AnalysisMode.Coarse;
 
-    /// <summary>A calibration exists for <see cref="Mode"/>.</summary>
+    /// <summary>The mirror whose screws are calibrated and turned now (omitted from JSON for the secondary).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Mirror Mirror { get; init; }
+
+    /// <summary>A calibration exists for <see cref="Mirror"/> and <see cref="Mode"/>.</summary>
     [JsonRequired]
     public bool IsCalibrated { get; init; }
 
@@ -762,7 +778,7 @@ public sealed record GuidanceState
     /// <param name="other">The other state.</param>
     /// <returns>True when every field is equal.</returns>
     public bool Equals(GuidanceState? other) =>
-        other is not null && Mode == other.Mode && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase)
+        other is not null && Mode == other.Mode && Mirror == other.Mirror && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase)
         && CalibrationStep.Equals(other.CalibrationStep) && MeasurementProgress.Equals(other.MeasurementProgress)
         && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt
         && IsPaused == other.IsPaused;
