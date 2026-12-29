@@ -36,7 +36,6 @@ public sealed partial class ScrewDiagram : Canvas
     {
         ActualThemeChanged += (_, _) => Draw();
         Loaded += (_, _) => Draw();
-        SizeChanged += (_, _) => Draw();
     }
 
     /// <summary>Shows a turn.</summary>
@@ -49,6 +48,15 @@ public sealed partial class ScrewDiagram : Canvas
         mirror = of;
         screw = which;
         tighten = tightens;
+        Draw();
+    }
+
+    /// <summary>Gives the diagram another size and draws it at once: its own SizeChanged does not come reliably.</summary>
+    /// <param name="size">The width and the height.</param>
+    internal void Resize(double size)
+    {
+        if (size == Width && size == Height) return;
+        Width = Height = size;
         Draw();
     }
 

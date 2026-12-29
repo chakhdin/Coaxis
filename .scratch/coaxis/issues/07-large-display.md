@@ -75,3 +75,16 @@ Could not be settled here. **Needs manual verification** (Windows), besides the 
 - In the smallest window, the reading below the star and two lines of small text are not cut off.
 - In a window 720 wide with a long mount message, the message in the bottom bar stays readable next to the buttons: it has little room there while "The reading got worse" shows its three buttons.
 - Simulated star: Apply shows "Stop turning" and then the next screw.
+
+29/12/2026, comment:
+Window check results.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and the simulated star. No real telescope, camera or focuser was used.
+
+Work:
+- From the screw calibration to "Collimated", with Done, Apply and Show Panels.
+- Layout at 1366 x 768 by day and at night, and by day at 1500 x 1000, 600 x 900 and 720 x 440 (window sizes, at 100% scaling): nothing is cut off or overlaps, after the fix below.
+- The drawing and arrow for the secondary and the primary, and "Adjust the primary".
+
+Found and fixed: after a change of the window size, the drawing of the screws kept its old size, for more than 5 seconds in one test. In a smaller window it covered the star. The drawing relied on its own SizeChanged event; it is now drawn again as soon as the display sets its size. Checked in the window with the old and the new build. The app project has no tests, so none covers this.
+
+Not checked: 150% scaling (so that checkbox stays open), reading from 3 metres in a dark room, a covered or unplugged camera, a moving mount, long mount messages.

@@ -16,7 +16,7 @@ Spec: `.scratch/coaxis/spec.md`.
 - [x] Tests cover saving and loading both types, separate calibrations for each mirror, and an existing profile file.
 - [x] Changing the telescope type of a profile with screw calibrations asks first and removes those that no longer apply.
 - [x] The SCT flow works as before.
-- [ ] Needs manual verification: create an SCT and an RC profile and restart the app.
+- [x] Needs manual verification: create an SCT and an RC profile and restart the app.
 
 ## Comments
 
@@ -70,3 +70,18 @@ Checked on Linux: `Coaxis.sln` builds without warnings, and all tests except the
 **Needs manual verification** (Windows), besides the list above:
 - New Profile dialog with RC chosen, in a low window: it scrolls, and the name can be typed at once.
 - Drawing of the primary screws, large and small: the arrow does not touch the inner circle.
+
+29/12/2026, comment:
+Window check results.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and the simulated star. No real telescope, camera or focuser was used.
+
+Work:
+- `Coaxis.App` builds and starts.
+- An SCT and an RC profile, made in the New Profile dialog, are kept after a restart, the RC with its answers.
+- The two questions show only for an RC. The dialog fits 1366 x 768, and 720 x 440.
+- Changing the type of a profile with a screw calibration asks. Cancel keeps the old type; Change leaves the screws uncalibrated.
+- RC: the screw calibration speaks of the primary, seen from behind. The arrow does not touch the inner circle, and the line about the reducer or flattener shows.
+- SCT: calibration and guidance up to "Collimated".
+- Settings: one drawing for an SCT, two for an RC, by day and at night.
+
+Not checked: a profile file from an earlier version, Settings in a narrow window, the help topics.

@@ -65,7 +65,7 @@ public sealed partial class LargeView : UserControl
         DetailLine.LineHeight = LargeLayout.LineSpacing * at.DetailSize;
         Canvas.SetLeft(Diagram, at.Diagram.X);
         Canvas.SetTop(Diagram, at.Diagram.Y);
-        Diagram.Width = Diagram.Height = at.Diagram.Width;
+        Diagram.Resize(at.Diagram.Width);
         Canvas.SetLeft(ReadingLine, at.Reading.X);
         Canvas.SetTop(ReadingLine, at.Reading.Y);
         ReadingLine.Width = at.Reading.Width;

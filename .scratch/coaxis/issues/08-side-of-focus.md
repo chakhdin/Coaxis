@@ -17,7 +17,7 @@ Spec: `.scratch/coaxis/spec.md`.
 - [x] Session tests cover both ways, a focuser at its limit, a lost connection and Stop during a move.
 - [x] A test shows that guidance names the correct direction on both sides of focus, for the same misalignment.
 - [x] Changing side makes the app take the change into account in the screw calibration or ask for a new one; it never uses it silently.
-- [ ] Needs manual verification: an ASCOM focuser simulator, and the questions shown without a focuser.
+- [x] Needs manual verification: an ASCOM focuser simulator, and the questions shown without a focuser.
 
 ## Comments
 
@@ -76,3 +76,17 @@ Checked: the solution builds without warnings, and all tests that run on Linux p
 **Needs manual verification** (in addition to the list above):
 - With a real ASCOM focuser: Stop during a long move, in particular with an older driver that accepts a move only when it is over.
 - On a real star: calibrate the screws at one ring size, then defocus clearly more and clearly less on the same side, and compare the amounts of the turns. If they differ, store the ring size with the screw calibration.
+
+29/12/2026, comment:
+Window check results.
+Setup: Windows 10, ASCOM Platform 7.1.3 with OmniSim, and the simulated star. No real telescope, camera or focuser was used.
+
+Work:
+- Without a focuser: the question about the side, with Inside and Outside.
+- Simulated focuser: connect, Defocus the Star, and Other Side of Focus. After the screws were calibrated on one side, the app gives no screw instructions on the other.
+- Stop button and Esc during a move of the simulated focuser: it stops and stays there.
+- ASCOM simulator, in the window: the Chooser opens and blocks the other buttons, and Cancel closes it; connect, Out 500 and In 500 (25000 to 25500 and back), disconnect.
+- ASCOM and Alpaca simulators, without the window: connect, move, stop, disconnect. Over Alpaca also the search, with and without an address, and a move of 1000 beyond the limit, which ended at the limit.
+- The Focus panel by day and at night.
+
+Not checked: the simulator closed during a move, Defocus the Star with a focuser that does not change the star, Space during a move, the Alpaca simulator in the window, the advice for a star too close to or too far from focus, the help texts, a real focuser and star. The known limit about the size of the star is still open.
