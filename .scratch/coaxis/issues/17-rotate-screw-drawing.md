@@ -48,3 +48,18 @@ Checked on Linux: Coaxis.sln builds without warnings, and all tests except the W
 - Settings in a narrow window: the button and the line about screw A fit under both drawings.
 - Narrator: on the button it says what the button does and where screw A is; after a press it says the new place, once.
 - Help topic "Calibrating the Screws".
+
+29/12/2026, comment:
+Review of bb3ada4 against this issue, spec story 5, CODING_STANDARDS.md and GLOSSARY.md.
+
+Findings, all fixed:
+- ScrewDiagram: with a drawing that can be turned, the arrow no longer always fitted. At some hours it reached about 7.5% of the radius past the drawing (17 px on a drawing 460 px wide, more than the space around it in the large display), and in the small drawings it crossed the inner circle of the primary. The screws are now slightly nearer to the middle (0.58 instead of 0.62 of the radius), and the arrow and the inner circle are slightly smaller. Calculated for all 12 hours, Tighten and Loosen, at 44, 84 and 460 px: the arrow stays within the drawing (at 44 px within 0.3 px of it) and clear of the inner circle. This also changes a drawing that has not been turned a little.
+- Two new doc comments said "calibrations" where the glossary asks for "screw calibrations".
+- Two decisions in the closing comment had no test: the angles stay when the type of telescope changes, and turning a drawing does not end a replay. Both are now covered.
+
+Could not be checked here: Coaxis.App was read, not compiled, and the screen reader was not tried.
+
+Checked on Linux: Coaxis.sln builds without warnings, and all tests except the Windows-only ones pass (Core 1008, Cameras 129, ViewModels 382).
+
+**Needs manual verification** (Windows): the list in the closing comment still applies, except that its line about the arrow is replaced by:
+- With the screw to turn at 3 o'clock and at 9 o'clock, the arrow stays inside the drawing and clear of the inner circle of the primary, small and large, for Tighten and Loosen. The drawing still looks right at 10 o'clock, where it is slightly more compact than before.

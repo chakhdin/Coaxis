@@ -78,7 +78,7 @@ public sealed partial class ScopeSession
         if (deleted) _ = ChangeHistoryAsync(h => h.DeleteAll(id));
     }
 
-    /// <summary>Turns the drawing of a mirror's screws one clock hour clockwise. Calibrations and instructions stay as they are.</summary>
+    /// <summary>Turns the drawing of a mirror's screws one clock hour clockwise. Screw calibrations and instructions stay as they are.</summary>
     /// <param name="mirror">The mirror.</param>
     public void RotateScrewDrawing(Mirror mirror)
     {

@@ -10,8 +10,8 @@ using System.Text.Json.Serialization;
 namespace Coaxis.Core;
 
 /// <summary>
-/// The angle of each mirror's drawing of the screws, so that it matches the telescope. Only drawings use it: calibrations
-/// and instructions go by the screws' letters. The default value has screw A at 10 o'clock on both mirrors. JSON is
+/// The angle of each mirror's drawing of the screws, so that it matches the telescope. Only drawings use it: screw
+/// calibrations and instructions go by the screws' letters. The default value has screw A at 10 o'clock on both mirrors. JSON is
 /// <c>{"secondary": 30, "primary": 0}</c>, in degrees.
 /// </summary>
 [JsonConverter(typeof(ScrewDrawingsJsonConverter))]

@@ -81,11 +81,11 @@ public sealed partial class ScrewDiagram : Canvas
         Rgba white = new(255, 255, 255), turn = tighten ? new Rgba(255, 214, 10) : new Rgba(255, 159, 10);
         Add(new Ellipse { Width = 2 * r - 2, Height = 2 * r - 2, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 1, 1);
         if (mirror == Mirror.Primary)
-            Add(new Ellipse { Width = 0.36 * r, Height = 0.36 * r, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 0.82 * r, 0.82 * r); // inside the arrows
+            Add(new Ellipse { Width = 0.26 * r, Height = 0.26 * r, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 0.87 * r, 0.87 * r); // inside the arrows
         foreach (ScrewID id in Enum.GetValues<ScrewID>())
         {
             double angle = drawings.ClockHour(mirror, id) * Math.PI / 6 - Math.PI / 2; // 12 is at the top
-            var at = new Point(r + 0.62 * r * Math.Cos(angle), r + 0.62 * r * Math.Sin(angle));
+            var at = new Point(r + 0.58 * r * Math.Cos(angle), r + 0.58 * r * Math.Sin(angle)); // the arrow stays in the drawing at every hour
             bool on = id == screw;
             double dot = 0.2 * r;
             Add(new Ellipse { Width = 2 * dot, Height = 2 * dot, Fill = Brush(on ? turn : white with { A = 89 }) }, at.X - dot, at.Y - dot);
@@ -96,7 +96,7 @@ public sealed partial class ScrewDiagram : Canvas
             };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Add(label, at.X - label.DesiredSize.Width / 2, at.Y - label.DesiredSize.Height / 2);
-            if (on) AddTurn(at, dot * 1.9, 0.12 * r, turn, LineWidth(r));
+            if (on) AddTurn(at, dot * 1.7, 0.12 * r, turn, LineWidth(r));
         }
     }
 

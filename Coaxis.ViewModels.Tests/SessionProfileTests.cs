@@ -127,7 +127,7 @@ public class SessionProfileTests
         Assert.Equal(secondary, Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations));
     });
 
-    /// <summary>Another type ends the wizard and drops the calibrations of the old one; other answers change neither.</summary>
+    /// <summary>Another type ends the wizard and drops the calibrations of the old one, but not the angles of the drawings; other answers change neither.</summary>
     [Fact]
     public Task AnotherTypeDropsCalibrationsThatNoLongerApply() => Run(async f =>
     {
@@ -140,6 +140,7 @@ public class SessionProfileTests
         Assert.Null(s.Guidance.CalibrationPhase);
         Assert.False(s.Guidance.IsCalibrated);
         Assert.Null(s.Estimate);
+        s.RotateScrewDrawing(Mirror.Primary);
         await SessionGuidanceTests.CalibrateScrews(f, s, default);
         s.SetTelescope(new Telescope(TelescopeType.Rc, Answer.No, Answer.Yes));
         Assert.True(s.Guidance.IsCalibrated);
@@ -149,6 +150,7 @@ public class SessionProfileTests
         SetupProfile saved = ProfileLoader.Load(f.Store).Profiles.Active;
         Assert.Empty(saved.Calibrations);
         Assert.Equal(TelescopeType.Sct, saved.Telescope.Type);
+        Assert.Equal(30, saved.ScrewDrawings.Primary);
     });
 
     /// <summary>Settings turns each mirror's drawing, says where screw A is now, and the angles stay with their telescope.</summary>

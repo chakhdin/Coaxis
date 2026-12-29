@@ -256,6 +256,7 @@ public class SctReplayTests
         using var settings = new SettingsViewModel(s);
         Assert.False(settings.ClearCalibrationCommand.CanExecute(null));
         s.SetTelescope(s.Telescope); // no change
+        settings.RotateSecondaryScrewsCommand.Execute(null); // only turns the drawing
         Assert.Equal(name, s.Replay);
         bool asked = false;
         await settings.ChangeTelescopeAsync(new Telescope(TelescopeType.Rc), (_, _) =>
