@@ -89,6 +89,39 @@ public class SessionGuidanceTests
         Assert.Equal(CalibrationPhaseKind.Failed, s.Guidance.CalibrationPhase!.Kind);
     });
 
+    /// <summary>Only the turn that changed nothing is made again; the screws before it are not lost.</summary>
+    [Fact]
+    public Task AnUnturnedScrewIsRepeated() => Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await f.StartAsync();
+        s.RepeatScrewTurn(); // nothing to repeat
+        s.StartScrewCalibration();
+        await f.Feed(s, 10);
+        Point2 shadow = default;
+        bool forgot = false;
+        for (int i = 0; i < 20 && s.Guidance.CalibrationPhase is { } phase; i++)
+        {
+            if (phase.Kind == CalibrationPhaseKind.Failed)
+            {
+                Assert.Equal(ScrewID.B, s.Guidance.UnfeltScrew);
+                s.RepeatScrewTurn();
+                Assert.Equal(CalibrationPhase.MeasuringBaseline(ScrewID.B), s.Guidance.CalibrationPhase);
+            }
+            else if (phase.Kind == CalibrationPhaseKind.AwaitingTurn)
+            {
+                if (phase.Screw == ScrewID.B && !forgot) forgot = true;
+                else shadow += Responses[phase.Screw!.Value] * s.Guidance.CalibrationStep;
+                s.ConfirmScrewTurned();
+            }
+            else await f.Feed(s, 10, shadow);
+        }
+        Assert.True(forgot && s.Guidance.IsCalibrated);
+        await s.FlushAsync();
+        ScrewCalibration saved = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
+        Assert.All(Responses, r => Assert.True((saved.Responses[r.Key] - r.Value / 60).Length < 1e-6, $"{r.Key}: {saved.Responses[r.Key]}"));
+    });
+
     /// <summary>Instructions appear after five samples and lead back to an even ring.</summary>
     [Fact]
     public Task InstructionsNeedFiveSamples() => Run(async f =>

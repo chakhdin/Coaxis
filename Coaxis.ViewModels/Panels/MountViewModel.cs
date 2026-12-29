@@ -34,7 +34,7 @@ public sealed class MountViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public MountViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Mount), nameof(ScopeSession.MountChoice), nameof(ScopeSession.MountLog), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AutoRecenter),
-            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Focuser))
+            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Replay), nameof(ScopeSession.Focuser))
     {
         Jogging = session.Jog;
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));

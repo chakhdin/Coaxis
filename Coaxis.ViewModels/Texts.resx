@@ -179,10 +179,10 @@
     <value>Recording Frames</value>
   </data>
   <data name="HelpRecordingFrames1" xml:space="preserve">
-    <value>**Record Frames** in Settings saves what the camera sees (about 3 frames a second, up to 600) along with the app's measurements. The folder is shown below the switch.</value>
+    <value>**Record Frames** in Settings saves what the camera sees (about 3 frames a second, up to 3600, which is 20 minutes) along with the app's measurements. The folder is shown below the switch.</value>
   </data>
   <data name="HelpRecordingFrames2" xml:space="preserve">
-    <value>Recordings are used to tune when the app says Collimated. A minute of a real star in Coarse and in Fine mode, before and after collimating, is ideal.</value>
+    <value>A full recording can take more than 1 GB. Recordings are also used to tune when the app says Collimated. A minute of a real star in Coarse and in Fine mode, before and after collimating, is ideal.</value>
   </data>
   <data name="AboutPurpose" xml:space="preserve">
     <value>Coaxis helps you collimate a Schmidt-Cassegrain telescope. It watches a defocused star through a camera, measures how far off the telescope is, and tells you which screw to turn, which way and how far.</value>
@@ -372,7 +372,7 @@
     <value>If the star moves away from the center, recenter it, then tap Done.</value>
   </data>
   <data name="GuidanceHintGotWorse" xml:space="preserve">
-    <value>If you turned the screw as shown, the calibration no longer fits. The camera may have turned.</value>
+    <value>If you turned the screw as shown, the calibration no longer fits. The camera may have turned. If the shadow has gone, turn the last screw back before you recalibrate.</value>
   </data>
   <data name="GuidanceHintMayHaveMoved" xml:space="preserve">
     <value>The screws were calibrated earlier. If the camera has been taken off or turned since then, the app can name the wrong screw.</value>
@@ -1058,5 +1058,73 @@
   </data>
   <data name="GuidanceHintSideNotSaved" xml:space="preserve">
     <value>The screws were calibrated before the app asked for the side of focus. If the camera has been taken off or turned since then, or the star was on the other side of focus, recalibrate.</value>
+  </data>
+  <data name="GuidanceTitleCamera" xml:space="preserve">
+    <value>No picture yet</value>
+  </data>
+  <data name="GuidanceHintCamera" xml:space="preserve">
+    <value>Plug the camera in, or choose one in the Camera panel. To try the app without a camera, turn on Simulated Star in Settings.</value>
+  </data>
+  <data name="GuidanceHintCameraSimulated" xml:space="preserve">
+    <value>The simulated star is starting.</value>
+  </data>
+  <data name="GuidanceTitleStar" xml:space="preserve">
+    <value>Find a star</value>
+  </data>
+  <data name="GuidanceHintStar" xml:space="preserve">
+    <value>Point the telescope at a bright star high in the sky and bring it to the center. Then turn the focuser until the star is a donut about a quarter of the picture high.</value>
+  </data>
+  <data name="GuidanceTitleMount" xml:space="preserve">
+    <value>Calibrate the mount</value>
+  </data>
+  <data name="GuidanceHintMount" xml:space="preserve">
+    <value>The app then brings the star back to the center by itself while you turn the screws. It moves the telescope a little and watches the star. To recenter by hand instead, tap Skip.</value>
+  </data>
+  <data name="GuidanceTitleMountCalibrating" xml:space="preserve">
+    <value>Calibrating the mount</value>
+  </data>
+  <data name="GuidanceHintMountCalibrating" xml:space="preserve">
+    <value>The app moves the telescope a little and watches the star. Don't touch the telescope.</value>
+  </data>
+  <data name="GuidanceTitleUnexpected" xml:space="preserve">
+    <value>The star did not respond as expected</value>
+  </data>
+  <data name="GuidanceHintUnexpected" xml:space="preserve">
+    <value>If you turned the screw as shown, the calibration does not fit: recalibrate. If you turned another screw or the other way, tap Keep Going.</value>
+  </data>
+  <data name="LargeUnexpected" xml:space="preserve">
+    <value>Unexpected response</value>
+  </data>
+  <data name="GuidanceStartOver" xml:space="preserve">
+    <value>Start Over</value>
+  </data>
+  <data name="GuidanceRepeat" xml:space="preserve">
+    <value>Repeat Screw {0}</value>
+    <comment>{0} is the screw's letter.</comment>
+  </data>
+  <data name="GuidanceHintRepeat" xml:space="preserve">
+    <value>Repeat measures again and asks for the same turn; the screws before it are not lost. In unsteady air a small turn can go unnoticed.</value>
+  </data>
+  <data name="GuidanceHintReplay" xml:space="preserve">
+    <value>This is a recording. The app had no screw calibration in use at this moment.</value>
+  </data>
+  <data name="StatusReplay" xml:space="preserve">
+    <value>Replaying {0}</value>
+    <comment>{0} is the recording's name, a date and time.</comment>
+  </data>
+  <data name="ReplayEnded" xml:space="preserve">
+    <value>The recording has ended. Tap Stop Replay in Settings to go back to the live star.</value>
+  </data>
+  <data name="HelpGettingStartedNext" xml:space="preserve">
+    <value>The guidance panel always shows the next thing to do, from the first picture to **Collimated**. The mount and the motor focuser are optional. If a mount is connected, the app offers to calibrate it before the screws; tap **Skip** to recenter the star by hand.</value>
+  </data>
+  <data name="HelpCalibratingTheScrewsRepeat" xml:space="preserve">
+    <value>If a turn makes no measurable change, the app says so. Check that it was the right screw, then tap **Repeat Screw**: only that turn is made again. **Start Over** begins with screw A.</value>
+  </data>
+  <data name="HelpCalibratingTheScrewsUnexpected" xml:space="preserve">
+    <value>The app also compares how the star moves with what the calibration predicts. If it says **The star did not respond as expected**, the choice is the same: **Recalibrate** if you turned the screw as shown, **Keep Going** if you did not.</value>
+  </data>
+  <data name="HelpRecordingFramesReplay" xml:space="preserve">
+    <value>To go through a session again indoors, tap **Replay a Recording** in Settings. The app measures the recorded pictures anew and shows the reading, the instructions and the verdict. It disconnects the mount and the focuser first, and nothing goes into the history. The steps of a calibration are not shown. **Stop Replay** goes back to the live star.</value>
   </data>
 </root>

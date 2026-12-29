@@ -135,7 +135,7 @@ internal sealed class SteadyDisplay
         else if (IsSame(shown, next)) return Show(shown);
         else if (next.Kind == LargeDisplayKind.Turn && shown.Kind != LargeDisplayKind.Stop) return Show(next);
 
-        double since = waiting is { } w && IsSame(w.Message, next) ? w.Since : now;
+        double since = waiting is { } w && (IsSame(w.Message, next) || (IsOver(w.Message) && IsOver(next))) ? w.Since : now;
         if (now - since >= HoldSeconds) return Show(next);
         waiting = (next, since);
         return shown;
@@ -166,6 +166,15 @@ internal sealed class SteadyDisplay
     /// <param name="b">Another of the same step.</param>
     /// <returns>True when they do.</returns>
     private static bool IsSame(LargeMessage a, LargeMessage b) => a.Kind == b.Kind && a.Problem == b.Problem;
+
+    /// <summary>
+    /// Whether a message that waits to replace a turn says that the turn is over. Near the end, noise makes it change
+    /// between "wait" and a tiny turn; the finished turn must not stay on the display for that.
+    /// </summary>
+    /// <param name="message">The message that waits.</param>
+    /// <returns>True when a turn is shown, and another one or none is measured to be left.</returns>
+    private bool IsOver(LargeMessage message) =>
+        Shown is { Kind: LargeDisplayKind.Turn } && message.Kind is (LargeDisplayKind.Turn or LargeDisplayKind.Settling);
 
     /// <summary>Whether a turn is too small to be named in sixteenths.</summary>
     /// <param name="turn">The turn.</param>

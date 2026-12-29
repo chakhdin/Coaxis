@@ -215,6 +215,11 @@ public class PanelTests
     {
         ScopeSession s = await f.StartAsync();
         using var vm = new GuidanceViewModel(s);
+        Assert.Equal((GuidancePanel.Camera, "No picture yet"), (vm.Panel, vm.Title));
+        Assert.StartsWith("Plug the camera in", vm.Hint);
+        await f.FeedOne(s, SessionFixture.Dark());
+        Assert.Equal((GuidancePanel.Star, "Find a star"), (vm.Panel, vm.Title));
+        await f.Feed(s, 1);
         Assert.Equal(GuidancePanel.Uncalibrated, vm.Panel);
         Assert.Equal("Screws not calibrated", vm.Title);
         Assert.Equal("The arrow points to the thin side of the ring. Calibrate to get screw-by-screw instructions.", vm.Hint);
@@ -243,10 +248,16 @@ public class PanelTests
 
         await f.Feed(s, 10); // the screw was not turned
         Assert.True(vm.HasFailed);
-        Assert.Equal("Try Again", vm.CalibrateLabel);
+        Assert.Equal(("Repeat Screw A", "Start Over"), (vm.RepeatLabel, vm.CalibrateLabel));
         Assert.Equal(s.Guidance.CalibrationPhase!.Message, vm.Text);
-        vm.CalibrateCommand.Execute(null); // Try Again
+        Assert.StartsWith("Repeat measures again", vm.Hint);
+        Assert.Equal(ScrewID.A, vm.Screw);
+        vm.CalibrateCommand.Execute(null); // Start Over
         Assert.False(vm.HasFailed);
+        Assert.False(vm.RepeatCommand.CanExecute(null));
+        for (int i = 0; i < 15; i++) await f.FeedOne(s, SessionFixture.Dark());
+        Assert.StartsWith("No star", vm.Hint); // why the measurement does not go on
+        await f.Feed(s, 1);
         vm.CancelCommand.Execute(null);
         Assert.Equal(GuidancePanel.Uncalibrated, vm.Panel);
         s.SetAnalysisMode(AnalysisMode.Fine);
@@ -263,6 +274,7 @@ public class PanelTests
         SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, responses) { Side = FocusSide.Outside } } });
         ScopeSession s = await f.StartAsync();
         using var vm = new GuidanceViewModel(s);
+        await f.Feed(s, 1);
         Assert.Equal(GuidancePanel.Doubtful, vm.Panel);
         Assert.Equal("Has the camera moved?", vm.Title);
         Assert.Equal("The screws were calibrated earlier. If the camera has been taken off or turned since then, the app can name the wrong screw.", vm.Hint);
@@ -272,7 +284,7 @@ public class PanelTests
         vm.KeepCommand.Execute(null);
         Assert.False(vm.KeepCommand.CanExecute(null));
         Assert.Equal(GuidancePanel.Instructions, vm.Panel);
-        Assert.Equal("Measuring…", vm.Title);
+        Assert.Equal(("Measuring…", "Don't turn a screw now."), (vm.Title, vm.Hint));
         Assert.Empty(vm.Steps);
         await f.Feed(s, 6, new Point2(8, 0));
         Assert.Equal("Adjust the secondary", vm.Title);
@@ -288,7 +300,7 @@ public class PanelTests
         IReadOnlyList<ScrewStep> rows = vm.Steps;
         var changed = new List<string?>();
         row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-        await f.Feed(s, 6, new Point2(9, 0));
+        await f.Feed(s, 8, new Point2(9, 0));
         Assert.NotEqual(first, s.Guidance.Instructions[0]);
         Assert.Same(rows, vm.Steps);
         Assert.Same(row, vm.Steps[0]);
@@ -331,6 +343,7 @@ public class PanelTests
         Assert.Equal(Mirror.Secondary, vm.Mirror);
         s.SetTelescope(new Telescope(TelescopeType.Rc));
         Assert.Equal(Mirror.Primary, vm.Mirror);
+        await f.Feed(s, 1);
         vm.CalibrateCommand.Execute(null);
         Assert.Equal("Pick any primary screw as A. B and C follow clockwise as you look at the back of the scope.", vm.Hint);
         await f.Feed(s, 10);
@@ -380,7 +393,7 @@ public class PanelTests
         await f.Feed(s, 60, new Point2(14, 0));
         Assert.Equal(GuidancePanel.Doubtful, vm.Panel);
         Assert.Equal("The reading got worse", vm.Title);
-        Assert.Equal("If you turned the screw as shown, the calibration no longer fits. The camera may have turned.", vm.Hint);
+        Assert.Equal("If you turned the screw as shown, the calibration no longer fits. The camera may have turned. If the shadow has gone, turn the last screw back before you recalibrate.", vm.Hint);
         Assert.Equal("Keep Going", vm.KeepLabel);
         Assert.Empty(vm.Steps);
         vm.CalibrateCommand.Execute(null);

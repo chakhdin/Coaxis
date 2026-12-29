@@ -475,7 +475,7 @@ public class PanelMountTests
 
         vm.IsRecording = true;
         await WaitFor(() => vm.IsRecording);
-        Assert.Equal("0 of 600 frames", vm.Saved);
+        Assert.Equal("0 of 3600 frames", vm.Saved);
         vm.IsRecording = false;
         Assert.False(vm.IsRecording);
         await s.FlushAsync();

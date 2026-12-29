@@ -196,6 +196,7 @@ public sealed class GuidanceAnnouncer
         {
             CalibrationDoubt.MayHaveMoved => Texts.Get("SpokenMayHaveMoved"),
             CalibrationDoubt.GotWorse => Texts.Get("SpokenGotWorse"),
+            CalibrationDoubt.Unexpected => Texts.Get("SpokenUnexpected"),
             _ => null,
         };
     }

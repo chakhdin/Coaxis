@@ -108,10 +108,10 @@ public sealed partial class ScopeSession
     public CameraChoice? CameraChoice => preferences.Camera;
 
     /// <summary>
-    /// True when another camera may be picked: not with the simulated star, nor while the mount moves by what the camera
+    /// True when another camera may be picked: not with the simulated star or a replay, nor while the mount moves by what the camera
     /// sees or ASCOM's dialog is open.
     /// </summary>
-    public bool CanChooseCamera => !IsPickingDevice && !UsesSimulatedStar && MountIsIdle;
+    public bool CanChooseCamera => !IsPickingDevice && !UsesSimulatedStar && !IsReplaying && MountIsIdle;
 
     /// <summary>The app sets the exposure itself in Coarse mode.</summary>
     public bool AutoExposure => preferences.AutoExposure;
@@ -157,6 +157,7 @@ public sealed partial class ScopeSession
     {
         ArgumentNullException.ThrowIfNull(settings);
         services.Ui.VerifyAccess();
+        if (IsReplaying) return; // the pictures are what they are
         CameraSettings s = CameraCapabilities?.Clamped(settings) ?? settings;
         bool opticsChanged = s.Zoom != CameraSettings.Zoom || s.Lens != CameraSettings.Lens;
         CameraSettings = s;
@@ -181,6 +182,7 @@ public sealed partial class ScopeSession
     public void SetUsesSimulatedStar(bool enabled)
     {
         services.Ui.VerifyAccess();
+        StopReplay();
         if (enabled == UsesSimulatedStar) return;
         if (Mount.Connection.Kind != MountConnectionKind.Disconnected) DisconnectMount(); // the mount kind follows the star
         DisconnectFocuser(); // so does the focuser's
@@ -250,9 +252,10 @@ public sealed partial class ScopeSession
         if (wasRunning) Start();
     }
 
-    /// <summary>Makes the source for the current choice of star.</summary>
+    /// <summary>Makes the source for the replay or the current choice of star.</summary>
     /// <returns>A new source, not started.</returns>
-    private IFrameSource MakeSource() => usesSimulatedStar ? services.CreateSimulatedStar() : services.CreateCamera(CameraChoice);
+    private IFrameSource MakeSource() => replay is not null ? new RecordedFrameSource(Path.Combine(services.RecordingsDirectory, replay), services.Time)
+        : usesSimulatedStar ? services.CreateSimulatedStar() : services.CreateCamera(CameraChoice);
 
     /// <summary>One run of the camera, from its start to the end of its frames. Never faults.</summary>
     /// <param name="camera">The source.</param>
@@ -286,7 +289,12 @@ public sealed partial class ScopeSession
                 if (gen != generation) return;
             }
             if (gen != generation) return;
-            if ((camera as ICameraErrorReporting)?.LastError is { } error) CameraFailed(error.Message, error is CameraMissingException);
+            if (IsReplaying)
+            {
+                isOpen = false;
+                StatusMessage = Texts.Get("ReplayEnded"); // the last picture and its verdict stay
+            }
+            else if ((camera as ICameraErrorReporting)?.LastError is { } error) CameraFailed(error.Message, error is CameraMissingException);
             else CameraFailed(Texts.Get("CameraStopped"), retry: false);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -306,7 +314,7 @@ public sealed partial class ScopeSession
         isOpen = false;
         pendingSettings = null;
         StatusMessage = message;
-        if (UsesSimulatedStar) return;
+        if (UsesSimulatedStar || IsReplaying) return;
         statusIsCameraProblem = true;
         ClearPicture(); // no frozen frame and stale rate under the message
         ResetMeasurements(); // nor instructions from what the camera saw before
@@ -438,12 +446,13 @@ public sealed partial class ScopeSession
     private async Task ProcessAsync(CapturedFrame frame, int gen)
     {
         int number = ++framesDequeued;
+        if (frame.Recorded is { } recorded) FollowRecording(recorded);
         AnalysisMode mode = AnalysisMode;
-        ImageOrientation orientation = ImageOrientation;
+        ImageOrientation orientation = FrameOrientation;
         var analyze = services.Analyze ?? Analyze;
         var (image, result) = await Task.Run(() => analyze(frame.Image, orientation, mode));
         // Drop it if the camera was stopped or switched, or the mode or orientation changed, during the analysis.
-        if (gen != generation || mode != AnalysisMode || orientation != ImageOrientation) return;
+        if (gen != generation || mode != AnalysisMode || orientation != FrameOrientation) return;
 
         double now = Elapsed;
         LatestImage = image;

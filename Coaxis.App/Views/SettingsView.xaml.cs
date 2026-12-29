@@ -9,6 +9,7 @@ using Coaxis.Core;
 using Coaxis.ViewModels;
 using Coaxis.ViewModels.Panels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Coaxis.App.Views;
@@ -133,6 +134,30 @@ public sealed partial class SettingsView : UserControl
         if (await Dialogs.ShowAsync(dialog, this) == ContentDialogResult.Primary && asked == Settings.SelectedProfile?.Id
             && Settings.DeleteProfileCommand.CanExecute(null))
             Settings.DeleteProfileCommand.Execute(null);
+    }
+
+    /// <summary>Asks for a recording and plays it back.</summary>
+    /// <param name="sender">The button.</param>
+    /// <param name="e">Unused.</param>
+    private async void OnReplay(object sender, RoutedEventArgs e)
+    {
+        IReadOnlyList<string> names = await Settings.RecordingsAsync();
+        if (names.Count == 0)
+        {
+            await Dialogs.TellAsync(Texts.Get("SettingsReplay"), Texts.Get("SettingsNoRecordings"), this);
+            return;
+        }
+        var list = new ListView { ItemsSource = names, SelectedIndex = 0, MaxHeight = 320 };
+        AutomationProperties.SetName(list, Texts.Get("SettingsRecordings"));
+        var content = new StackPanel { Spacing = 12 };
+        content.Children.Add(Text(Texts.Get("SettingsNoteReplay")));
+        content.Children.Add(list);
+        var dialog = new ContentDialog
+        {
+            Title = Texts.Get("SettingsReplay"), Content = content, PrimaryButtonText = Texts.Get("SettingsReplayStart"), CloseButtonText = Texts.Get("SettingsCancel"),
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await Dialogs.ShowAsync(dialog, this) == ContentDialogResult.Primary && list.SelectedItem is string name) Settings.Replay(name);
     }
 
     /// <summary>Opens the folder with the recordings.</summary>

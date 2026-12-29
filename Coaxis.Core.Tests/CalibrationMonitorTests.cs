@@ -20,7 +20,13 @@ public class CalibrationMonitorTests
     /// <summary>The time of the last frame, seconds.</summary>
     private double time;
 
-    /// <summary>A calibration; what the screws do doesn't matter here.</summary>
+    /// <summary>The calibration in use.</summary>
+    private ScrewCalibration inUse = Calibration(AnalysisMode.Coarse);
+
+    /// <summary>The uncertainty of the readings; null when unknown.</summary>
+    private double? uncertainty;
+
+    /// <summary>A calibration: A moves the reading right, B up, C down and left.</summary>
     /// <param name="mode">The mode.</param>
     /// <param name="days">Days after <see cref="Made"/> it was made.</param>
     /// <returns>The calibration.</returns>
@@ -41,7 +47,7 @@ public class CalibrationMonitorTests
         for (int i = 0; i < (int)Math.Round(seconds * 10); i++)
         {
             time += 0.1;
-            monitor.Observe(e, measured, isCalibrated: true, collimated, time);
+            monitor.Observe(e, measured, inUse, collimated, time, uncertainty);
         }
     }
 
@@ -118,10 +124,11 @@ public class CalibrationMonitorTests
         Assert.Null(Doubt);
     }
 
-    /// <summary>Only the size of the error counts: a turn may swing it to another side.</summary>
+    /// <summary>A turn may swing the error to another side, as long as that is the way the screw should move it.</summary>
     [Fact]
     public void ABetterOrSimilarReadingIsFine()
     {
+        inUse = new(AnalysisMode.Coarse, new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(-1, 1.1), [ScrewID.B] = new(-1, -1.1), [ScrewID.C] = new(2, 0) }, Made);
         monitor.Calibrated(AnalysisMode.Coarse);
         Feed(0.1);
         Feed(0, 0.11); // the second screw first: a little worse is normal
@@ -163,7 +170,7 @@ public class CalibrationMonitorTests
     {
         monitor.Calibrated(AnalysisMode.Coarse);
         Feed(0.1);
-        monitor.Observe(null, true, true, false, time += 5);
+        monitor.Observe(null, true, Calibration(AnalysisMode.Coarse), false, time += 5);
         Feed(0.15);
         Assert.Equal(CalibrationDoubt.GotWorse, Doubt);
     }
@@ -177,7 +184,7 @@ public class CalibrationMonitorTests
         Feed(0.01, seconds: 1, collimated: true);
         Feed(0.05);
         Assert.Null(Doubt);
-        Feed(0.1);
+        Feed(0.25);
         Assert.Equal(CalibrationDoubt.GotWorse, Doubt);
         Feed(0.01, seconds: 1, collimated: true);
         Assert.Null(Doubt);
@@ -192,5 +199,156 @@ public class CalibrationMonitorTests
         monitor.Restart();
         Feed(0.2);
         Assert.Null(Doubt);
+    }
+
+    /// <summary>
+    /// The instructions for an error to the right are to tighten C, then B. The star may go the way of either or straight to
+    /// the middle, in one go or in parts, and also too far; it may not go another way.
+    /// </summary>
+    /// <param name="x">The horizontal error after the turn.</param>
+    /// <param name="y">The vertical error after it.</param>
+    /// <param name="expected">Whether that is what the calibration predicts.</param>
+    [Theory]
+    [InlineData(0, -0.1, true)] // C, all of it
+    [InlineData(0.06, -0.04, true)] // C, a part
+    [InlineData(0.1, 0.1, true)] // B first
+    [InlineData(0, 0, true)]
+    [InlineData(-0.07, 0, true)] // too far
+    [InlineData(0.11, -0.03, false)]
+    [InlineData(0.085, 0.015, true)] // too small a change to say
+    [InlineData(0.03, 0.07, false)] // left and up
+    public void TheStarMustGoThePredictedWay(double x, double y, bool expected)
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(0.1);
+        Feed(x, y);
+        Assert.Equal(expected ? null : CalibrationDoubt.Unexpected, Doubt == CalibrationDoubt.GotWorse ? null : Doubt);
+        monitor.Keep(AnalysisMode.Coarse, new[] { inUse });
+        Assert.Null(Doubt);
+        Feed(x, y);
+        Assert.Null(Doubt); // nothing has changed since
+    }
+
+    /// <summary>Changes that go the right way but hardly bring the reading nearer do not go on for ever.</summary>
+    [Fact]
+    public void TheErrorMustHalveInTime()
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        double error = 0.2;
+        Feed(error);
+        for (int i = 1; i < CalibrationMonitor.ChangesToHalve; i++) Feed(error -= 0.01);
+        Assert.Null(Doubt);
+        Feed(error -= 0.01);
+        Assert.Equal(CalibrationDoubt.Unexpected, Doubt);
+
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(error = 0.2);
+        for (int i = 0; i < 2 * CalibrationMonitor.ChangesToHalve && error > 0.02; i++) Feed(error *= 0.8);
+        Assert.Null(Doubt); // slow, but it gets there
+    }
+
+    /// <summary>A shadow that is pushed out of reach never settles, but turned the wrong way all the same.</summary>
+    [Fact]
+    public void AShadowPushedOutOfReachIsWorse()
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(0.1);
+        Feed(0.1, measured: false); // a cloud
+        Assert.Null(Doubt);
+        Feed(0.1);
+        Feed(0.3, seconds: 1);
+        Feed(0.3, seconds: 1, measured: false); // a few bad frames
+        Assert.Null(Doubt);
+        Feed(0.3, seconds: 3, measured: false);
+        Assert.Equal(CalibrationDoubt.GotWorse, Doubt);
+        monitor.Keep(AnalysisMode.Coarse, new[] { Calibration(AnalysisMode.Coarse) });
+        Feed(0.3, seconds: 3, measured: false);
+        Assert.Null(Doubt); // asked once
+    }
+
+    /// <summary>The same when the turns follow so fast that no reading settles at all.</summary>
+    [Fact]
+    public void FastTurnsTheWrongWayAreNoticed()
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        foreach (double error in new[] { 0.1, 0.2, 0.3 }) Feed(error, seconds: 1.5);
+        Assert.Null(Doubt);
+        Feed(0.3, measured: false);
+        Assert.Equal(CalibrationDoubt.GotWorse, Doubt);
+    }
+
+    /// <summary>The first of two turns, made a little too far, raises the error before the second lowers it.</summary>
+    /// <param name="turns">How far C is turned; 0.1 turns are right, which raise the error by a sixth, and then 0.12 of A.</param>
+    /// <param name="doubt">What is doubted then.</param>
+    [Theory]
+    [InlineData(0.12, null)]
+    [InlineData(0.17, CalibrationDoubt.GotWorse)]
+    public void AnOvershootOnTheWayIsNormal(double turns, CalibrationDoubt? doubt)
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Assert.Equal(new[] { ScrewID.A, ScrewID.C }, GuidanceSolver.SolveFully(new Point2(-0.02, 0.1), inUse).Select(i => i.Screw));
+        Feed(-0.02, 0.1);
+        Feed(-0.02 - turns, 0.1 - turns);
+        Assert.Equal(doubt, Doubt);
+    }
+
+    /// <summary>
+    /// Near the end 1/16 turn can be too much, again and again, which is not the calibration's fault; larger turns that are
+    /// always too much are.
+    /// </summary>
+    /// <param name="error">The error, which changes sides with every turn; also the turn in the instructions.</param>
+    /// <param name="doubt">What is doubted in the end.</param>
+    [Theory]
+    [InlineData(0.05, null)]
+    [InlineData(0.15, CalibrationDoubt.Unexpected)]
+    public void TheSmallestTurnMayBeTooMuch(double error, CalibrationDoubt? doubt)
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        for (int i = 0; i < 2 * CalibrationMonitor.ChangesToHalve; i++) Feed(i % 2 == 0 ? error : -error);
+        Assert.Equal(doubt, Doubt);
+    }
+
+    /// <summary>A small error that grows with the smallest turns is doubted only once it is more than they can do.</summary>
+    [Fact]
+    public void ASmallErrorMayGrowALittle()
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(0.02);
+        Feed(0.05);
+        Feed(0.08);
+        Assert.Null(Doubt);
+        Feed(0.25);
+        Assert.Equal(CalibrationDoubt.GotWorse, Doubt);
+    }
+
+    /// <summary>A calibration that gives no instructions, from a damaged file say, is compared without an exception.</summary>
+    /// <param name="screws">How many screws have a response; one alone cannot correct the error.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ACalibrationWithoutInstructionsIsNoError(int screws)
+    {
+        inUse = new ScrewCalibration(AnalysisMode.Coarse, inUse.Responses.Take(screws).ToDictionary(r => r.Key, r => r.Value), Made);
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(0.1);
+        Feed(0.05);
+        Feed(0.3);
+        Assert.Equal(CalibrationDoubt.GotWorse, Doubt);
+    }
+
+    /// <summary>What the seeing hides says nothing about the calibration.</summary>
+    [Fact]
+    public void ChangesWithinTheUncertaintyAreIgnored()
+    {
+        monitor.Calibrated(AnalysisMode.Coarse);
+        uncertainty = 0.03;
+        Feed(0.1);
+        Feed(0.1, 0.05);
+        Feed(0.12);
+        Assert.Null(Doubt);
+        uncertainty = 0.005;
+        Feed(0.1);
+        Feed(0.03, 0.07);
+        Assert.Equal(CalibrationDoubt.Unexpected, Doubt);
     }
 }

@@ -337,25 +337,26 @@ public class FrameRecordingTests : IDisposable
         Assert.True(summary.MaxChangeFromRecorded < 1e-9);
     }
 
-    /// <summary>The recorder keeps at most 600 frames and then refuses more.</summary>
+    /// <summary>The recorder keeps a limited number of frames and then refuses more.</summary>
     [Fact]
     public async Task Recorder_StopsAtMaxFrames()
     {
+        const int Capacity = 50;
         var result = FrameRecording.Load(Path.Combine(FixtureDir, "three-frames", "folder")).Frames[0].Record.Result;
-        var recorder = new FrameRecorder(NewTemp(), new RecordingInfo("t", "t", ObservingMode.Night, false));
+        var recorder = new FrameRecorder(NewTemp(), new RecordingInfo("t", "t", ObservingMode.Night, false), capacity: Capacity);
         var image = new LumaImage(4, 4, 9);
         var start = DateTimeOffset.UtcNow;
-        for (int i = 0; i < FrameRecorder.MaxFrames; i++)
+        for (int i = 0; i < Capacity; i++)
         {
             Assert.False(recorder.IsFull);
             Assert.True(recorder.Add(image, result, AnalysisMode.Coarse, CameraSettings.Default, start + TimeSpan.FromSeconds(i)));
         }
         Assert.True(recorder.IsFull);
-        Assert.False(recorder.Add(image, result, AnalysisMode.Coarse, CameraSettings.Default, start + TimeSpan.FromSeconds(10000)));
-        Assert.Equal(600, recorder.FrameCount);
+        Assert.False(recorder.Add(image, result, AnalysisMode.Coarse, CameraSettings.Default, start + TimeSpan.FromSeconds(1000000)));
+        Assert.Equal(Capacity, recorder.FrameCount);
         await recorder.FinishAsync();
-        Assert.Equal(600, FrameRecording.Load(recorder.Folder).Frames.Count);
-        Assert.Equal(600, Directory.GetFiles(recorder.Folder, "frame-*.png").Length);
+        Assert.Equal(Capacity, FrameRecording.Load(recorder.Folder).Frames.Count);
+        Assert.Equal(Capacity, Directory.GetFiles(recorder.Folder, "frame-*.png").Length);
     }
 
     /// <summary>Changing the caller's image after Add does not change what is recorded.</summary>
@@ -435,5 +436,81 @@ public class FrameRecordingTests : IDisposable
         Assert.Equal(2, recorder.FailedWrites);
         Assert.Equal(new[] { "frame-00002.png" }, Directory.GetFiles(recorder.Folder, "*.png").Select(Path.GetFileName).ToArray());
         Assert.Single(File.ReadAllLines(Path.Combine(recorder.Folder, "frames.jsonl")));
+    }
+
+    /// <summary>A recording folder with some frames.</summary>
+    /// <param name="times">When each was taken, seconds after the first.</param>
+    /// <returns>The folder.</returns>
+    private async Task<string> Recorded(params double[] times)
+    {
+        var result = FrameRecording.Load(Path.Combine(FixtureDir, "three-frames", "folder")).Frames[0].Record.Result;
+        var recorder = new FrameRecorder(NewTemp(), new RecordingInfo("t", "t", ObservingMode.Night, false));
+        var calibration = new ScrewCalibration(AnalysisMode.Coarse, new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(1, 2) }, DateTimeOffset.UnixEpoch, side: FocusSide.Inside);
+        var start = DateTimeOffset.UtcNow;
+        for (int i = 0; i < times.Length; i++)
+            Assert.True(recorder.Add(new LumaImage(4, 4, (byte)i), result, AnalysisMode.Coarse, CameraSettings.Default with { Iso = 800 }, start.AddSeconds(times[i]),
+                i == 0 ? null : FocusSide.Inside, i == 0 ? null : calibration));
+        await recorder.FinishAsync();
+        return recorder.Folder;
+    }
+
+    /// <summary>A replay sends every frame with its notes, at the pace of the recording, and then ends. A long gap is cut short.</summary>
+    [Fact]
+    public async Task Replay_KeepsThePace()
+    {
+        string folder = await Recorded(0, 1, 61);
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var source = new RecordedFrameSource(folder, time);
+        FrameStreamStart started = await source.StartAsync(CameraSettings.Default);
+        Assert.Equal((800, false), (started.Settings.Iso, started.Capabilities.ManualExposure));
+        await using var frames = started.Frames.GetAsyncEnumerator();
+        Assert.True(await frames.MoveNextAsync());
+        Assert.Equal(0, frames.Current.Image.Pixels[0]);
+        Assert.Null(frames.Current.Recorded!.Side);
+        Assert.Null(frames.Current.Recorded.ScrewCalibration);
+        foreach (double wait in new[] { 1, RecordedFrameSource.LongestWait })
+        {
+            Task<bool> next = frames.MoveNextAsync().AsTask();
+            for (double gone = 0; gone < wait - 0.15; gone += 0.1)
+            {
+                time.Advance(TimeSpan.FromSeconds(0.1));
+                await Task.Yield();
+                Assert.False(next.IsCompleted);
+            }
+            while (!next.IsCompleted)
+            {
+                time.Advance(TimeSpan.FromSeconds(0.1));
+                await Task.Delay(1);
+            }
+            Assert.True(await next);
+        }
+        Assert.Equal(2, frames.Current.Image.Pixels[0]);
+        Assert.Equal(FocusSide.Inside, frames.Current.Recorded!.Side);
+        Assert.Equal(new Point2(1, 2), frames.Current.Recorded.ScrewCalibration!.Responses[ScrewID.A]);
+        Assert.False(await frames.MoveNextAsync());
+    }
+
+    /// <summary>A replay can be stopped while it waits for the next frame, and started again from the beginning.</summary>
+    [Fact]
+    public async Task Replay_Stops()
+    {
+        var source = new RecordedFrameSource(await Recorded(0, 1), new Microsoft.Extensions.Time.Testing.FakeTimeProvider());
+        for (int i = 0; i < 2; i++)
+        {
+            await using var frames = (await source.StartAsync(CameraSettings.Default)).Frames.GetAsyncEnumerator();
+            Assert.True(await frames.MoveNextAsync());
+            Assert.Equal(1, frames.Current.Recorded!.Index);
+            Task<bool> next = frames.MoveNextAsync().AsTask();
+            await source.StopAsync();
+            Assert.False(await next);
+        }
+    }
+
+    /// <summary>A folder without a frame that can be read says so when it is started.</summary>
+    [Fact]
+    public async Task Replay_NeedsFrames()
+    {
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => new RecordedFrameSource(NewTemp(), TimeProvider.System).StartAsync(CameraSettings.Default));
+        Assert.Equal("The recording holds no frames that can be read.", error.Message);
     }
 }

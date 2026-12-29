@@ -50,6 +50,7 @@ public sealed partial class ScopeSession
     public void SetTelescope(Telescope telescope)
     {
         services.Ui.VerifyAccess();
+        StopReplay();
         Telescope before = Telescope;
         if (telescope == before) return;
         UpdateActiveProfile(p => p with { Telescope = telescope });
@@ -89,6 +90,7 @@ public sealed partial class ScopeSession
     private void SetImageOrientation(ImageOrientation orientation)
     {
         services.Ui.VerifyAccess();
+        StopReplay();
         if (orientation == ImageOrientation) return;
         VectorTransform delta = orientation.Change(ImageOrientation);
         foreach (var key in calibrations.Keys.ToArray()) calibrations[key] = calibrations[key].Transformed(delta);
@@ -111,6 +113,7 @@ public sealed partial class ScopeSession
     private bool ChangeProfiles(Action<ProfileStore> change)
     {
         services.Ui.VerifyAccess();
+        StopReplay();
         Guid before = profileStore.ActiveID;
         try { change(profileStore); }
         catch (ProfileException e)

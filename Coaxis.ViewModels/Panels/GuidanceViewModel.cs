@@ -36,6 +36,15 @@ public enum GuidancePanel
 
     /// <summary>The star has the wrong size, or the app must know on which side of focus it is.</summary>
     Focus,
+
+    /// <summary>No picture arrives.</summary>
+    Camera,
+
+    /// <summary>There is no star in the picture.</summary>
+    Star,
+
+    /// <summary>The offer to calibrate the mount, or that is being done.</summary>
+    MountCalibration,
 }
 
 /// <summary>One screw to turn.</summary>
@@ -78,7 +87,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public GuidanceViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AnalysisMode),
-            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.LatestResult))
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.LatestResult),
+            nameof(ScopeSession.Estimate), nameof(ScopeSession.Mount), nameof(ScopeSession.AutoRecenter), nameof(ScopeSession.OffersMountCalibration), nameof(ScopeSession.Replay))
     {
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide);
@@ -87,6 +97,9 @@ public sealed class GuidanceViewModel : PanelViewModel
         DefocusCommand = Command(() => session.Defocus(), () => session.CanDefocus
             && (Panel == GuidancePanel.Focus || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt == CalibrationDoubt.OtherSide)));
         DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating && Phase!.Kind == CalibrationPhaseKind.AwaitingTurn);
+        RepeatCommand = Command(session.RepeatScrewTurn, () => Guidance.UnfeltScrew is not null);
+        CalibrateMountCommand = Command(session.CalibrateMount, CanCalibrateMount);
+        SkipMountCommand = Command(session.SkipMountCalibration, CanCalibrateMount);
         CancelCommand = Command(session.CancelScrewCalibration, () => Phase is not null);
         SwitchToFineCommand = Command(() => session.SetAnalysisMode(AnalysisMode.Fine),
             () => Panel == GuidancePanel.Collimated && Guidance.Mode == AnalysisMode.Coarse);
@@ -99,7 +112,12 @@ public sealed class GuidanceViewModel : PanelViewModel
         : Phase is not null ? GuidancePanel.Calibrating
         : Guidance.IsCollimated ? GuidancePanel.Collimated
         : Guidance.IsSeeingTooPoor ? GuidancePanel.SeeingTooPoor
-        : Guidance.FocusNeed != FocusNeed.None ? GuidancePanel.Focus
+        : Session.LatestResult is null ? GuidancePanel.Camera
+        : Guidance.FocusNeed is FocusNeed.TooClose or FocusNeed.TooFar ? GuidancePanel.Focus
+        : Session is { Estimate: null, LatestResult: { } result } && result.Quality.HasFlag(AnalysisQuality.NoStar) ? GuidancePanel.Star
+        : Guidance.FocusNeed == FocusNeed.Side ? GuidancePanel.Focus
+        // Before the first instruction. Later, a mount that has lost its calibration says so itself.
+        : Session.OffersMountCalibration && (!Guidance.IsCalibrated || Guidance.CalibrationDoubt == CalibrationDoubt.MayHaveMoved) ? GuidancePanel.MountCalibration
         : Guidance.CalibrationDoubt is not null ? GuidancePanel.Doubtful
         : Guidance.IsCalibrated ? GuidancePanel.Instructions : GuidancePanel.Uncalibrated;
 
@@ -111,10 +129,14 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
         GuidancePanel.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         GuidancePanel.Focus => FocusTitle(Guidance.FocusNeed),
+        GuidancePanel.Camera => Texts.Get("GuidanceTitleCamera"),
+        GuidancePanel.Star => Texts.Get("GuidanceTitleStar"),
+        GuidancePanel.MountCalibration => IsMountCalibrating ? Texts.Get("GuidanceTitleMountCalibrating") : Texts.Get("GuidanceTitleMount"),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt switch
         {
             CalibrationDoubt.GotWorse => Texts.Get("GuidanceTitleGotWorse"),
             CalibrationDoubt.OtherSide => Texts.Get("GuidanceTitleOtherSide"),
+            CalibrationDoubt.Unexpected => Texts.Get("GuidanceTitleUnexpected"),
             _ => Texts.Get("GuidanceTitleMayHaveMoved"),
         },
         GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring")
@@ -140,8 +162,15 @@ public sealed class GuidanceViewModel : PanelViewModel
     {
         GuidancePanel.Paused => Session.Focuser.IsBusy ? Texts.Get("GuidanceHintPausedFocuser") : Texts.Get("GuidanceHintPaused"),
         GuidancePanel.Focus => FocusHint,
+        GuidancePanel.Camera => Session.Replay is not null ? null
+            : Session.UsesSimulatedStar ? Texts.Get("GuidanceHintCameraSimulated") : Texts.Get("GuidanceHintCamera"),
+        GuidancePanel.Star => Texts.Get("GuidanceHintStar"),
+        GuidancePanel.MountCalibration => IsMountCalibrating ? Texts.Get("GuidanceHintMountCalibrating") : Texts.Get("GuidanceHintMount"),
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
+            CalibrationPhaseKind.MeasuringBaseline or CalibrationPhaseKind.MeasuringResponse when Obstacle is { } obstacle => obstacle,
+            CalibrationPhaseKind.MeasuringBaseline when Screw != ScrewID.A => null,
+            CalibrationPhaseKind.Failed when Guidance.UnfeltScrew is not null => Texts.Get("GuidanceHintRepeat"),
             CalibrationPhaseKind.MeasuringBaseline => Mirror == Mirror.Primary
                 ? Texts.Get("GuidanceHintPickScrewPrimary")
                 : Texts.Get("GuidanceHintPickScrew"),
@@ -158,12 +187,15 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt switch
         {
             CalibrationDoubt.GotWorse => Texts.Get("GuidanceHintGotWorse"),
+            CalibrationDoubt.Unexpected => Texts.Get("GuidanceHintUnexpected"),
             CalibrationDoubt.OtherSide => Session.CalibratedSide == FocusSide.Inside
                 ? Texts.Get("GuidanceHintCalibratedInside") : Texts.Get("GuidanceHintCalibratedOutside"),
             _ when Session.CalibratedSide is null => Texts.Get("GuidanceHintSideNotSaved"),
             _ => Texts.Get("GuidanceHintMayHaveMoved"),
         },
-        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? null : Advice(Guidance.Instructions),
+        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Obstacle ?? Texts.Get("LargeDetailWait") : Advice(Guidance.Instructions),
+        _ when Session.Replay is not null => Texts.Get("GuidanceHintReplay"),
+        _ when Obstacle is { } obstacle => obstacle,
         _ => Guidance.Mode == AnalysisMode.Coarse
             ? Texts.Get("GuidanceHintArrowCoarse")
             : Texts.Get("GuidanceHintArrowFine"),
@@ -181,7 +213,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     public Mirror Mirror => Guidance.Mirror;
 
     /// <summary>The screw the wizard is about, for the drawing; null when none.</summary>
-    public ScrewID? Screw => Phase?.Screw;
+    public ScrewID? Screw => Phase?.Screw ?? Guidance.UnfeltScrew;
 
     /// <summary>True while the wizard measures (shows progress).</summary>
     public bool IsMeasuring => Panel == GuidancePanel.Calibrating && Phase!.IsMeasuring;
@@ -206,16 +238,28 @@ public sealed class GuidanceViewModel : PanelViewModel
     }
 
     /// <summary>True when the app can turn the screws itself (the simulated star).</summary>
-    public bool CanApply => Session.UsesSimulatedStar;
+    public bool CanApply => Session is { UsesSimulatedStar: true, Replay: null };
 
     /// <summary>The text of the button for <see cref="CalibrateCommand"/>.</summary>
-    public string CalibrateLabel => HasFailed ? Texts.Get("GuidanceTryAgain") : Panel == GuidancePanel.Doubtful ? Texts.Get("GuidanceRecalibrate") : Texts.Get("GuidanceCalibrate");
+    public string CalibrateLabel => Guidance.UnfeltScrew is not null ? Texts.Get("GuidanceStartOver") : HasFailed ? Texts.Get("GuidanceTryAgain") : Panel == GuidancePanel.Doubtful ? Texts.Get("GuidanceRecalibrate") : Texts.Get("GuidanceCalibrate");
+
+    /// <summary>The text of the button for <see cref="RepeatCommand"/>; without a screw to repeat it has no letter.</summary>
+    public string RepeatLabel => Texts.Format("GuidanceRepeat", Guidance.UnfeltScrew?.Label());
 
     /// <summary>The text of the button for <see cref="KeepCommand"/>.</summary>
-    public string KeepLabel => Guidance.CalibrationDoubt == CalibrationDoubt.GotWorse ? Texts.Get("GuidanceKeepGoing") : Texts.Get("GuidanceNotMoved");
+    public string KeepLabel => Guidance.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected ? Texts.Get("GuidanceKeepGoing") : Texts.Get("GuidanceNotMoved");
 
     /// <summary>Starts the wizard, also after a failure.</summary>
     public IRelayCommand CalibrateCommand { get; }
+
+    /// <summary>Repeats the turn that made no measurable change.</summary>
+    public IRelayCommand RepeatCommand { get; }
+
+    /// <summary>Learns how the mount moves the star.</summary>
+    public IRelayCommand CalibrateMountCommand { get; }
+
+    /// <summary>Goes on without that.</summary>
+    public IRelayCommand SkipMountCommand { get; }
 
     /// <summary>Goes on with a calibration that may not fit.</summary>
     public IRelayCommand KeepCommand { get; }
@@ -244,6 +288,13 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>True while the user is asked for the side of focus.</summary>
     private bool AsksSide => Panel == GuidancePanel.Focus && Guidance.FocusNeed == FocusNeed.Side;
 
+    /// <summary>True while the mount is being calibrated.</summary>
+    private bool IsMountCalibrating => Session.Mount.Activity.Kind == MountActivityKind.Calibrating;
+
+    /// <summary>What keeps the star from being measured, or null; not for a few bad frames among good ones.</summary>
+    private string? Obstacle => Session.LatestResult is null ? Texts.Get("GuidanceTitleCamera")
+        : Session is { Estimate: null or { SampleCount: < ScopeSession.InstructionSamples }, LatestResult: { IsUsable: false } result } ? StatusViewModel.WarningFor(StatusViewModel.FirstProblem(result)) : null;
+
     /// <summary>What to do about the focus.</summary>
     private string FocusHint
     {
@@ -270,6 +321,11 @@ public sealed class GuidanceViewModel : PanelViewModel
 
     /// <summary>The wizard's step, or null.</summary>
     private CalibrationPhase? Phase => Guidance.CalibrationPhase;
+
+    /// <summary>Whether the mount calibration can start: it is offered, and the mount stands still.</summary>
+    /// <returns>True when it can.</returns>
+    private bool CanCalibrateMount() => Panel == GuidancePanel.MountCalibration
+        && Session.Mount is { Activity.Kind: MountActivityKind.Idle, Stopping: MountStopping.None };
 
     /// <summary>What is wrong with the focus, or what is asked about it.</summary>
     /// <param name="need">What is needed; not <see cref="FocusNeed.None"/>.</param>

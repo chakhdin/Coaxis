@@ -16,7 +16,7 @@ public sealed class FocuserViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public FocuserViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Focuser), nameof(ScopeSession.FocuserChoice), nameof(ScopeSession.FocusSide), nameof(ScopeSession.UsesSimulatedStar),
-            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Guidance), nameof(ScopeSession.Mount), nameof(ScopeSession.LatestResult))
+            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Replay), nameof(ScopeSession.Guidance), nameof(ScopeSession.Mount), nameof(ScopeSession.LatestResult))
     {
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
         FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));

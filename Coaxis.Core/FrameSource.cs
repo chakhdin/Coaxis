@@ -9,7 +9,11 @@ namespace Coaxis.Core;
 /// <summary>One luminance frame from a camera (already downscaled for analysis).</summary>
 /// <param name="Image">The frame.</param>
 /// <param name="Timestamp">Seconds, monotonic within one stream.</param>
-public sealed record CapturedFrame(LumaImage Image, double Timestamp);
+public sealed record CapturedFrame(LumaImage Image, double Timestamp)
+{
+    /// <summary>What the app noted when it recorded this frame; null for a frame that comes from a camera.</summary>
+    public RecordedFrame? Recorded { get; init; }
+}
 
 /// <summary>What a frame source returns when it starts.</summary>
 /// <param name="Frames">The frames. A source keeps only the newest pending frame, so a slow consumer never falls behind.</param>

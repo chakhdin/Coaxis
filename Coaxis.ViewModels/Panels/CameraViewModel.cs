@@ -32,7 +32,7 @@ public sealed class CameraViewModel : PanelViewModel
     public CameraViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.CameraSettings), nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AutoExposure),
             nameof(ScopeSession.CameraChoice), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Mount),
-            nameof(ScopeSession.IsPickingDevice))
+            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Replay))
     {
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
         FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));

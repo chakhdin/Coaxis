@@ -209,6 +209,46 @@ public class GuidanceTests
             Assert.True((result.Responses[id] - truth.Responses[id]).Length < 1e-9);
     }
 
+    /// <summary>A turn that made no change can be repeated: its screw is measured afresh, and the others keep their responses.</summary>
+    [Fact]
+    public void AnUnfeltTurnCanBeRepeated()
+    {
+        var c = new ScrewCalibrator(AnalysisMode.Coarse);
+        c.RepeatTurn(); // nothing to repeat
+        Assert.Equal(CalibrationPhase.MeasuringBaseline(ScrewID.A), c.Phase);
+        c.Record(default);
+        c.ConfirmTurn();
+        c.Record(new Point2(0.05, 0));
+        c.ConfirmTurn();
+        c.Record(new Point2(0.052, 0)); // B was not turned
+        Assert.Equal((CalibrationPhaseKind.Failed, ScrewID.B), (c.Phase.Kind, c.UnfeltScrew));
+        c.RepeatTurn();
+        Assert.Null(c.UnfeltScrew);
+        c.Record(new Point2(0.05, 0.01)); // turned a little in the meantime
+        Assert.Equal(CalibrationPhase.AwaitingTurn(ScrewID.B), c.Phase);
+        c.ConfirmTurn();
+        c.Record(new Point2(0.05, 0.06));
+        c.ConfirmTurn();
+        c.Record(new Point2(0, 0));
+        Assert.Equal(new Point2(0.4, 0), c.Result!.Responses[ScrewID.A]);
+        Assert.Equal(0.4, c.Result.Responses[ScrewID.B].Y, 9);
+    }
+
+    /// <summary>In poor seeing a change must be larger to count.</summary>
+    /// <param name="uncertainty">The uncertainty of the measurements.</param>
+    /// <param name="counts">Whether a change of 0.02 counts.</param>
+    [Theory]
+    [InlineData(0.01, true)]
+    [InlineData(0.015, false)]
+    public void AChangeMustExceedTheUncertainty(double uncertainty, bool counts)
+    {
+        var c = new ScrewCalibrator(AnalysisMode.Coarse);
+        c.Record(default, uncertainty);
+        c.ConfirmTurn();
+        c.Record(new Point2(0.02, 0), uncertainty);
+        Assert.Equal(counts ? null : ScrewID.A, c.UnfeltScrew);
+    }
+
     /// <summary>A screw that does not move the pattern fails the calibration.</summary>
     [Fact]
     public void FailsWhenScrewDoesNothing()

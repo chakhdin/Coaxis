@@ -856,4 +856,10 @@
   <data name="FocuserCannotHalt" xml:space="preserve">
     <value>This driver cannot stop a move, so the focuser moves in small steps and stops after one of them.</value>
   </data>
+  <data name="SpokenUnexpected" xml:space="preserve">
+    <value>The star did not respond as expected. If you turned the screw as shown, calibrate the screws again.</value>
+  </data>
+  <data name="RecordingUnreadable" xml:space="preserve">
+    <value>The recording holds no frames that can be read.</value>
+  </data>
 </root>

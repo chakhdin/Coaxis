@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Coaxis.Core.Tests" />
+    <InternalsVisibleTo Include="Coaxis.ViewModels.Tests" />
   </ItemGroup>
 
 </Project>

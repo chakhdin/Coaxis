@@ -13,6 +13,9 @@
         <Button x:Name="Defocus" Content="{local:ResourceText Key=GuidanceDefocus}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.DefocusCommand}" />
         <Button x:Name="Inside" Content="{local:ResourceText Key=GuidanceInside}" Command="{x:Bind Guidance.InsideCommand}" />
         <Button x:Name="Outside" Content="{local:ResourceText Key=GuidanceOutside}" Command="{x:Bind Guidance.OutsideCommand}" />
+        <Button x:Name="CalibrateMount" Content="{local:ResourceText Key=GuidanceCalibrateMount}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.CalibrateMountCommand}" />
+        <Button x:Name="SkipMount" Content="{local:ResourceText Key=GuidanceSkipMount}" Command="{x:Bind Guidance.SkipMountCommand}" AutomationProperties.Name="{local:ResourceText Key=GuidanceSkipMountName}" />
+        <Button x:Name="Repeat" Content="{x:Bind Guidance.RepeatLabel, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.RepeatCommand}" />
         <Button x:Name="Calibrate" Content="{x:Bind Guidance.CalibrateLabel, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.CalibrateCommand}" />
         <Button x:Name="Keep" Content="{x:Bind Guidance.KeepLabel, Mode=OneWay}" Command="{x:Bind Guidance.KeepCommand}" />
         <Button x:Name="Done" Content="{local:ResourceText Key=GuidanceDone}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.DoneCommand}" />

@@ -35,7 +35,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     public LargeDisplayViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.LatestImage), nameof(ScopeSession.LatestResult),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar),
-            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.Replay))
     {
         Guidance = new GuidanceViewModel(session);
         status = new StatusViewModel(session);
@@ -61,7 +61,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     public string? ScrewTitle => Turn is { } turn ? Texts.Format("ScrewTitle", turn.Screw.Label()) : null;
 
     /// <summary>"Tighten", "Loosen", or a few words that say why there is no turn.</summary>
-    public string Headline => Kind == LargeDisplayKind.Paused && Session.Focuser.IsBusy ? Texts.Get("LargePausedFocuser") : HeadlineFor(message);
+    public string Headline => Kind == LargeDisplayKind.Paused && Session.Focuser.IsBusy ? Texts.Get("LargePausedFocuser")
+        : Kind == LargeDisplayKind.Doubtful && Session.Guidance.CalibrationDoubt == CalibrationDoubt.Unexpected ? Texts.Get("LargeUnexpected") : HeadlineFor(message);
 
     /// <summary>"1/8 turn", or null without a turn.</summary>
     public string? Amount => Turn?.AmountText;
@@ -73,7 +74,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             ?? (Guidance.Mirror == Mirror.Primary ? Texts.Get("GuidanceTitleAdjustPrimary") : null),
         LargeDisplayKind.Turn => Guidance.Hint,
         LargeDisplayKind.Stop or LargeDisplayKind.Settling => Texts.Get("LargeDetailCheck"),
-        LargeDisplayKind.Measuring => Guidance.Hint ?? Guidance.Text ?? Texts.Get("LargeDetailWait"),
+        LargeDisplayKind.Measuring => Guidance.Hint ?? Guidance.Text,
         LargeDisplayKind.NotMeasured => StatusViewModel.WarningFor(message.Problem),
         LargeDisplayKind.NoPicture => Session.StatusMessage ?? status.WaitingText,
         LargeDisplayKind.Failed => Guidance.Text,
@@ -167,10 +168,12 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         isGuiding = panel switch
         {
             GuidancePanel.Calibrating or GuidancePanel.Instructions => true,
-            // Whether the camera has moved is asked before guidance starts, a worse reading during it.
-            GuidancePanel.Doubtful => state.CalibrationDoubt == CalibrationDoubt.GotWorse,
+            // Whether the camera has moved is asked before guidance starts, a wrong response during it.
+            GuidancePanel.Doubtful => state.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected,
             // The question about the side of focus needs the panel's longer explanation.
             GuidancePanel.Focus => isGuiding && state.FocusNeed != FocusNeed.Side,
+            // A picture or a star that is lost comes back.
+            GuidancePanel.Camera or GuidancePanel.Star => isGuiding || state is { IsCalibrated: true, CalibrationDoubt: null, FocusNeed: FocusNeed.None },
             // Centering the star, or finding it collimated already or the seeing too poor, does not start guidance.
             GuidancePanel.Paused or GuidancePanel.Collimated or GuidancePanel.SeeingTooPoor => isGuiding,
             _ => false,
@@ -200,7 +203,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             return new LargeMessage(step, LargeDisplayKind.Turn, Turn: new ScrewInstruction(screw, Session.Guidance.CalibrationStep));
         // Before the instructions, which the session keeps for a while without new measurements.
         if (!result.IsUsable) return new LargeMessage(step, LargeDisplayKind.NotMeasured,
-            StatusViewModel.Problems.FirstOrDefault(p => result.Quality.HasFlag(p), AnalysisQuality.NoStar));
+            StatusViewModel.FirstProblem(result));
         if (Session.IsCalibrationUnsteady) return new LargeMessage(step, LargeDisplayKind.NotMeasured, AnalysisQuality.PoorFit);
         if (Session.Guidance.Instructions.Count > 0) return new LargeMessage(step, LargeDisplayKind.Turn);
         bool isMeasured = step.Phase is null && Session.Estimate is { SampleCount: >= ScopeSession.InstructionSamples } e && e.Mode == step.Mode;

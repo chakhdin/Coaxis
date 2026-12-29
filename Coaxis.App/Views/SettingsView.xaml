@@ -55,8 +55,10 @@
 
             <TextBlock Text="{local:ResourceText Key=SettingsRecording}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
             <StackPanel Style="{StaticResource Card}">
-                <CheckBox Content="{local:ResourceText Key=SettingsRecordFrames}" IsChecked="{x:Bind Settings.IsRecording, Mode=TwoWay}" />
+                <CheckBox Content="{local:ResourceText Key=SettingsRecordFrames}" IsChecked="{x:Bind Settings.IsRecording, Mode=TwoWay}" IsEnabled="{x:Bind Settings.CanRecord, Mode=OneWay}" />
                 <TextBlock local:Show.Text="{x:Bind Settings.Saved, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                <Button Content="{local:ResourceText Key=SettingsReplayAsk}" Style="{StaticResource WideButton}" Click="OnReplay" />
+                <Button Content="{local:ResourceText Key=SettingsStopReplay}" Style="{StaticResource WideButton}" Command="{x:Bind Settings.StopReplayCommand}" />
                 <Button Content="{local:ResourceText Key=SettingsOpenRecordingsFolder}" Style="{StaticResource WideButton}" Click="OnOpenRecordings" />
             </StackPanel>
             <TextBlock Text="{x:Bind Settings.RecordingText}" Style="{StaticResource SectionNote}" />

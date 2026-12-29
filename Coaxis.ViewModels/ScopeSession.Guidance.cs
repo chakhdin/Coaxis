@@ -140,6 +140,17 @@ public sealed partial class ScopeSession
         RecenterForScrewStep(); // a turn moves the star
     }
 
+    /// <summary>Repeats the turn that made no measurable change in the wizard; ignored when there is none.</summary>
+    public void RepeatScrewTurn()
+    {
+        services.Ui.VerifyAccess();
+        if (calibrator is not { UnfeltScrew: not null } wizard) return;
+        wizard.RepeatTurn();
+        ResetEstimate();
+        RefreshGuidance();
+        RecenterForScrewStep(); // measure with the star centred
+    }
+
     /// <summary>Leaves the wizard without changing the calibration.</summary>
     public void CancelScrewCalibration()
     {
@@ -235,9 +246,10 @@ public sealed partial class ScopeSession
         foreach (ScrewCalibration c in profileStore.Active.Calibrations) calibrations[(c.Mirror, c.Mode)] = c; // the last of a mirror and mode wins
     }
 
-    /// <summary>Saves the screw calibrations in the active profile.</summary>
+    /// <summary>Saves the screw calibrations in the active profile, unless they come from a recording.</summary>
     private void PersistCalibrations()
     {
+        if (IsReplaying) return;
         ScrewCalibration[] values = calibrations.Values.OrderBy(c => c.Mirror).ThenBy(c => c.Mode).ToArray();
         UpdateActiveProfile(p => p with { Calibrations = values });
     }
@@ -263,7 +275,7 @@ public sealed partial class ScopeSession
         if (calibrator is { Phase.IsMeasuring: true } wizard
             && Estimate is { SampleCount: >= CalibrationSamples, Confidence: >= CalibrationConfidence } e)
         {
-            wizard.Record(GuidanceSolver.ErrorVector(e));
+            wizard.Record(GuidanceSolver.ErrorVector(e), Uncertainty ?? Seeing?.Scatter ?? 0);
             ResetEstimate();
             if (wizard.Result is { } result)
             {
@@ -278,8 +290,8 @@ public sealed partial class ScopeSession
         if (calibrator is null)
         {
             if (detector.Update(Estimate, Uncertainty, Elapsed, measured)) services.Feedback.Collimated(SoundCues);
-            calibrationMonitor.Observe(Estimate, measured, ActiveScrewCalibration is not null, detector.IsCollimated,
-                services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0);
+            calibrationMonitor.Observe(Estimate, measured, ActiveScrewCalibration, detector.IsCollimated,
+                services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0, Uncertainty);
         }
         LogHistory();
         RefreshGuidance();
@@ -305,6 +317,7 @@ public sealed partial class ScopeSession
             Guidance = g with
             {
                 CalibrationPhase = calibrator.Phase,
+                UnfeltScrew = calibrator.UnfeltScrew,
                 MeasurementProgress = Math.Min(1, (double)(Estimate?.SampleCount ?? 0) / CalibrationSamples),
             };
             return;

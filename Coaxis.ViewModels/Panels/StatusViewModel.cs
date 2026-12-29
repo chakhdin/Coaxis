@@ -28,7 +28,7 @@ public sealed class StatusViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.Estimate), nameof(ScopeSession.LatestResult), nameof(ScopeSession.AnalysisMode),
             nameof(ScopeSession.FramesPerSecond), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.RecordedFrames),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.Guidance), nameof(ScopeSession.Focus),
-            nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser)) =>
+            nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser), nameof(ScopeSession.Replay)) =>
         ResetFocusCommand = Command(session.ResetFocus);
 
     /// <summary>True when there is a measurement for the mode on screen; otherwise <see cref="WaitingText"/> is shown.</summary>
@@ -82,10 +82,10 @@ public sealed class StatusViewModel : PanelViewModel
     public string? Message => Session.StatusMessage;
 
     /// <summary>
-    /// What the mount or the focuser is doing or what is wrong with it, or that the star is simulated; null when there is a
+    /// What the mount or the focuser is doing or what is wrong with it, or that the star is recorded or simulated; null when there is a
     /// message or nothing to say.
     /// </summary>
-    public string? Note => Message is not null ? null
+    public string? Note => Message is not null ? null : Session.Replay is { } name ? Texts.Format("StatusReplay", name)
         : NoteFor(Session.Mount, false) ?? FocuserViewModel.NoteFor(Session.Focuser) ?? NoteFor(Session.Mount, Session.UsesSimulatedStar);
 
     /// <summary>What is wrong with the picture.</summary>
@@ -145,6 +145,11 @@ public sealed class StatusViewModel : PanelViewModel
     /// <param name="quality">The flags.</param>
     /// <returns>One line per problem.</returns>
     private static IEnumerable<string> WarningsFor(AnalysisQuality quality) => Problems.Where(p => quality.HasFlag(p)).Select(WarningFor);
+
+    /// <summary>The problem to name when there is room for one.</summary>
+    /// <param name="result">An analysis that is not usable.</param>
+    /// <returns>One of <see cref="Problems"/>.</returns>
+    internal static AnalysisQuality FirstProblem(AnalysisResult result) => Problems.FirstOrDefault(p => result.Quality.HasFlag(p), AnalysisQuality.NoStar);
 
     /// <summary>Explains one problem.</summary>
     /// <param name="problem">One of <see cref="Problems"/>.</param>

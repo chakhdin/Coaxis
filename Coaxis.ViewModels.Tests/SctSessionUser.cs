@@ -1,0 +1,264 @@
+// Coaxis.ViewModels.Tests/SctSessionUser.cs
+// Purpose:
+//   A user at a simulated telescope who knows nothing but what the app says.
+// Copyright (c) 2026 chakhdin
+// SPDX-License-Identifier: MIT
+
+using Coaxis.Core;
+using Coaxis.ViewModels;
+using Coaxis.ViewModels.Panels;
+using static Coaxis.ViewModels.Tests.UiThread;
+
+namespace Coaxis.ViewModels.Tests;
+
+/// <summary>
+/// A telescope with a simulated star, and a user who follows the panels and the large display. The app sees it as a real
+/// camera; the user turns the screws by hand, not quite as far as told, and every turn moves the star.
+/// </summary>
+internal sealed class SctSessionUser : IDisposable
+{
+    /// <summary>Frames between two turns of the user: 4 seconds, to find the next screw.</summary>
+    private const int FramesPerTurn = 40;
+
+    /// <summary>Frames after which a session counts as endless: 10 minutes.</summary>
+    private const int FrameLimit = 6000;
+
+    /// <summary>Runs a test with a fixture on the UI thread, where nobody has named the side of focus.</summary>
+    /// <param name="body">The test.</param>
+    /// <returns>The running test.</returns>
+    public static Task Run(Func<SessionFixture, Task> body) => PanelTests.Run(f =>
+    {
+        f.Side = null;
+        return body(f);
+    });
+
+    /// <summary>A star seen through seeing and noise.</summary>
+    /// <param name="x">The shadow's offset, pixels of a ring with a radius of 70.</param>
+    /// <param name="y">The vertical offset.</param>
+    /// <param name="angle">How the camera is turned, degrees: the screws move the shadow in directions turned by this.</param>
+    /// <returns>The star.</returns>
+    public static SyntheticFrameSource StarWith(double x, double y, double angle = 0) => new(new SyntheticFrameSource.SceneSettings
+    {
+        Width = 400, Height = 320, ShadowOffset = new Point2(x, y),
+        ScrewResponses = SyntheticFrameSource.SceneSettings.DefaultScrewResponses.ToDictionary(r => r.Key, r => Rotated(r.Value, angle)),
+    });
+
+    /// <summary>Turns a vector.</summary>
+    /// <param name="v">The vector.</param>
+    /// <param name="degrees">By how much.</param>
+    /// <returns>The turned vector.</returns>
+    public static Point2 Rotated(Point2 v, double degrees)
+    {
+        double a = degrees * Math.PI / 180;
+        return new Point2(v.X * Math.Cos(a) - v.Y * Math.Sin(a), v.X * Math.Sin(a) + v.Y * Math.Cos(a));
+    }
+
+    /// <summary>
+    /// From an empty profile, without a camera at first, with the star out of sight and near focus: following the app leads to
+    /// "collimated", and the telescope is. The history has the pictures before and after.
+    /// </summary>
+    /// <param name="x">The shadow's offset at the start, pixels.</param>
+    /// <param name="y">The vertical offset.</param>
+    /// <param name="angle">How the camera is turned, degrees.</param>
+    /// <param name="hasMount">Whether there is a mount.</param>
+    /// <param name="hasFocuser">Whether there is a motor focuser.</param>
+    public static Task Collimates(double x, double y, double angle, bool hasMount, bool hasFocuser) => Run(async f =>
+    {
+        SyntheticFrameSource star = StarWith(x, y, angle);
+        star.SetScene(star.Scene with { StarOffset = new Point2(700, 100), Defocus = -0.15 });
+        using var user = new SctSessionUser(f, star);
+        f.Camera.StartError = new CameraMissingException("No camera found.");
+        await user.Open(hasMount, hasFocuser);
+        await WaitFor(() => user.Session.StatusMessage is not null, "the missing camera");
+        Assert.Equal(GuidancePanel.Camera, user.Panel.Panel);
+        f.Camera.StartError = null; // it is plugged in
+        await WaitFor(() =>
+        {
+            f.Time.Advance(TimeSpan.FromSeconds(1));
+            return user.Session.CameraCapabilities is not null;
+        }, "the camera");
+
+        await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
+        Assert.True(star.Scene.ShadowOffset.Length / star.Scene.OuterRadius < 0.015, $"left with {star.Scene.ShadowOffset}");
+        Assert.Contains("collimated with sound", f.Feedback);
+        Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);
+        GuidancePanel[] steps = user.Seen.Where(p => p is not (GuidancePanel.Paused or GuidancePanel.Star)).Distinct().ToArray();
+        Assert.Equal(new[] { GuidancePanel.Focus, GuidancePanel.MountCalibration, GuidancePanel.Uncalibrated, GuidancePanel.Calibrating, GuidancePanel.Instructions, GuidancePanel.Collimated }
+            .Where(p => hasMount || p != GuidancePanel.MountCalibration), steps);
+        Assert.True(user.Seen.Contains(GuidancePanel.Star), string.Join(", ", user.Seen));
+        if (hasMount) Assert.Equal(0, user.Recentered);
+        Assert.True(star.Scene.StarOffset.Length < 80, $"the star is at {star.Scene.StarOffset}");
+
+        await user.Session.FlushAsync();
+        SessionLogEntry entry = Assert.Single(await user.Session.HistoryAsync(user.Session.ActiveProfileId));
+        Assert.True(entry is { HasBeforePicture: true, HasAfterPicture: true });
+        Assert.True(entry.After!.Error < entry.After.Uncertainty);
+        user.Session.Stop();
+    });
+
+    /// <summary>How far a turn moves the star, compared with the shadow.</summary>
+    private const double StarShift = 5;
+
+    /// <summary>The fixture.</summary>
+    private readonly SessionFixture f;
+
+    /// <summary>How exactly the user turns.</summary>
+    private readonly SplitMix64 hand = new(5);
+
+    /// <summary>The turns made since the last screw calibration, for turning back.</summary>
+    private readonly Stack<(ScrewID Screw, double Turns)> made = new();
+
+    /// <summary>Frames until the user makes the next turn.</summary>
+    private int rest;
+
+    /// <summary>Creates a user at a telescope.</summary>
+    /// <param name="f">The fixture.</param>
+    /// <param name="star">The star.</param>
+    public SctSessionUser(SessionFixture f, SyntheticFrameSource star)
+    {
+        this.f = f;
+        Star = star;
+        f.Camera.Capabilities = star.Capabilities;
+    }
+
+    /// <summary>The star.</summary>
+    public SyntheticFrameSource Star { get; }
+
+    /// <summary>The session.</summary>
+    public ScopeSession Session { get; private set; } = null!;
+
+    /// <summary>The guidance panel.</summary>
+    public GuidanceViewModel Panel { get; private set; } = null!;
+
+    /// <summary>The large display.</summary>
+    public LargeDisplayViewModel Display { get; private set; } = null!;
+
+    /// <summary>The panels seen, each time another one came.</summary>
+    public List<GuidancePanel> Seen { get; } = new();
+
+    /// <summary>The turns made for an instruction.</summary>
+    public int Turns { get; private set; }
+
+    /// <summary>How often the user brought the star back by hand during guidance.</summary>
+    public int Recentered { get; private set; }
+
+    /// <summary>The frames sent.</summary>
+    public int Frames { get; private set; }
+
+    /// <summary>Opens the app.</summary>
+    /// <param name="hasMount">Whether a mount is connected.</param>
+    /// <param name="hasFocuser">Whether a motor focuser is connected.</param>
+    /// <returns>A task that completes when the devices are connected.</returns>
+    public async Task Open(bool hasMount = false, bool hasFocuser = false)
+    {
+        f.Mount = () => new SimulatedMount(delta =>
+        {
+            Star.MoveStar(delta);
+            return Task.CompletedTask;
+        }, clock: f.MountClock);
+        f.Focuser = () => new SimulatedFocuser(Star, f.MountClock);
+        Session = await f.CreateAsync();
+        Session.SetObservingMode(ObservingMode.Night);
+        Panel = new GuidanceViewModel(Session);
+        Display = new LargeDisplayViewModel(Session);
+        Session.Activate();
+        if (hasMount)
+        {
+            Session.ChooseMount(SessionFixture.SomeMount);
+            Session.ConnectMount();
+            await WaitFor(() => Session.Mount.Connection.IsConnected, "the mount");
+        }
+        if (!hasFocuser) return;
+        Session.ChooseFocuser(SessionFixture.SomeFocuser);
+        Session.ConnectFocuser();
+        await WaitFor(() => Session.Focuser.IsConnected, "the focuser");
+    }
+
+    /// <summary>Lets a frame pass, 0.1 seconds.</summary>
+    /// <returns>A task that completes when the app has handled it.</returns>
+    public async Task Frame()
+    {
+        f.Time.Advance(TimeSpan.FromSeconds(0.1));
+        await Star.ApplyAsync(f.Camera.Applied!);
+        await f.FeedOne(Session, Star.RenderFrame()!.Value.Frame.Image);
+        Frames++;
+        if (rest > 0) rest--;
+        if (Seen.Count == 0 || Seen[^1] != Panel.Panel) Seen.Add(Panel.Panel);
+    }
+
+    /// <summary>Does what the app says until a condition holds.</summary>
+    /// <param name="until">The condition.</param>
+    /// <returns>A task that fails when that takes too long.</returns>
+    public async Task Follow(Func<bool> until)
+    {
+        while (!until())
+        {
+            Assert.True(Frames < FrameLimit, $"endless after {Turns} turns, last: {Panel.Title}, {Display.Headline} {Display.Amount}");
+            Assert.False(string.IsNullOrEmpty(Panel.Title));
+            Assert.True(Panel.Hint is not null || Panel.Text is not null, $"{Panel.Title}: nothing to do or to wait for");
+            Act();
+            await Frame();
+        }
+    }
+
+    /// <summary>Does the next thing that the app asks for, if anything.</summary>
+    private void Act()
+    {
+        Point2 off = Star.Scene.StarOffset;
+        if (Panel.Panel == GuidancePanel.Star || (off.Length > 60 && Session.LatestResult is not null && !Session.Mount.IsCalibrated && Session.Mount.Activity.Kind == MountActivityKind.Idle))
+        {
+            Star.MoveStar(off * -0.9);
+            if (Panel.Panel == GuidancePanel.Instructions) Recentered++;
+        }
+        bool hasNoShadow = Session.LatestResult is { } result && result.Quality.HasFlag(AnalysisQuality.NoShadow);
+        if (hasNoShadow && Star.Scene.Defocus is < 0 and > -1 && Panel.Hint?.Contains("Defocus further", StringComparison.Ordinal) == true)
+            Star.SetDefocus(Star.Scene.Defocus - 0.05);
+        switch (Panel.Panel)
+        {
+            case GuidancePanel.Focus when Panel.DefocusCommand.CanExecute(null): Panel.DefocusCommand.Execute(null); break;
+            case GuidancePanel.Focus when Panel.InsideCommand.CanExecute(null):
+                (Star.Scene.Defocus < 0 ? Panel.InsideCommand : Panel.OutsideCommand).Execute(null);
+                break;
+            case GuidancePanel.Focus when Panel.Title == "Too close to focus": Star.SetDefocus(Star.Scene.Defocus - 0.05); break; // the ring grows inside focus
+            case GuidancePanel.MountCalibration when Panel.CalibrateMountCommand.CanExecute(null): Panel.CalibrateMountCommand.Execute(null); break;
+            case GuidancePanel.Uncalibrated: Panel.CalibrateCommand.Execute(null); break;
+            case GuidancePanel.Doubtful when Panel.KeepLabel == "It Hasn't Moved": Panel.KeepCommand.Execute(null); break;
+            case GuidancePanel.Doubtful when hasNoShadow && made.TryPop(out var last): // "turn the last screw back"
+                Assert.Contains("turn the last screw back", Panel.Hint, StringComparison.Ordinal);
+                Turn(last.Screw, -last.Turns);
+                break;
+            case GuidancePanel.Doubtful: Panel.CalibrateCommand.Execute(null); break;
+            case GuidancePanel.Calibrating when Panel.RepeatCommand.CanExecute(null): Panel.RepeatCommand.Execute(null); break;
+            case GuidancePanel.Calibrating when Panel.HasFailed: Panel.CalibrateCommand.Execute(null); break;
+            case GuidancePanel.Calibrating when Panel.DoneCommand.CanExecute(null):
+                Turn(Panel.Screw!.Value, Session.Guidance.CalibrationStep);
+                Panel.DoneCommand.Execute(null);
+                break;
+            case GuidancePanel.Instructions when rest == 0 && Display is { Kind: LargeDisplayKind.Turn, Turn: { } turn }:
+                double amount = Math.Abs(turn.Turns) < GuidanceSolver.TinyTurn ? Math.CopySign(1.0 / 64, turn.Turns) // "a tiny amount"
+                    : Math.Abs(turn.Turns) > 0.5 ? turn.Turns / 2 : turn.Turns; // "do about half"
+                Turn(turn.Screw, amount);
+                made.Push((turn.Screw, amount));
+                Turns++;
+                rest = FramesPerTurn;
+                break;
+        }
+    }
+
+    /// <summary>Turns a screw about as far as told.</summary>
+    /// <param name="screw">The screw.</param>
+    /// <param name="turns">How far.</param>
+    private void Turn(ScrewID screw, double turns)
+    {
+        double done = turns * (1 + 0.05 * Math.Clamp(hand.NextGaussian(), -2, 2));
+        Star.TurnScrew(screw, done);
+        Star.MoveStar(Star.Scene.ScrewResponses[screw] * (done * StarShift));
+    }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        Panel?.Dispose();
+        Display?.Dispose();
+    }
+}

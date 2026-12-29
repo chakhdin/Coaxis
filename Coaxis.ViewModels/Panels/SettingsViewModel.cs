@@ -43,13 +43,15 @@ public sealed class SettingsViewModel : PanelViewModel
             nameof(ScopeSession.AnalysisMode), nameof(ScopeSession.Guidance), nameof(ScopeSession.SoundCues),
             nameof(ScopeSession.RecordedFrames), nameof(ScopeSession.ImageOrientation), nameof(ScopeSession.ShowStarInset),
             nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash),
-            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide),
+            nameof(ScopeSession.Replay))
     {
         CreateProfileCommand = Command(CreateProfile, () => IsUsable(NewProfileName));
         DeleteProfileCommand = Command(() => session.DeleteProfile(session.ActiveProfileId), () => Profiles.Count > 1);
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         ClearCalibrationCommand = Command(session.ClearScrewCalibration, () => session.Guidance.IsCalibrated);
         RotateCommand = Command(session.RotateImage);
+        StopReplayCommand = Command(session.StopReplay, () => session.Replay is not null);
     }
 
     /// <summary>The telescopes.</summary>
@@ -118,6 +120,9 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>"12 of 600 frames", or null when not recording.</summary>
     public string? Saved => Session.RecordedFrames is { } n ? Texts.Format("SettingsSavedFrames", n, FrameRecorder.MaxFrames) : null;
 
+    /// <summary>Whether frames can be recorded: not while a recording is played back.</summary>
+    public bool CanRecord => Session.Replay is null;
+
     /// <summary>Explains recording.</summary>
     public string RecordingText => Texts.Format("SettingsNoteRecording", Session.RecordingsDirectory);
 
@@ -169,6 +174,17 @@ public sealed class SettingsViewModel : PanelViewModel
 
     /// <summary>Turns the picture a further 90 degrees.</summary>
     public IRelayCommand RotateCommand { get; }
+
+    /// <summary>Ends the replay.</summary>
+    public IRelayCommand StopReplayCommand { get; }
+
+    /// <summary>Lists the recordings that can be played back.</summary>
+    /// <returns>Their names, newest first. The task never faults.</returns>
+    public Task<IReadOnlyList<string>> RecordingsAsync() => Session.RecordingsAsync();
+
+    /// <summary>Plays a recording back.</summary>
+    /// <param name="name">One of <see cref="RecordingsAsync"/>.</param>
+    public void Replay(string name) => Session.StartReplay(name);
 
     /// <summary>
     /// Changes what is known about the telescope in use. Asks first when its type changes and it has screw calibrations.

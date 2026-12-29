@@ -428,6 +428,12 @@ public sealed class ScrewCalibrator
     /// <summary>Responses learned so far, per screw (change of the error vector per full turn).</summary>
     private Dictionary<ScrewID, Point2> responses = new();
 
+    /// <summary>
+    /// How many times its uncertainty a change must be to count as real. The change is the difference of two measurements,
+    /// each off by up to its uncertainty, so chance alone gives up to 1.4 times that.
+    /// </summary>
+    private const double ChangeFactor = 1.5;
+
     /// <summary>Starts a calibration at the baseline measurement for screw A.</summary>
     /// <param name="mode">The analysis mode to calibrate.</param>
     /// <param name="mirror">The mirror whose screws are calibrated.</param>
@@ -460,6 +466,9 @@ public sealed class ScrewCalibrator
     /// <summary>Where the wizard is.</summary>
     public CalibrationPhase Phase { get; private set; }
 
+    /// <summary>The screw whose turn made no measurable change, so that the calibration failed; null otherwise.</summary>
+    public ScrewID? UnfeltScrew { get; private set; }
+
     /// <summary>
     /// The calibration, once all three screws are measured; null until then. Like Swift, it is kept if a
     /// later (stray) measurement fails the phase.
@@ -473,11 +482,12 @@ public sealed class ScrewCalibrator
 
     /// <summary>
     /// Records a stable measurement of the error vector. Ignored unless measuring. A response smaller than
-    /// <see cref="MinimumChange"/> (or NaN) fails the calibration. Like Swift, the phase stays at the
+    /// <see cref="MinimumChange"/>, hidden by the uncertainty, or NaN fails the calibration; <see cref="RepeatTurn"/> goes on from there. Like Swift, the phase stays at the
     /// response of C after success, so a further measurement is recorded again.
     /// </summary>
     /// <param name="v">The measured error vector.</param>
-    public void Record(Point2 v)
+    /// <param name="uncertainty">Its uncertainty in the current seeing; 0 when it is not known.</param>
+    public void Record(Point2 v, double uncertainty = 0)
     {
         switch (Phase.Kind)
         {
@@ -489,8 +499,9 @@ public sealed class ScrewCalibrator
                 var s = Phase.Screw!.Value;
                 if (current is not { } before) return;
                 var delta = v - before;
-                if (!(delta.Length >= MinimumChange))
+                if (!(delta.Length >= Math.Max(MinimumChange, ChangeFactor * uncertainty)))
                 {
+                    UnfeltScrew = s;
                     Phase = CalibrationPhase.Failed(Texts.Format("ScrewNoChange", s.Label()));
                     return;
                 }
@@ -506,6 +517,17 @@ public sealed class ScrewCalibrator
     public void ConfirmTurn()
     {
         if (Phase.Kind == CalibrationPhaseKind.AwaitingTurn) Phase = CalibrationPhase.MeasuringResponse(Phase.Screw!.Value);
+    }
+
+    /// <summary>
+    /// Goes back to the screw whose turn made no measurable change. Its pattern is measured afresh, because the screw may
+    /// have been turned since; the screws before it keep their responses. Ignored without <see cref="UnfeltScrew"/>.
+    /// </summary>
+    public void RepeatTurn()
+    {
+        if (UnfeltScrew is not { } screw) return;
+        UnfeltScrew = null;
+        Phase = CalibrationPhase.MeasuringBaseline(screw);
     }
 
     /// <summary>An independent copy, the equivalent of copying the Swift struct.</summary>
@@ -747,6 +769,10 @@ public sealed record GuidanceState
     /// <summary>Present while the calibration wizard runs; null otherwise (omitted from JSON).</summary>
     public CalibrationPhase? CalibrationPhase { get; init; }
 
+    /// <summary>The screw whose turn made no measurable change and can be repeated; null otherwise (omitted from JSON).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ScrewID? UnfeltScrew { get; init; }
+
     /// <summary>Turn size used by the calibration wizard, turns. Default 1/8.</summary>
     [JsonRequired]
     public double CalibrationStep { get; init; } = 1.0 / 8;
@@ -784,7 +810,7 @@ public sealed record GuidanceState
     /// <param name="other">The other state.</param>
     /// <returns>True when every field is equal.</returns>
     public bool Equals(GuidanceState? other) =>
-        other is not null && Mode == other.Mode && Mirror == other.Mirror && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase)
+        other is not null && Mode == other.Mode && Mirror == other.Mirror && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase) && UnfeltScrew == other.UnfeltScrew
         && CalibrationStep.Equals(other.CalibrationStep) && MeasurementProgress.Equals(other.MeasurementProgress)
         && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt
         && IsSeeingTooPoor == other.IsSeeingTooPoor && IsPaused == other.IsPaused && FocusNeed == other.FocusNeed;

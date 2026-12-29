@@ -26,6 +26,7 @@ public static class HelpContent
             Texts.Get("HelpGettingStartedSide"),
             Texts.Get("HelpGettingStarted5"),
             Texts.Get("HelpGettingStarted6"),
+            Texts.Get("HelpGettingStartedNext"),
             Texts.Get("HelpGettingStartedAscom"),
             Texts.Get("HelpGettingStartedAscom2"),
             Texts.Get("HelpGettingStartedFocuser"),
@@ -41,11 +42,13 @@ public static class HelpContent
         {
             Texts.Get("HelpCalibratingTheScrews1"),
             Texts.Get("HelpCalibratingTheScrews2"),
+            Texts.Get("HelpCalibratingTheScrewsRepeat"),
             Texts.Get("HelpCalibratingTheScrewsOrder"),
             Texts.Get("HelpCalibratingTheScrewsSide"),
             Texts.Get("HelpCalibratingTheScrews3"),
             Texts.Get("HelpCalibratingTheScrews4"),
             Texts.Get("HelpCalibratingTheScrews5"),
+            Texts.Get("HelpCalibratingTheScrewsUnexpected"),
         }),
         new(Texts.Get("HelpTelescopeProfiles"), new[]
         {
@@ -105,6 +108,7 @@ public static class HelpContent
         {
             Texts.Get("HelpRecordingFrames1"),
             Texts.Get("HelpRecordingFrames2"),
+            Texts.Get("HelpRecordingFramesReplay"),
         }),
     };
 }

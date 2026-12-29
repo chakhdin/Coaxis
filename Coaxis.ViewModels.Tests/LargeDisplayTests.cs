@@ -428,6 +428,20 @@ public class LargeDisplayTests
         Assert.Equal("1/8 turn", display.Update(Turns(), new[] { Turn(ScrewID.A, 2) }, 1.4).Turn!.Value.AmountText);
     }
 
+    /// <summary>A finished turn leaves the display, also while noise shows and hides a tiny rest.</summary>
+    [Fact]
+    public void AFinishedTurnDoesNotStay()
+    {
+        var display = new SteadyDisplay();
+        display.Update(Turns(), new[] { Turn(ScrewID.A, 8) }, 0);
+        var settling = new LargeMessage(Step, LargeDisplayKind.Settling);
+        for (int i = 1; i <= 12; i++)
+        {
+            LargeMessage shown = i % 2 == 0 ? display.Update(settling, Array.Empty<ScrewInstruction>(), i * 0.1) : display.Update(Turns(), new[] { Turn(ScrewID.A, 0.3) }, i * 0.1);
+            Assert.Equal(i <= 10, shown.Turn == Turn(ScrewID.A, 8));
+        }
+    }
+
     /// <summary>When two ways to correct are equally good, the display does not swing between them.</summary>
     [Fact]
     public void EqualCorrectionsDoNotSwing()

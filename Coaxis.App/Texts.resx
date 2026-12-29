@@ -524,4 +524,31 @@
   <data name="FocuserDisconnect" xml:space="preserve">
     <value>Disconnect</value>
   </data>
+  <data name="GuidanceCalibrateMount" xml:space="preserve">
+    <value>Calibrate Mount</value>
+  </data>
+  <data name="GuidanceSkipMount" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="GuidanceSkipMountName" xml:space="preserve">
+    <value>Skip the mount calibration</value>
+  </data>
+  <data name="SettingsReplayAsk" xml:space="preserve">
+    <value>Replay a Recording…</value>
+  </data>
+  <data name="SettingsReplay" xml:space="preserve">
+    <value>Replay a Recording</value>
+  </data>
+  <data name="SettingsReplayStart" xml:space="preserve">
+    <value>Replay</value>
+  </data>
+  <data name="SettingsStopReplay" xml:space="preserve">
+    <value>Stop Replay</value>
+  </data>
+  <data name="SettingsNoRecordings" xml:space="preserve">
+    <value>There are no recordings yet. Turn on Record Frames to make one.</value>
+  </data>
+  <data name="SettingsNoteReplay" xml:space="preserve">
+    <value>The recording takes the place of the live star until you tap Stop Replay. The mount and the focuser are disconnected.</value>
+  </data>
 </root>

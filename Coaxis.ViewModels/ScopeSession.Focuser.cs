@@ -55,8 +55,8 @@ public sealed partial class ScopeSession
     /// <summary>True when the focuser may be changed: none is connected or being connected, and ASCOM's dialog is not open.</summary>
     public bool CanChooseFocuser => !IsPickingDevice && Focuser.Connection is FocuserConnection.Disconnected or FocuserConnection.Failed;
 
-    /// <summary>True when there is a focuser to connect to and none is connected.</summary>
-    public bool CanConnectFocuser => CanChooseFocuser && (UsesSimulatedStar || FocuserChoice is not null);
+    /// <summary>True when there is a focuser to connect to and none is connected; not during a replay.</summary>
+    public bool CanConnectFocuser => !IsReplaying && CanChooseFocuser && (UsesSimulatedStar || FocuserChoice is not null);
 
     /// <summary>
     /// True when the user may move the focuser: not while it is busy, nor during the screw calibration, whose measurements
@@ -67,8 +67,8 @@ public sealed partial class ScopeSession
     /// <summary>True when the app can defocus the star by itself.</summary>
     public bool CanDefocus => CanMoveFocuser && MountIsIdle && AnalysisMode == AnalysisMode.Coarse && LatestResult is not null;
 
-    /// <summary>True when the screw calibration can start: at a known side of focus, with a star of the right size that stands still.</summary>
-    public bool CanCalibrateScrews => FocusSide is not null && SizeNeed == FocusNeed.None && !Focuser.IsBusy;
+    /// <summary>True when the screw calibration can start: at a known side of focus, with a star of the right size that stands still, and not from a recording.</summary>
+    public bool CanCalibrateScrews => !IsReplaying && FocusSide is not null && SizeNeed == FocusNeed.None && !Focuser.IsBusy;
 
     /// <summary>The side of focus that the simulated star is on; null for a real one.</summary>
     internal FocusSide? SimulatedSide =>

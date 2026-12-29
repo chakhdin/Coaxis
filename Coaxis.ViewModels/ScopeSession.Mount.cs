@@ -65,6 +65,9 @@ public sealed partial class ScopeSession
     /// <summary>Backs <see cref="IsPickingDevice"/>.</summary>
     private bool isPickingDevice;
 
+    /// <summary>Whether the user goes on without calibrating the mount that is connected.</summary>
+    private bool skipsMountCalibration;
+
     /// <summary>Backs <see cref="MountLog"/>.</summary>
     private IReadOnlyList<MountLogEntry> mountLog = Array.Empty<MountLogEntry>();
 
@@ -77,8 +80,8 @@ public sealed partial class ScopeSession
     /// <summary>The mount the user picked, or null. The simulated star has its own.</summary>
     public MountChoice? MountChoice => preferences.Mount;
 
-    /// <summary>True when there is a mount to connect to and none is connected.</summary>
-    public bool CanConnectMount => (UsesSimulatedStar || MountChoice is not null) && CanChooseMount;
+    /// <summary>True when there is a mount to connect to and none is connected; not during a replay, whose star is not in the sky.</summary>
+    public bool CanConnectMount => !IsReplaying && (UsesSimulatedStar || MountChoice is not null) && CanChooseMount;
 
     /// <summary>True when the mount may be changed: none is connected or being connected, and ASCOM's dialog is not open.</summary>
     public bool CanChooseMount => !IsPickingDevice && Mount.Connection.Kind is MountConnectionKind.Disconnected or MountConnectionKind.Failed;
@@ -88,6 +91,13 @@ public sealed partial class ScopeSession
 
     /// <summary>Night sky, or an artificial star by day.</summary>
     public ObservingMode ObservingMode => preferences.ObservingMode;
+
+    /// <summary>
+    /// True when it is time to calibrate the mount, or that is being done: it is connected and could keep the star centred
+    /// while the screws are turned, but does not know how, and the user has not chosen to go on without.
+    /// </summary>
+    public bool OffersMountCalibration => Mount is { Connection.IsConnected: true, IsCalibrated: false, CanMoveAxes: true, IsTrackingLost: false }
+        && AutoRecenter && !skipsMountCalibration;
 
     /// <summary>The coordinator, for tests.</summary>
     internal MountCoordinator Coordinator => coordinator;
@@ -181,7 +191,7 @@ public sealed partial class ScopeSession
     public void ConnectMount()
     {
         services.Ui.VerifyAccess();
-        if (IsClosing || IsPickingDevice || !(UsesSimulatedStar || MountChoice is not null)) return;
+        if (IsClosing || IsReplaying || IsPickingDevice || !(UsesSimulatedStar || MountChoice is not null)) return;
         ForgetStarSyncs();
         IMountController controller = UsesSimulatedStar && source is SyntheticFrameSource star
             ? new SimulatedMount(delta =>
@@ -239,6 +249,14 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (!IsClosing) _ = coordinator.Calibrate();
+    }
+
+    /// <summary>Goes on without a mount calibration until a mount is connected again; the user recenters the star.</summary>
+    public void SkipMountCalibration()
+    {
+        services.Ui.VerifyAccess();
+        skipsMountCalibration = true;
+        OnPropertyChanged(nameof(OffersMountCalibration));
     }
 
     /// <summary>Forgets the mount calibration.</summary>
@@ -369,6 +387,7 @@ public sealed partial class ScopeSession
     {
         bool wasIdle = MountIsIdle, wasStopped = Mount.IsAutoRecenterStopped;
         if (coordinator.State.Connection.Kind == MountConnectionKind.Reconnecting && Mount.Connection.IsConnected) LoseStarSyncs();
+        if (coordinator.State.Connection.IsConnected && Mount.Connection.Kind != MountConnectionKind.Reconnecting && !Mount.Connection.IsConnected) skipsMountCalibration = false;
         Mount = coordinator.State;
         if (Mount.IsAutoRecenterStopped && !wasStopped) SaveAutoRecenter(false); // also after a restart it waits for the user
         if (wasIdle != MountIsIdle)
@@ -464,6 +483,7 @@ public sealed partial class ScopeSession
     /// <param name="frame">The frame's number.</param>
     private void ReportStar(AnalysisResult result, int frame)
     {
+        if (IsReplaying) return; // no mount may follow a recorded star
         StarFix? fix = result.StarOffsetFromFrameCenter is { } offset ? new StarFix(offset, result.ImageWidth, result.ImageHeight) : null;
         if (fix is not null)
         {

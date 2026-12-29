@@ -121,6 +121,14 @@ public sealed record RecordedFrame
         init => result = value ?? throw new ArgumentNullException(nameof(value));
     }
 
+    /// <summary>The screw calibration that the app used at the time; null, and left out of the JSON, when it used none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ScrewCalibration? ScrewCalibration { get; init; }
+
+    /// <summary>The side of focus that the star was on; null, and left out of the JSON, when it was not known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FocusSide? Side { get; init; }
+
     /// <summary>Seconds since the recording started.</summary>
     [JsonRequired]
     public double Time { get; init; }
@@ -270,13 +278,27 @@ public static class FrameRecording
             if (info is null && warnings.Count == 0) warnings.Add($"{InfoFile} is empty.");
         }
 
-        byte[] lines;
-        try { lines = File.ReadAllBytes(Path.Combine(folder, FramesFile)); }
+        try
+        {
+            foreach (RecordedFrame record in Records(folder, warnings))
+                if (LoadImage(folder, record, warnings) is { } image) frames.Add(new LoadedFrame(record, image));
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return new RecordingLoadResult(info, frames, warnings, $"{FramesFile} could not be read: {e.Message}");
         }
+        return new RecordingLoadResult(info, frames, warnings, null);
+    }
 
+    /// <summary>Reads the list of frames without their pictures.</summary>
+    /// <param name="folder">The recording folder.</param>
+    /// <param name="warnings">Receives a line for each damaged or truncated one.</param>
+    /// <returns>The records, in file order.</returns>
+    /// <exception cref="IOException">When the list cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">When it may not be read.</exception>
+    internal static IEnumerable<RecordedFrame> Records(string folder, List<string> warnings)
+    {
+        byte[] lines = File.ReadAllBytes(Path.Combine(folder, FramesFile));
         int lineNumber = 0, start = 0;
         while (start < lines.Length)
         {
@@ -295,10 +317,8 @@ public static class FrameRecording
                 continue;
             }
             if (record is null) { warnings.Add($"{FramesFile} line {lineNumber} skipped: not a frame."); continue; }
-            var image = LoadImage(folder, record, warnings);
-            if (image is not null) frames.Add(new LoadedFrame(record, image));
+            yield return record;
         }
-        return new RecordingLoadResult(info, frames, warnings, null);
     }
 
     /// <summary>Reads a frame's picture, noting why when it cannot.</summary>
@@ -306,7 +326,7 @@ public static class FrameRecording
     /// <param name="record">The frame record.</param>
     /// <param name="warnings">Receives a line when the picture is skipped.</param>
     /// <returns>The image, or null when the file name is not a plain file name, the file is missing, unreadable, too big or not a gray PNG.</returns>
-    private static LumaImage? LoadImage(string folder, RecordedFrame record, List<string> warnings)
+    internal static LumaImage? LoadImage(string folder, RecordedFrame record, List<string> warnings)
     {
         // A record may only name a file inside the folder.
         if (record.File.Length == 0 || record.File != Path.GetFileName(record.File) || record.File.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -345,8 +365,8 @@ public static class FrameRecording
 /// </summary>
 public sealed class FrameRecorder
 {
-    /// <summary>The most frames a recording holds.</summary>
-    public const int MaxFrames = 600;
+    /// <summary>The most frames a recording holds unless told otherwise: 20 minutes, enough for a whole session.</summary>
+    public const int MaxFrames = 3600;
 
     /// <summary>Recording is capped to this rate; more frames add little for tuning. Positive.</summary>
     public const double MaxFramesPerSecond = 3.0;
@@ -371,11 +391,13 @@ public sealed class FrameRecorder
     /// <param name="parent">The folder to create the recording folder in; created when missing.</param>
     /// <param name="info">The description; its start time names the folder.</param>
     /// <param name="zone">The zone for the folder name; null means the local zone.</param>
+    /// <param name="capacity">The most frames it holds.</param>
     /// <exception cref="ArgumentNullException">When <paramref name="parent"/> or <paramref name="info"/> is null.</exception>
     /// <exception cref="IOException">When the folder or files cannot be created.</exception>
     /// <exception cref="UnauthorizedAccessException">When the parent is not writable.</exception>
-    public FrameRecorder(string parent, RecordingInfo info, TimeZoneInfo? zone = null)
+    public FrameRecorder(string parent, RecordingInfo info, TimeZoneInfo? zone = null, int capacity = MaxFrames)
     {
+        Capacity = capacity;
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(info);
         string name = FrameRecording.FolderName(info.Started, zone);
@@ -395,11 +417,14 @@ public sealed class FrameRecorder
     /// <summary>The recording folder.</summary>
     public string Folder { get; }
 
-    /// <summary>How many frames have been accepted (0 to <see cref="MaxFrames"/>). Use from one thread, as Swift's session does.</summary>
+    /// <summary>How many frames have been accepted (0 to <see cref="Capacity"/>). Use from one thread, as Swift's session does.</summary>
     public int FrameCount { get; private set; }
 
-    /// <summary>True once <see cref="MaxFrames"/> frames have been accepted.</summary>
-    public bool IsFull => FrameCount >= MaxFrames;
+    /// <summary>The most frames this recording holds.</summary>
+    public int Capacity { get; }
+
+    /// <summary>True once <see cref="Capacity"/> frames have been accepted.</summary>
+    public bool IsFull => FrameCount >= Capacity;
 
     /// <summary>How many queued writes failed on disk (full disk, folder removed...); those frames are missing from the recording.</summary>
     public int FailedWrites => Volatile.Read(ref failedWrites);
@@ -410,9 +435,12 @@ public sealed class FrameRecorder
     /// <param name="mode">The analysis mode.</param>
     /// <param name="settings">The camera settings in use.</param>
     /// <param name="now">The time of the frame; null means now. Frames closer than 1 / <see cref="MaxFramesPerSecond"/> seconds are skipped.</param>
+    /// <param name="side">The side of focus that the star is on; null when unknown.</param>
+    /// <param name="calibration">The screw calibration in use; null when none is.</param>
     /// <returns>True if the frame was accepted.</returns>
     /// <exception cref="ArgumentNullException">When <paramref name="image"/>, <paramref name="result"/> or <paramref name="settings"/> is null.</exception>
-    public bool Add(LumaImage image, AnalysisResult result, AnalysisMode mode, CameraSettings settings, DateTimeOffset? now = null)
+    public bool Add(LumaImage image, AnalysisResult result, AnalysisMode mode, CameraSettings settings, DateTimeOffset? now = null,
+        FocusSide? side = null, ScrewCalibration? calibration = null)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(result);
@@ -422,7 +450,10 @@ public sealed class FrameRecorder
         if (lastFrame is { } last && (at - last).TotalSeconds < 1 / MaxFramesPerSecond) return false;
         lastFrame = at;
         FrameCount++;
-        var record = new RecordedFrame(FrameCount, (at - started).TotalSeconds, $"frame-{FrameCount:D5}.png", mode, settings, result);
+        var record = new RecordedFrame(FrameCount, (at - started).TotalSeconds, $"frame-{FrameCount:D5}.png", mode, settings, result)
+        {
+            Side = side, ScrewCalibration = calibration,
+        };
         var copy = new LumaImage(image.Width, image.Height, (byte[])image.Pixels.Clone());
         lock (queueGate) queue = queue.ContinueWith(_ => Write(copy, record), TaskScheduler.Default);
         return true;
