@@ -143,6 +143,28 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         return session;
     }
 
+    /// <summary>
+    /// From now on <see cref="Feed"/> gives the measurement of a defocused star without drawing and analysing one, for tests
+    /// that need hundreds of frames. Call it before the session is made.
+    /// </summary>
+    public void SkipPictures()
+    {
+        skipsPictures = true;
+        Analyze = (image, _, mode) =>
+        {
+            const double radius = 60;
+            Point2 center = new(159.5, 119.5), offset = skippedShadow;
+            return (image, new AnalysisResult(mode, AnalysisQuality.None, 320, 240, 10, 200, center, radius, 0,
+                new CoarseMeasurement(new Circle(center, radius), new Circle(center + offset, 22), offset, offset.Length / radius, offset.Angle, 0.2, 0.2), null, null));
+        };
+    }
+
+    /// <summary>Whether <see cref="SkipPictures"/> was called.</summary>
+    private bool skipsPictures;
+
+    /// <summary>The shadow's offset in the frame being sent without a picture, pixels.</summary>
+    private Point2 skippedShadow;
+
     /// <summary>Sends frames one at a time and waits until each has been handled.</summary>
     /// <param name="session">The session.</param>
     /// <param name="count">How many.</param>
@@ -156,7 +178,8 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         for (int i = 0; i < count; i++)
         {
             Time.Advance(TimeSpan.FromSeconds(interval));
-            await FeedOne(session, fine ? Fine() : Coarse(shadow, star));
+            skippedShadow = shadow; // the frame before it has been handled
+            await FeedOne(session, skipsPictures ? new LumaImage(320, 240, 12) : fine ? Fine() : Coarse(shadow, star));
         }
     }
 

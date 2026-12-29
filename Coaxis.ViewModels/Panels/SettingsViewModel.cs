@@ -24,6 +24,9 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>Explains the mount settings.</summary>
     public static string MountText => Texts.Get("SettingsNoteMount");
 
+    /// <summary>Explains when the app says "Collimated".</summary>
+    public static string CollimationText => Texts.Get("SettingsNoteCollimation");
+
     /// <summary>Explains the picture settings.</summary>
     public static string DisplayText => Texts.Get("SettingsNoteDisplay");
 
@@ -37,7 +40,7 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <param name="session">The session.</param>
     public SettingsViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Profiles), nameof(ScopeSession.ActiveProfileId), nameof(ScopeSession.ObservingMode),
-            nameof(ScopeSession.AnalysisMode), nameof(ScopeSession.Tolerance), nameof(ScopeSession.Guidance), nameof(ScopeSession.SoundCues),
+            nameof(ScopeSession.AnalysisMode), nameof(ScopeSession.Guidance), nameof(ScopeSession.SoundCues),
             nameof(ScopeSession.RecordedFrames), nameof(ScopeSession.ImageOrientation), nameof(ScopeSession.ShowStarInset),
             nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash),
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide))
@@ -87,25 +90,6 @@ public sealed class SettingsViewModel : PanelViewModel
 
     /// <summary>"Collimation (Coarse)".</summary>
     public string CollimationTitle => Texts.Format("SettingsCollimation", HistoryRow.TitleOf(Session.AnalysisMode));
-
-    /// <summary>How close counts as collimated.</summary>
-    public CollimationTolerance Tolerance
-    {
-        get => Session.Tolerance;
-        set { if (value != Session.Tolerance) Session.SetTolerance(value); }
-    }
-
-    /// <summary>Explains the tolerance.</summary>
-    public string ToleranceText
-    {
-        get
-        {
-            string limit = Display.Percent(CollimationThresholds.Threshold(Session.AnalysisMode, Tolerance));
-            return Session.AnalysisMode == AnalysisMode.Coarse
-                ? Texts.Format("SettingsToleranceCoarse", limit)
-                : Texts.Format("SettingsToleranceFine", limit);
-        }
-    }
 
     /// <summary>The calibrate button's title.</summary>
     public string CalibrateTitle => Session.Guidance.IsCalibrated ? Texts.Get("SettingsRecalibrateScrews") : Texts.Get("SettingsCalibrateScrews");

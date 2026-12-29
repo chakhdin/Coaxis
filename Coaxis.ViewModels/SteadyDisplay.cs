@@ -42,6 +42,9 @@ public enum LargeDisplayKind
     /// <summary>The scope is collimated.</summary>
     Collimated,
 
+    /// <summary>The error is too small to measure, but the seeing is too poor to call that collimated.</summary>
+    SeeingTooPoor,
+
     /// <summary>The screw calibration may no longer fit.</summary>
     Doubtful,
 
@@ -61,7 +64,7 @@ internal readonly record struct LargeDisplayStep(AnalysisMode Mode, Mirror Mirro
 /// <param name="Step">Where the guidance is.</param>
 /// <param name="Kind">What it says.</param>
 /// <param name="Problem">For <see cref="LargeDisplayKind.NotMeasured"/>: the one problem to name.</param>
-/// <param name="Turn">For <see cref="LargeDisplayKind.Turn"/>: the turn, in whole sixteenths.</param>
+/// <param name="Turn">For <see cref="LargeDisplayKind.Turn"/>: the turn, in whole sixteenths, or less than <see cref="GuidanceSolver.TinyTurn"/>.</param>
 internal sealed record LargeMessage(LargeDisplayStep Step, LargeDisplayKind Kind, AnalysisQuality Problem = AnalysisQuality.None, ScrewInstruction? Turn = null);
 
 /// <summary>
@@ -107,7 +110,7 @@ internal sealed class SteadyDisplay
     /// <returns>What to show.</returns>
     public LargeMessage Update(LargeMessage next, IReadOnlyList<ScrewInstruction> turns, double now)
     {
-        if (next.Step.Phase is not null || next.Kind == LargeDisplayKind.Collimated
+        if (next.Step.Phase is not null || next.Kind is LargeDisplayKind.Collimated or LargeDisplayKind.SeeingTooPoor
             || (Shown is { Step: var before } && (before.Mode != next.Step.Mode || before.Mirror != next.Step.Mirror))) begun = null;
         if (next.Kind == LargeDisplayKind.Turn && next.Turn is null)
             next = next with { Turn = Rounded(turns.FirstOrDefault(t => t.Screw == begun?.Screw && t.Tighten == begun?.Tighten, turns[0])) };
@@ -117,6 +120,7 @@ internal sealed class SteadyDisplay
             foreach (ScrewInstruction turn in turns)
             {
                 if (turn.Screw != current.Screw || turn.Tighten != current.Tighten) continue;
+                if (IsTiny(turn) && !IsTiny(current)) continue; // done, as far as it was named; the rest is a turn of its own
                 bool isSame = Math.Abs(turn.Turns - current.Turns) * 16 <= AmountMargin;
                 return Show(isSame ? shown : shown with { Turn = Rounded(turn) });
             }
@@ -163,11 +167,17 @@ internal sealed class SteadyDisplay
     /// <returns>True when they do.</returns>
     private static bool IsSame(LargeMessage a, LargeMessage b) => a.Kind == b.Kind && a.Problem == b.Problem;
 
-    /// <summary>A turn in whole sixteenths, at least one.</summary>
+    /// <summary>Whether a turn is too small to be named in sixteenths.</summary>
+    /// <param name="turn">The turn.</param>
+    /// <returns>True for "a tiny amount".</returns>
+    private static bool IsTiny(ScrewInstruction turn) => Math.Abs(turn.Turns) < GuidanceSolver.TinyTurn;
+
+    /// <summary>A turn in whole sixteenths, at least one; a tiny turn stays as it is.</summary>
     /// <param name="turn">The turn.</param>
     /// <returns>The rounded turn.</returns>
     private static ScrewInstruction Rounded(ScrewInstruction turn)
     {
+        if (IsTiny(turn)) return turn;
         double sixteenths = Math.Max(1, Math.Round(Math.Abs(turn.Turns) * 16, MidpointRounding.AwayFromZero));
         return turn with { Turns = Math.CopySign(sixteenths / 16, turn.Turns) };
     }

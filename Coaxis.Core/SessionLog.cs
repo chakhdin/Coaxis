@@ -16,11 +16,13 @@ public sealed record LoggedReading
     /// <param name="mode">The analysis mode.</param>
     /// <param name="error">As shown on screen: 0.095 is 9.5%.</param>
     /// <param name="seeing">The seeing at the time, or null.</param>
-    public LoggedReading(AnalysisMode mode, double error, SeeingRating? seeing)
+    /// <param name="uncertainty">The uncertainty of <paramref name="error"/>, in the same units; null when it is not known.</param>
+    public LoggedReading(AnalysisMode mode, double error, SeeingRating? seeing, double? uncertainty = null)
     {
         Mode = mode;
         Error = error;
         Seeing = seeing;
+        Uncertainty = uncertainty;
     }
 
     /// <summary>Used by the JSON reader, which then sets every property (so a missing key can be rejected, as Swift does).</summary>
@@ -37,6 +39,9 @@ public sealed record LoggedReading
 
     /// <summary>The seeing at the time, or null.</summary>
     public SeeingRating? Seeing { get; init; }
+
+    /// <summary>The uncertainty of <see cref="Error"/>, in the same units; null in entries from before it was measured.</summary>
+    public double? Uncertainty { get; init; }
 }
 
 /// <summary>
@@ -139,18 +144,12 @@ public readonly record struct SessionLogAction(SessionLogActionKind Kind, Sessio
 }
 
 /// <summary>
-/// Decides when readings become history: the first steady reading of a session is "before", the first
+/// Decides when readings become history: the first reading of a session with a known uncertainty is "before", the first
 /// reading while the scope is collimated (from then on) is "after". A class standing in for Swift's
 /// struct: use <see cref="Clone"/> where Swift would copy.
 /// </summary>
 public sealed class SessionLogger
 {
-    /// <summary>Samples an estimate needs to be steady: the same bar screw calibration uses.</summary>
-    internal const int SteadySamples = 10;
-
-    /// <summary>Confidence an estimate needs to be steady, 0 to 1.</summary>
-    internal const double SteadyConfidence = 0.35;
-
     /// <summary>The profile of the session in progress, or null.</summary>
     private Guid? profileID;
 
@@ -191,17 +190,18 @@ public sealed class SessionLogger
 
     /// <summary>Feeds one reading.</summary>
     /// <param name="estimate">The current estimate, or null.</param>
+    /// <param name="uncertainty">Its uncertainty, or null while it is not known; nothing is logged then.</param>
     /// <param name="seeing">The current seeing rating, or null.</param>
     /// <param name="isCollimated">Whether the detector calls the scope collimated.</param>
     /// <param name="canLog">Whether logging is allowed right now.</param>
     /// <param name="now">The current time.</param>
     /// <returns>The entries to save, in order: zero, one, or both began and collimated.</returns>
-    public IReadOnlyList<SessionLogAction> Observe(RollingEstimator.Estimate? estimate, SeeingRating? seeing, bool isCollimated, bool canLog, DateTimeOffset now)
+    public IReadOnlyList<SessionLogAction> Observe(RollingEstimator.Estimate? estimate, double? uncertainty, SeeingRating? seeing, bool isCollimated, bool canLog, DateTimeOffset now)
     {
         var actions = new List<SessionLogAction>();
-        if (profileID is not { } profile || !canLog || estimate is null) return actions;
-        var reading = new LoggedReading(estimate.Mode, estimate.Error, seeing);
-        if (entry is null && !finished && estimate.SampleCount >= SteadySamples && estimate.Confidence >= SteadyConfidence)
+        if (profileID is not { } profile || !canLog || estimate is null || uncertainty is null) return actions;
+        var reading = new LoggedReading(estimate.Mode, estimate.Error, seeing, uncertainty);
+        if (entry is null && !finished && estimate.SampleCount >= MeasurementUncertainty.MinimumSamples)
         {
             var began = new SessionLogEntry(Guid.NewGuid(), profile, now, reading);
             entry = began;

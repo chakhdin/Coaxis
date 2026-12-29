@@ -545,4 +545,27 @@ public class SimulatedMountTests
         Near(Math.Cos(a) * turn + Math.Cos(b) * turn, rig.Total.X);
         Near(Math.Sin(a) * turn + Math.Sin(b) * turn, rig.Total.Y);
     }
+
+    /// <summary>A stop waits for the update under way, so the star stands still once the mount says it has stopped.</summary>
+    [Fact]
+    public async Task StopAllWaitsForTheUpdateUnderWay()
+    {
+        var clock = new VirtualMountClock();
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var mount = new SimulatedMount(async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+        }, clock: clock, tickInterval: 0.005);
+        await mount.ConnectAsync(None);
+        await mount.MoveAsync(MountAxis.Azimuth, MoveDirection.Positive, 5, None);
+        clock.Advance(1);
+        await entered.Task.WaitAsync(Patience); // the background update is moving the star
+        Task<bool> stop = mount.StopAllAsync();
+        Assert.False(stop.IsCompleted);
+        release.SetResult();
+        Assert.True(await stop.WaitAsync(Patience));
+        await mount.DisconnectAsync();
+    }
 }

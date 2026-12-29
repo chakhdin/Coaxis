@@ -39,9 +39,10 @@ public class DrawingTests
     /// <summary>The shapes for a result.</summary>
     /// <param name="result">The result.</param>
     /// <param name="estimate">The smoothed measurement.</param>
+    /// <param name="within">Whether its error is too small to measure.</param>
     /// <returns>The shapes.</returns>
-    private static IReadOnlyList<OverlayShape> Shapes(AnalysisResult? result, RollingEstimator.Estimate? estimate = null) =>
-        OverlayScene.Build(result, estimate, CollimationTolerance.Standard, Layout);
+    private static IReadOnlyList<OverlayShape> Shapes(AnalysisResult? result, RollingEstimator.Estimate? estimate = null, bool within = true) =>
+        OverlayScene.Build(result, estimate, within, Layout);
 
     /// <summary>The arrow's lines: the shaft first, then the two sides of the head.</summary>
     /// <param name="shapes">All shapes.</param>
@@ -96,13 +97,14 @@ public class DrawingTests
         Assert.Equal(12, (arrow[1].To - arrow[1].From).Length, 6);
     }
 
-    /// <summary>The smoothed offset is preferred, but only in its own mode; the arrow is green within tolerance.</summary>
+    /// <summary>The smoothed offset is preferred, but only in its own mode; the arrow is green when the error is too small to measure.</summary>
     [Fact]
     public void TheArrowFollowsTheSmoothedReading()
     {
         OverlayLine shaft = Arrow(Shapes(Coarse(), Smoothed(AnalysisMode.Coarse, new Point2(0, 1), 0.001)))[0];
         Assert.Equal(32, shaft.To.Y - shaft.From.Y, 6);
         Assert.Equal(OverlayScene.Green, shaft.Color);
+        Assert.Equal(OverlayScene.Yellow, Arrow(Shapes(Coarse(), Smoothed(AnalysisMode.Coarse, new Point2(0, 1), 0.001), within: false))[0].Color);
         shaft = Arrow(Shapes(Coarse(), Smoothed(AnalysisMode.Fine, new Point2(0, 1), 0.001)))[0];
         Assert.Equal(96, shaft.To.X - shaft.From.X, 6);
         Assert.Equal(OverlayScene.Yellow, shaft.Color);

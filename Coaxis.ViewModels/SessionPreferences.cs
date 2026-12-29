@@ -42,9 +42,6 @@ public sealed record SessionPreferences
     /// <summary>The focuser the user picked, or null.</summary>
     public FocuserChoice? Focuser { get; init; }
 
-    /// <summary>How close counts as collimated.</summary>
-    public CollimationTolerance Tolerance { get; init; } = CollimationTolerance.Standard;
-
     /// <summary>Recenter the star around screw steps when the mount is calibrated.</summary>
     public bool AutoRecenter { get; init; } = true;
 

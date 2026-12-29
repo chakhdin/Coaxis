@@ -78,6 +78,9 @@ public sealed class SimulatedMount : IMountController
     /// <summary>Cancels the tick loop; null when none is running.</summary>
     private CancellationTokenSource? tickerCancel;
 
+    /// <summary>Completes when the latest background update has moved the star.</summary>
+    private Task tick = Task.CompletedTask;
+
     /// <summary>True between a successful connect and a disconnect or connection loss.</summary>
     private bool connected;
 
@@ -211,14 +214,18 @@ public sealed class SimulatedMount : IMountController
         MoveAsync(axis, MoveDirection.Positive, 0, cancellationToken);
 
     /// <inheritdoc/>
+    /// <remarks>Waits for a background update under way, so that the star stands still when this returns.</remarks>
     public async Task<bool> StopAllAsync()
     {
         await SafeSyncAsync().ConfigureAwait(false);
+        Task underWay;
         lock (gate)
         {
             ClearMotion();
             Note(Texts.Get("LogStopAll"));
+            underWay = tick;
         }
+        await underWay.ConfigureAwait(false);
         return true;
     }
 
@@ -430,7 +437,7 @@ public sealed class SimulatedMount : IMountController
             try
             {
                 await Task.Delay(delay, token).ConfigureAwait(false);
-                await SyncAsync().ConfigureAwait(false);
+                await TickAsync().ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -441,6 +448,23 @@ public sealed class SimulatedMount : IMountController
                 // A failing moveStar must not end the loop or escape the background task.
             }
         }
+    }
+
+    /// <summary>One background update: like <see cref="SyncAsync"/>, and <see cref="StopAllAsync"/> can wait for it.</summary>
+    /// <returns>A task that completes when <c>moveStar</c> has returned.</returns>
+    /// <exception cref="Exception">Whatever the <c>moveStar</c> callback throws.</exception>
+    private async Task TickAsync()
+    {
+        var moved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Point2 image;
+        lock (gate)
+        {
+            image = Integrate();
+            if (image == Point2.Zero) return;
+            tick = moved.Task;
+        }
+        try { await moveStar(image).ConfigureAwait(false); }
+        finally { moved.SetResult(); }
     }
 
     /// <summary>

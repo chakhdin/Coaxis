@@ -96,7 +96,6 @@ public class SessionGuidanceTests
         ScopeSession s = await f.StartAsync();
         await CalibrateScrews(f, s, default);
         var shadow = new Point2(10, 0);
-        s.SetTolerance(CollimationTolerance.Strict);
         s.Stop();
         s.Start();
         await WaitFor(() => f.Camera.Starts == 2 && f.Camera.IsRunning); // not the run being stopped
@@ -124,7 +123,7 @@ public class SessionGuidanceTests
         Assert.Null(s.Estimate);
     });
 
-    /// <summary>Collimated is announced once, after three steady seconds, and judged again when the tolerance changes.</summary>
+    /// <summary>Collimated is announced once, after three steady seconds.</summary>
     /// <param name="sound">Whether sounds are wanted.</param>
     [Theory]
     [InlineData(true)]
@@ -133,17 +132,75 @@ public class SessionGuidanceTests
     {
         ScopeSession s = await f.StartAsync();
         s.SetSoundCues(sound);
-        await f.Feed(s, 30);
+        await f.Feed(s, 55); // 2.6 seconds until the seeing is known, then 3 more
         Assert.False(s.Guidance.IsCollimated);
-        await f.Feed(s, 10);
+        await f.Feed(s, 5);
         Assert.True(s.Guidance.IsCollimated);
         await f.Feed(s, 40);
         Assert.Equal(new[] { sound ? "collimated with sound" : "collimated" }, f.Feedback);
-        s.SetTolerance(CollimationTolerance.Relaxed);
+    });
+
+    /// <summary>Sends stars whose shadow wobbles in the seeing.</summary>
+    /// <param name="f">The fixture.</param>
+    /// <param name="s">The session, running.</param>
+    /// <param name="random">The seeing.</param>
+    /// <param name="count">How many frames.</param>
+    /// <param name="shadow">Where the shadow is without seeing, pixels.</param>
+    /// <param name="wobble">How far the seeing moves it per axis, pixels.</param>
+    /// <returns>A task that completes when all are handled.</returns>
+    internal static async Task FeedSeeing(SessionFixture f, ScopeSession s, SplitMix64 random, int count, Point2 shadow, double wobble)
+    {
+        for (int i = 0; i < count; i++)
+            await f.Feed(s, 1, shadow + new Point2(random.NextGaussian(), random.NextGaussian()) * wobble);
+    }
+
+    /// <summary>The same small error is collimated in poor seeing; in good seeing it gives a turn, however small.</summary>
+    [Fact]
+    public Task TheSeeingDecidesAboutASmallError() => Run(async f =>
+    {
+        f.SkipPictures();
+        var shadow = new Point2(0.6, 0); // 1% of the radius: less than 1/32 turn of any screw
+        ScopeSession s = await f.StartAsync();
+        await CalibrateScrews(f, s, default);
+        await FeedSeeing(f, s, new SplitMix64(3), 90, shadow, 0.1);
         Assert.False(s.Guidance.IsCollimated);
-        Assert.Equal(CollimationTolerance.Relaxed, s.Tolerance);
-        await f.Feed(s, 40);
-        Assert.Equal(2, f.Feedback.Count);
+        Assert.False(s.IsWithinUncertainty);
+        Assert.NotEmpty(s.Guidance.Instructions);
+        await FeedSeeing(f, s, new SplitMix64(4), 110, shadow, 1.2);
+        Assert.True(s.Guidance.IsCollimated);
+        Assert.Empty(s.Guidance.Instructions);
+        Assert.InRange(s.Uncertainty!.Value, 0.012, 0.03);
+    });
+
+    /// <summary>In seeing too poor to judge there is no success and no sound; an error that is plain to see still gives instructions.</summary>
+    [Fact]
+    public Task SeeingTooPoorIsSaid() => Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await f.StartAsync();
+        await CalibrateScrews(f, s, default);
+        f.Feedback.Clear();
+        var random = new SplitMix64(9);
+        await FeedSeeing(f, s, random, 60, new Point2(20, 0), 3);
+        Assert.NotEmpty(s.Guidance.Instructions);
+        await FeedSeeing(f, s, random, 100, default, 3);
+        Assert.Equal((false, true), (s.Guidance.IsCollimated, s.Guidance.IsSeeingTooPoor));
+        Assert.False(s.IsWithinUncertainty);
+        Assert.Empty(s.Guidance.Instructions);
+        Assert.Equal(SeeingRating.Poor, s.Seeing!.Rating);
+        Assert.Empty(f.Feedback);
+    });
+
+    /// <summary>A camera with long exposures also reaches a verdict.</summary>
+    [Fact]
+    public Task SlowFramesAreEnough() => Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await f.StartAsync();
+        await f.Feed(s, 25, interval: 3);
+        Assert.False(s.Guidance.IsCollimated); // too few
+        await f.Feed(s, 5, interval: 3);
+        Assert.True(s.Guidance.IsCollimated);
     });
 
     /// <summary>Changing the mode starts every measurement over.</summary>
@@ -238,13 +295,12 @@ public class SessionGuidanceTests
     public Task PreferencesAreKept() => Run(async f =>
     {
         ScopeSession s = await f.CreateAsync();
-        Assert.Equal((true, true, CollimationTolerance.Standard), (s.SoundCues, s.AutoRecenter, s.Tolerance));
+        Assert.Equal((true, true), (s.SoundCues, s.AutoRecenter));
         s.SetSoundCues(false);
         s.SetAutoRecenter(false);
-        s.SetTolerance(CollimationTolerance.Strict);
         await s.FlushAsync();
         s = await f.CreateAsync();
-        Assert.Equal((false, false, CollimationTolerance.Strict), (s.SoundCues, s.AutoRecenter, s.Tolerance));
+        Assert.Equal((false, false), (s.SoundCues, s.AutoRecenter));
     });
 
     /// <summary>What the screws do, as a saved calibration has it: star radii per turn.</summary>

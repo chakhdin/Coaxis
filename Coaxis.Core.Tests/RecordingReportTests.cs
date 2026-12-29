@@ -33,7 +33,13 @@ public class RecordingReportTests
         Assert.Contains("gradient-png", JsonSerializer.Deserialize<List<string>>(File.ReadAllText(Path.Combine(FrameRecordingTests.FixtureDir, "index.json")))!);
     }
 
-    /// <summary>The report text, with and without the per-frame lines, equals Swift's for the same recording.</summary>
+    /// <summary>A report without the lines on the verdict: Swift judged by fixed thresholds, Coaxis judges by the uncertainty.</summary>
+    /// <param name="text">The report.</param>
+    /// <returns>The other lines.</returns>
+    private static string WithoutVerdict(string text) =>
+        string.Join("\n", text.Split('\n').Where(l => !l.Contains(" threshold ") && !l.StartsWith("  uncertainty ", StringComparison.Ordinal)));
+
+    /// <summary>The report text, with and without the per-frame lines, equals Swift's for the same recording but for the verdict.</summary>
     /// <param name="id">The case id.</param>
     [Theory]
     [MemberData(nameof(RecordingCases))]
@@ -44,11 +50,11 @@ public class RecordingReportTests
         Assert.Null(load.Error);
         Assert.Empty(load.Warnings);
         var report = RecordingReport.Make(load.Frames);
-        Assert.Equal(File.ReadAllText(Path.Combine(dir, "expected", "report.txt")), report.Text(perFrame: false));
-        Assert.Equal(File.ReadAllText(Path.Combine(dir, "expected", "report-frames.txt")), report.Text(perFrame: true));
+        Assert.Equal(WithoutVerdict(File.ReadAllText(Path.Combine(dir, "expected", "report.txt"))), WithoutVerdict(report.Text(perFrame: false)));
+        Assert.Equal(WithoutVerdict(File.ReadAllText(Path.Combine(dir, "expected", "report-frames.txt"))), WithoutVerdict(report.Text(perFrame: true)));
     }
 
-    /// <summary>The report's numbers (frame errors, percentiles, fractions, flags) match Swift's within tolerance.</summary>
+    /// <summary>The report's numbers (frame errors, percentiles, flags) match Swift's within tolerance.</summary>
     /// <param name="id">The case id.</param>
     [Theory]
     [MemberData(nameof(RecordingCases))]
@@ -89,11 +95,6 @@ public class RecordingReportTests
             var counts = e.GetProperty("qualityCounts");
             Assert.Equal(counts.EnumerateObject().Count(), s.QualityCounts.Count);
             foreach (var c in counts.EnumerateObject()) Assert.Equal(c.Value.GetInt32(), s.QualityCounts[c.Name]);
-            foreach (var t in CollimationToleranceExtensions.AllCases)
-            {
-                Assert.Equal(e.GetProperty("wouldDeclareCollimated").GetProperty(t.Id()).GetBoolean(), s.WouldDeclareCollimated[t]);
-                Near(e.GetProperty("underThreshold"), t.Id(), s.UnderThreshold.TryGetValue(t, out var u) ? u : null);
-            }
         }
     }
 
@@ -140,10 +141,10 @@ public class RecordingReportTests
     {
         var load = FrameRecording.Load(Path.Combine(FrameRecordingTests.FixtureDir, "three-frames", "folder"));
         var coarse = load.Frames.Where(f => f.Record.AnalysisMode == AnalysisMode.Coarse).ToList();
-        var many = Enumerable.Range(0, 20).Select(i => new LoadedFrame(coarse[0].Record with { Index = i + 1, Time = i / 3.0 }, coarse[0].Image)).ToList();
+        var many = Enumerable.Range(0, 40).Select(i => new LoadedFrame(coarse[0].Record with { Index = i + 1, Time = i / 3.0 }, coarse[0].Image)).ToList();
         var s = RecordingReport.Make(many).Summaries[0];
-        Assert.All(s.WouldDeclareCollimated.Values, v => Assert.False(v));
-        Assert.Equal(0, s.UnderThreshold[CollimationTolerance.Relaxed]);
+        Assert.NotNull(s.Uncertainty);
+        Assert.False(s.WouldDeclareCollimated || s.WouldBlameSeeing);
         Assert.NotNull(s.Spread);
     }
 
@@ -175,11 +176,11 @@ public class RecordingReportTests
         var s = report.Summaries.Single();
         Assert.Equal(0, s.Usable);
         Assert.Null(s.Median);
-        Assert.Empty(s.UnderThreshold);
+        Assert.Null(s.Uncertainty);
         Assert.True(s.QualityCounts.ContainsKey("no star"));
         var text = report.Text(perFrame: true);
         Assert.Contains("median \u2013, 10\u201390% \u2013\u2013\u2013, seeing spread \u2013", text);
-        Assert.Contains("\u2013 of frames under, would not show Collimated", text);
+        Assert.Contains("uncertainty \u2013: would not show Collimated", text);
         Assert.DoesNotContain("largest difference", text);
     }
 }

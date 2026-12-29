@@ -187,13 +187,15 @@ public class SessionProfileTests
     public Task SessionsAreRecorded() => Run(async f =>
     {
         ScopeSession s = await f.StartAsync();
-        await f.Feed(s, 12, new Point2(8, 0));
+        await f.Feed(s, 26, new Point2(8, 0));
         await f.Feed(s, 60);
         Assert.True(s.Guidance.IsCollimated);
         await WaitFor(() => s.HistoryRevision == 2, "both readings");
         SessionLogEntry entry = Assert.Single(await s.HistoryAsync(s.ActiveProfileId));
         Assert.InRange(entry.Before.Error, 0.1, 0.16);
         Assert.NotNull(entry.After);
+        Assert.True(entry.Before.Uncertainty > 0);
+        Assert.True(entry.After.Error < entry.After.Uncertainty);
         Assert.Equal(f.Time.GetUtcNow().Date, entry.Started.UtcDateTime.Date);
         Assert.Equal(new[] { (0.7, 480), (0.7, 480) }, f.Encoded);
         Assert.Equal(new byte[] { 1, 2, 3 }, await s.HistoryPictureAsync(entry.Id, after: false));
@@ -209,7 +211,7 @@ public class SessionProfileTests
     {
         f.Jpeg = () => throws ? throw new InvalidOperationException("no codec") : null;
         ScopeSession s = await f.StartAsync();
-        await f.Feed(s, 12, new Point2(8, 0));
+        await f.Feed(s, 26, new Point2(8, 0));
         await WaitFor(() => s.HistoryRevision == 1);
         SessionLogEntry entry = Assert.Single(await s.HistoryAsync(s.ActiveProfileId));
         Assert.False(entry.HasBeforePicture);
@@ -226,7 +228,7 @@ public class SessionProfileTests
         if (throws) f.Jpeg = () => throw new InvalidOperationException("no codec");
         File.WriteAllText(f.HistoryDirectory, ""); // a file where the folder should be
         ScopeSession s = await f.StartAsync();
-        await f.Feed(s, 12, new Point2(8, 0));
+        await f.Feed(s, 26, new Point2(8, 0));
         await WaitFor(() => s.StatusMessage == "This session could not be saved in History.");
     });
 
@@ -249,7 +251,7 @@ public class SessionProfileTests
     public Task DeletedEntryStaysDeleted() => Run(async f =>
     {
         ScopeSession s = await f.StartAsync();
-        await f.Feed(s, 12, new Point2(8, 0));
+        await f.Feed(s, 26, new Point2(8, 0));
         await WaitFor(() => s.HistoryRevision == 1);
         Guid first = s.ActiveProfileId;
         s.DeleteHistoryEntry((await s.HistoryAsync(first))[0].Id);
@@ -257,7 +259,7 @@ public class SessionProfileTests
         await f.Feed(s, 60);
         Assert.Empty(await s.HistoryAsync(first));
         s.CreateProfile("C8");
-        await f.Feed(s, 12, new Point2(8, 0));
+        await f.Feed(s, 26, new Point2(8, 0));
         await WaitFor(() => s.HistoryRevision == 3);
         Guid second = s.ActiveProfileId;
         Assert.Single(await s.HistoryAsync(second));

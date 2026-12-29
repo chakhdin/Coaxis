@@ -1,7 +1,7 @@
 // Coaxis.Core/RecordingReport.cs
 // Purpose:
-//   Re-runs the analysis over recorded frames and summarises what it means for the thresholds
-//   (port of RecordingReport.swift), including the plain-text report the Swift tool prints.
+//   Re-runs the analysis over recorded frames and summarises what the app would say about them
+//   (port of RecordingReport.swift), including a plain-text report.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -43,8 +43,9 @@ public sealed class RecordingReport
     /// <param name="P10">10th percentile of the single-frame error; null when none was usable.</param>
     /// <param name="P90">90th percentile of the single-frame error; null when none was usable.</param>
     /// <param name="Spread">Robust frame-to-frame spread (seeing): 1.4826 times the MAD; null with fewer than 3 usable frames.</param>
-    /// <param name="UnderThreshold">Fraction of usable frames under each tolerance's threshold (empty when none was usable).</param>
-    /// <param name="WouldDeclareCollimated">Whether "Collimated" would have been reached (3 s hold), per tolerance.</param>
+    /// <param name="Uncertainty">The last known uncertainty of the smoothed error; null when there were too few frames.</param>
+    /// <param name="WouldDeclareCollimated">Whether "Collimated" would have been reached.</param>
+    /// <param name="WouldBlameSeeing">Whether the seeing would have been called too poor to judge.</param>
     /// <param name="MaxChangeFromRecorded">Largest single-frame difference between this analysis and the recorded one; null when no frame had both.</param>
     public sealed record ModeSummary(
         AnalysisMode Mode,
@@ -55,8 +56,9 @@ public sealed class RecordingReport
         double? P10,
         double? P90,
         double? Spread,
-        IReadOnlyDictionary<CollimationTolerance, double> UnderThreshold,
-        IReadOnlyDictionary<CollimationTolerance, bool> WouldDeclareCollimated,
+        double? Uncertainty,
+        bool WouldDeclareCollimated,
+        bool WouldBlameSeeing,
         double? MaxChangeFromRecorded);
 
     /// <summary>Creates a report.</summary>
@@ -83,8 +85,10 @@ public sealed class RecordingReport
         ArgumentNullException.ThrowIfNull(recorded);
         var frames = new List<Frame>();
         var estimators = new Dictionary<AnalysisMode, RollingEstimator>();
-        var detectors = new Dictionary<(CollimationTolerance, AnalysisMode), CollimationDetector>();
-        var declared = new HashSet<(CollimationTolerance, AnalysisMode)>();
+        var seeing = new Dictionary<AnalysisMode, SeeingMonitor>();
+        var detectors = new Dictionary<AnalysisMode, CollimationDetector>();
+        var uncertainties = new Dictionary<AnalysisMode, double>();
+        var verdicts = new HashSet<(AnalysisMode, CollimationVerdict)>();
 
         foreach (var (record, image) in recorded)
         {
@@ -93,12 +97,13 @@ public sealed class RecordingReport
             if (!estimators.TryGetValue(mode, out var estimator)) estimators[mode] = estimator = new RollingEstimator();
             estimator.Add(result);
             var estimate = estimator.Current;
-            foreach (var tolerance in CollimationToleranceExtensions.AllCases)
-            {
-                if (!detectors.TryGetValue((tolerance, mode), out var d)) detectors[(tolerance, mode)] = d = new CollimationDetector();
-                d.Update(estimate, CollimationThresholds.Threshold(mode, tolerance), record.Time);
-                if (d.IsCollimated) declared.Add((tolerance, mode));
-            }
+            if (!seeing.TryGetValue(mode, out var monitor)) seeing[mode] = monitor = new SeeingMonitor();
+            monitor.Add(result, record.Time);
+            double? uncertainty = MeasurementUncertainty.Of(estimate, monitor.Reading(MeasurementUncertainty.SeeingReference(mode)));
+            if (uncertainty is { } known) uncertainties[mode] = known;
+            if (!detectors.TryGetValue(mode, out var detector)) detectors[mode] = detector = new CollimationDetector();
+            detector.Update(estimate, uncertainty, record.Time, result.IsUsable);
+            verdicts.Add((mode, detector.Verdict));
             frames.Add(new Frame(record.Index, record.Time, mode, result.Quality, ErrorOf(result), ErrorOf(record.Result), estimate?.Error));
         }
 
@@ -114,21 +119,13 @@ public sealed class RecordingReport
                 foreach (var (flag, name) in FlagNames)
                     if ((f.Quality & flag) != 0) counts[name] = counts.GetValueOrDefault(name) + 1;
             double? median = errors.Count == 0 ? null : Stats.Median(errors);
-            var under = new Dictionary<CollimationTolerance, double>();
-            if (errors.Count > 0)
-            {
-                foreach (var t in CollimationToleranceExtensions.AllCases)
-                {
-                    double th = CollimationThresholds.Threshold(mode, t);
-                    under[t] = (double)errors.Count(e => e < th) / errors.Count;
-                }
-            }
             var changes = fs.Where(f => f.Error.HasValue && f.RecordedError.HasValue).Select(f => Math.Abs(f.Error!.Value - f.RecordedError!.Value));
             summaries.Add(new ModeSummary(
                 mode, fs.Count, errors.Count, counts, median, Percentile(errors, 0.1), Percentile(errors, 0.9),
                 errors.Count > 2 ? 1.4826 * Stats.Mad(errors, median ?? 0) : null,
-                under,
-                CollimationToleranceExtensions.AllCases.ToDictionary(t => t, t => declared.Contains((t, mode))),
+                uncertainties.TryGetValue(mode, out double last) ? last : null,
+                verdicts.Contains((mode, CollimationVerdict.Collimated)),
+                verdicts.Contains((mode, CollimationVerdict.SeeingTooPoor)),
                 SwiftMath.Max(changes)));
         }
         return new RecordingReport(frames, summaries);
@@ -158,7 +155,7 @@ public sealed class RecordingReport
     /// <returns>For example "6.91%".</returns>
     private static string Pct(double? v) => v is { } x ? SwiftFormat.Fixed(x * 100, 2) + "%" : "\u2013";
 
-    /// <summary>A plain-text report for the terminal, equal to Swift's for the same recording (lines joined by "\n", no final newline).</summary>
+    /// <summary>A plain-text report for the terminal, equal to Swift's for the same recording but for the line on the verdict (lines joined by "\n", no final newline).</summary>
     /// <param name="perFrame">Whether to list every frame before the summaries.</param>
     /// <returns>The report.</returns>
     public string Text(bool perFrame)
@@ -182,13 +179,8 @@ public sealed class RecordingReport
             if (s.QualityCounts.Count > 0)
                 lines.Add("  flags: " + string.Join(", ", s.QualityCounts.OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => $"{kv.Key} {kv.Value}")));
             lines.Add($"  error: median {Pct(s.Median)}, 10\u201390% {Pct(s.P10)}\u2013{Pct(s.P90)}, seeing spread {Pct(s.Spread)}");
-            foreach (var t in CollimationToleranceExtensions.AllCases)
-            {
-                double th = CollimationThresholds.Threshold(s.Mode, t);
-                lines.Add($"  {t.Title().PadRight(8)} threshold {Pct(th)}: "
-                    + $"{Pct(s.UnderThreshold.TryGetValue(t, out var u) ? u : null)} of frames under, "
-                    + (s.WouldDeclareCollimated.GetValueOrDefault(t) ? "would show Collimated" : "would not show Collimated"));
-            }
+            lines.Add($"  uncertainty {Pct(s.Uncertainty)}: "
+                + (s.WouldDeclareCollimated ? "would show Collimated" : s.WouldBlameSeeing ? "would call the seeing too poor" : "would not show Collimated"));
             if (s.MaxChangeFromRecorded is { } c)
                 lines.Add($"  largest difference from the app's measurement at the time: {Pct(c)}");
         }

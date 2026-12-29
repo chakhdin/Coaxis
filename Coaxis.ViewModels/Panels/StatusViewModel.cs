@@ -27,7 +27,7 @@ public sealed class StatusViewModel : PanelViewModel
     public StatusViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Estimate), nameof(ScopeSession.LatestResult), nameof(ScopeSession.AnalysisMode),
             nameof(ScopeSession.FramesPerSecond), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.RecordedFrames),
-            nameof(ScopeSession.Seeing), nameof(ScopeSession.Guidance), nameof(ScopeSession.Focus), nameof(ScopeSession.Tolerance),
+            nameof(ScopeSession.Seeing), nameof(ScopeSession.Guidance), nameof(ScopeSession.Focus),
             nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser)) =>
         ResetFocusCommand = Command(session.ResetFocus);
 
@@ -45,11 +45,17 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>The measurement.</summary>
     public string Reading => CurrentEstimate is { } e ? Display.Reading(e.Mode, e.Error) : Display.None;
 
-    /// <summary>True when the measurement counts as collimated (shown in green).</summary>
-    public bool IsWithinTolerance => CurrentEstimate is { } e && e.Error < CollimationThresholds.Threshold(e.Mode, Session.Tolerance);
+    /// <summary>The measurement's uncertainty as the readout shows it; a question mark until it is known.</summary>
+    internal string UncertaintyText => CurrentEstimate is { } e && Session.Uncertainty is { } u ? Display.Reading(e.Mode, u) : Texts.Get("UncertaintyUnknown");
 
-    /// <summary>"Collimated", or "Almost there…" until it has held; null when out of tolerance.</summary>
-    public string? ReadingState => !IsWithinTolerance ? null : Session.Guidance.IsCollimated ? Texts.Get("StatusCollimated") : Texts.Get("StatusAlmost");
+    /// <summary>"± 0.5%", shown next to <see cref="Reading"/>.</summary>
+    public string Uncertainty => Texts.Format("StatusUncertainty", UncertaintyText);
+
+    /// <summary>True when the error is too small to measure (shown in green).</summary>
+    public bool IsWithinUncertainty => HasReading && Session.IsWithinUncertainty;
+
+    /// <summary>"Collimated", or "Almost there…" until it has held; null when the error can be measured or the seeing is too poor.</summary>
+    public string? ReadingState => !IsWithinUncertainty ? null : Session.Guidance.IsCollimated ? Texts.Get("StatusCollimated") : Texts.Get("StatusAlmost");
 
     /// <summary>How far the measurements agree, 0 to 1.</summary>
     public double Steadiness => CurrentEstimate is { Confidence: var c } && double.IsFinite(c) ? Math.Clamp(c, 0, 1) : 0;

@@ -53,15 +53,14 @@ public class GuidanceParityTests
 
     /// <summary>A frame pipeline case.</summary>
     /// <param name="Mode">Analysis mode.</param>
-    /// <param name="Tolerance">Collimation tolerance.</param>
     /// <param name="Calibration">Calibration; null when not calibrated.</param>
     /// <param name="Capacity">Estimator capacity.</param>
     /// <param name="HoldSeconds">Detector hold time.</param>
     /// <param name="ReleaseFactor">Detector release factor.</param>
-    /// <param name="Threshold">The Swift threshold for mode and tolerance.</param>
+    /// <param name="Threshold">The Swift threshold, which takes the place of the uncertainty.</param>
     /// <param name="Steps">The frames and outputs.</param>
     private sealed record PipelineCase(
-        AnalysisMode Mode, CollimationTolerance Tolerance, ScrewCalibration? Calibration, int Capacity, double HoldSeconds,
+        AnalysisMode Mode, ScrewCalibration? Calibration, int Capacity, double HoldSeconds,
         double ReleaseFactor, double Threshold, List<PipelineStep> Steps);
 
     /// <summary>A calibration result without its date (the Swift calibrator dates it now).</summary>
@@ -280,16 +279,14 @@ public class GuidanceParityTests
     {
         Assert.NotEmpty(c.Steps);
         var est = new RollingEstimator(c.Capacity);
-        var det = new CollimationDetector(c.HoldSeconds, c.ReleaseFactor);
-        double threshold = CollimationThresholds.Threshold(c.Mode, c.Tolerance);
-        check.Near($"{id}.threshold", c.Threshold, threshold);
+        var det = new CollimationDetector(c.HoldSeconds, c.ReleaseFactor, releaseSeconds: 0, minimumSamples: 5);
         for (int i = 0; i < c.Steps.Count; i++)
         {
             var s = c.Steps[i];
             string at = $"{id}[{i}]";
             est.Add(s.Result);
             var e = est.Current;
-            bool became = det.Update(e, threshold, s.Time, s.Result.IsUsable);
+            bool became = det.Update(e, c.Threshold, s.Time, s.Result.IsUsable);
             var instructions = new List<ScrewInstruction>();
             if (!det.IsCollimated && c.Calibration is { } cal && e is not null && e.Mode == c.Mode && e.SampleCount >= 5)
                 instructions.AddRange(GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), cal));
@@ -374,7 +371,7 @@ public class GuidanceParityTests
     private static void Detect(string id, DetectorCase c, Checker check)
     {
         Assert.NotEmpty(c.Steps);
-        var d = new CollimationDetector(c.HoldSeconds, c.ReleaseFactor);
+        var d = new CollimationDetector(c.HoldSeconds, c.ReleaseFactor, releaseSeconds: 0, minimumSamples: 5);
         for (int i = 0; i < c.Steps.Count; i++)
         {
             var s = c.Steps[i];

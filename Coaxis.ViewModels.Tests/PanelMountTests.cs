@@ -453,9 +453,7 @@ public class PanelMountTests
         ScopeSession s = await f.StartAsync();
         using var vm = new SettingsViewModel(s);
         Assert.Equal("Collimation (Coarse)", vm.CollimationTitle);
-        Assert.Equal($"Collimated when the shadow offset stays under {Display.Percent(CollimationThresholds.Threshold(AnalysisMode.Coarse))} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.", vm.ToleranceText);
-        vm.Tolerance = CollimationTolerance.Strict;
-        Assert.Contains(Display.Percent(CollimationThresholds.Threshold(AnalysisMode.Coarse, CollimationTolerance.Strict)), vm.ToleranceText);
+        Assert.Equal("The app says \"Collimated\" when the error has been too small to measure in the current seeing for 3 seconds.", SettingsViewModel.CollimationText);
         vm.SoundCues = false;
         Assert.False(vm.CompensatesBacklash);
         vm.CompensatesBacklash = true;
@@ -482,7 +480,7 @@ public class PanelMountTests
         Assert.False(vm.IsRecording);
         await s.FlushAsync();
         SessionPreferences saved = SessionPreferences.Load(f.Store);
-        Assert.Equal((false, false, ObservingMode.Day, CollimationTolerance.Strict), (saved.SoundCues, saved.ShowStarInset, saved.ObservingMode, saved.Tolerance));
+        Assert.Equal((false, false, ObservingMode.Day), (saved.SoundCues, saved.ShowStarInset, saved.ObservingMode));
         Assert.True(saved.CompensatesBacklash);
         vm.UsesSimulatedStar = true;
         Assert.True(s.UsesSimulatedStar);
@@ -517,12 +515,12 @@ public class PanelMountTests
     {
         DateTimeOffset at = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
         Guid scope = Guid.NewGuid();
-        var done = new SessionLogEntry(Guid.NewGuid(), scope, at, new LoggedReading(AnalysisMode.Coarse, 0.123, SeeingRating.Fair),
-            new LoggedReading(AnalysisMode.Coarse, 0.011, null), at.AddMinutes(14.4));
+        var done = new SessionLogEntry(Guid.NewGuid(), scope, at, new LoggedReading(AnalysisMode.Coarse, 0.123, SeeingRating.Fair, 0.006),
+            new LoggedReading(AnalysisMode.Coarse, 0.011, null, 0.012), at.AddMinutes(14.4));
         var open = new SessionLogEntry(Guid.NewGuid(), scope, at.AddDays(1), new LoggedReading(AnalysisMode.Coarse, 0.05, null));
         var fine = new SessionLogEntry(Guid.NewGuid(), scope, at.AddDays(2), new LoggedReading(AnalysisMode.Fine, 0.02, null));
         var row = new HistoryRow(done);
-        Assert.Equal(("Coarse 12.3% → 1.1%", "✓ 14 min", "Seeing fair"), (row.Readings, row.Status, row.Seeing));
+        Assert.Equal(("Coarse 12.3% ± 0.6% → 1.1% ± 1.2%", "✓ 14 min", "Seeing fair"), (row.Readings, row.Status, row.Seeing));
         Assert.Equal(at.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture), row.Date);
         Assert.Equal(("Coarse 5.0%", "not collimated", null), (new HistoryRow(open).Readings, new HistoryRow(open).Status, new HistoryRow(open).Seeing));
 
@@ -538,7 +536,7 @@ public class PanelMountTests
         using var vm = new HistoryViewModel(s);
         await WaitFor(() => vm.Message is not null);
         Assert.Equal("No sessions yet. Each time you collimate this telescope, the app records how far off it was when you started.", vm.Message);
-        await f.Feed(s, 12, new Point2(8, 0));
+        await f.Feed(s, 26, new Point2(8, 0));
         await WaitFor(() => vm.Rows.Count == 1, "the new session");
         Assert.Null(vm.Message);
         Assert.NotNull(await vm.PictureAsync(vm.Rows[0], after: false));

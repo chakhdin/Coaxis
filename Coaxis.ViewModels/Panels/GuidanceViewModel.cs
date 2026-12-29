@@ -28,6 +28,9 @@ public enum GuidancePanel
     /// <summary>The scope is collimated.</summary>
     Collimated,
 
+    /// <summary>The error is too small to measure, but the seeing is too poor to call that collimated.</summary>
+    SeeingTooPoor,
+
     /// <summary>The mount or the focuser moves, so nothing is measured and no screw may be turned.</summary>
     Paused,
 
@@ -95,6 +98,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     public GuidancePanel Panel => Guidance.IsPaused ? GuidancePanel.Paused
         : Phase is not null ? GuidancePanel.Calibrating
         : Guidance.IsCollimated ? GuidancePanel.Collimated
+        : Guidance.IsSeeingTooPoor ? GuidancePanel.SeeingTooPoor
         : Guidance.FocusNeed != FocusNeed.None ? GuidancePanel.Focus
         : Guidance.CalibrationDoubt is not null ? GuidancePanel.Doubtful
         : Guidance.IsCalibrated ? GuidancePanel.Instructions : GuidancePanel.Uncalibrated;
@@ -105,6 +109,7 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Paused => Session.Focuser.IsBusy ? Texts.Get("GuidanceTitlePausedFocuser") : Texts.Get("GuidanceTitlePaused"),
         GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
         GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        GuidancePanel.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         GuidancePanel.Focus => FocusTitle(Guidance.FocusNeed),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt switch
         {
@@ -147,6 +152,9 @@ public sealed class GuidanceViewModel : PanelViewModel
         },
         GuidancePanel.Collimated when Session.Telescope.Type == TelescopeType.Rc => Texts.Get("GuidanceCollimatedRc"),
         GuidancePanel.Collimated => CollimatedHint(Guidance.Mode),
+        GuidancePanel.SeeingTooPoor => Guidance.Mode == AnalysisMode.Coarse
+            ? Texts.Get("GuidanceSeeingTooPoorCoarse")
+            : Texts.Get("GuidanceSeeingTooPoorFine"),
         GuidancePanel.Doubtful => Guidance.CalibrationDoubt switch
         {
             CalibrationDoubt.GotWorse => Texts.Get("GuidanceHintGotWorse"),

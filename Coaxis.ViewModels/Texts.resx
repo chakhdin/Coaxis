@@ -89,7 +89,7 @@
     <value>History</value>
   </data>
   <data name="HelpHistory1" xml:space="preserve">
-    <value>Each time you collimate, the app records how far off the telescope was when you started (its first steady reading) and the reading when it reached **Collimated**, with a picture of the star at each.</value>
+    <value>Each time you collimate, the app records how far off the telescope was when you started (its first reading) and the reading when it reached **Collimated**, each with its uncertainty and a picture of the star.</value>
   </data>
   <data name="HelpHistory2" xml:space="preserve">
     <value>Open it in Settings › Telescope › **History**. The chart shows the error on arrival from one session to the next, so you can see how fast the telescope drifts. Compare sessions with similar seeing: poor seeing makes a scope look worse than it is.</value>
@@ -110,22 +110,22 @@
     <value>Make the first adjustment, recenter the star if needed (the instructions pause while the mount moves), and wait for the reading to settle (the steadiness bar). Then follow the next instruction. Turns shrink as you get close.</value>
   </data>
   <data name="HelpFollowingTheInstructions3" xml:space="preserve">
-    <value>The yellow arrow on the image points toward the thin side of the ring. It turns green, and the app chimes, when the scope stays collimated for 3 seconds.</value>
+    <value>The yellow arrow on the image points toward the thin side of the ring. It turns green when the error is too small to measure, and the app chimes when that has lasted 3 seconds.</value>
   </data>
   <data name="HelpFollowingTheInstructions4" xml:space="preserve">
-    <value>**Tolerance** in Settings sets how close counts as collimated. Strict asks for more; Relaxed suits nights of poor seeing.</value>
+    <value>**Collimated** means that the error left is too small to measure in the current seeing. The app always shows the measured value and its uncertainty, for example "1.2% ± 0.8%". The uncertainty is the wobble that the app measures on your star at this moment, so steadier air lets you collimate more closely. "A tiny amount" is a turn of less than 1/32.</value>
   </data>
   <data name="HelpSeeing" xml:space="preserve">
     <value>Seeing</value>
   </data>
   <data name="HelpSeeing1" xml:space="preserve">
-    <value>Unsteady air makes the star's pattern shimmer, so each frame's measurement wobbles. Next to the steadiness bar, **Seeing** rates that wobble against the tolerance you chose: **Good**, **Fair** or **Poor**. It takes a few seconds to appear, and starts over when you change mode or zoom.</value>
+    <value>Unsteady air makes the star's pattern shimmer, so each frame's measurement wobbles. The app measures that wobble and shows it as the uncertainty behind the reading. Next to the steadiness bar, **Seeing** rates it: **Good**, **Fair** or **Poor**. It takes a few seconds to appear, and starts over when you change mode or zoom.</value>
   </data>
   <data name="HelpSeeing2" xml:space="preserve">
-    <value>**Good**: the reading settles quickly. **Fair**: it settles, but slowly; wait a little longer before each adjustment. **Poor**: the wobble is bigger than the tolerance, so the reading can't tell whether the scope is collimated that closely.</value>
+    <value>**Good**: the reading settles quickly. **Fair**: it settles, but slowly; wait a little longer before each adjustment. **Poor**: the wobble is so large that even a telescope that is visibly off could look collimated. The instructions still help while the error is larger than the wobble. After that the app says **Seeing too poor to judge** instead of Collimated.</value>
   </data>
   <data name="HelpSeeing3" xml:space="preserve">
-    <value>In Fine mode, poor seeing means Fine won't settle tonight: finish in Coarse, or come back on a steadier night. In Coarse mode, wait for the air to calm, or choose Relaxed tolerance.</value>
+    <value>In Fine mode, poor seeing means Fine won't settle tonight: finish in Coarse, or come back on a steadier night. In Coarse mode, wait for the air to calm.</value>
   </data>
   <data name="HelpSeeing4" xml:space="preserve">
     <value>Turning a screw doesn't count as bad seeing: the rating looks only at the fast frame-to-frame wobble. Seeing is usually better later in the night, with the star high in the sky, and once the telescope has cooled; a tube that is still cooling also makes the pattern shimmer.</value>
@@ -277,6 +277,14 @@
   <data name="Percent" xml:space="preserve">
     <value>{0}%</value>
   </data>
+  <data name="ReadingWithUncertainty" xml:space="preserve">
+    <value>{0} ± {1}</value>
+    <comment>{0} is a measured value such as 3.4%, {1} its uncertainty such as 0.5%, or UncertaintyUnknown.</comment>
+  </data>
+  <data name="UncertaintyUnknown" xml:space="preserve">
+    <value>?</value>
+    <comment>Stands for an uncertainty that is not known yet.</comment>
+  </data>
   <data name="ExposureSeconds" xml:space="preserve">
     <value>{0} s</value>
   </data>
@@ -316,6 +324,10 @@
   </data>
   <data name="GuidanceTitleCollimated" xml:space="preserve">
     <value>Collimated</value>
+  </data>
+  <data name="GuidanceTitleSeeingTooPoor" xml:space="preserve">
+    <value>Seeing too poor to judge</value>
+    <comment>Also shown very large: words of at most 13 letters, on at most 3 lines.</comment>
   </data>
   <data name="GuidanceTitleGotWorse" xml:space="preserve">
     <value>The reading got worse</value>
@@ -398,6 +410,12 @@
   <data name="GuidanceCollimatedFine" xml:space="preserve">
     <value>The rings are even. You're done.</value>
   </data>
+  <data name="GuidanceSeeingTooPoorCoarse" xml:space="preserve">
+    <value>The error is hidden by the wobble of the air. Wait for steadier air; the app keeps measuring.</value>
+  </data>
+  <data name="GuidanceSeeingTooPoorFine" xml:space="preserve">
+    <value>The error is hidden by the wobble of the air. Wait for steadier air, or finish in Coarse.</value>
+  </data>
   <data name="StatusSeeing" xml:space="preserve">
     <value>Seeing: {0}</value>
     <comment>{0} is Good, Fair or Poor (SeeingGood and so on in Coaxis.Core).</comment>
@@ -427,6 +445,10 @@
   </data>
   <data name="StatusRingAsymmetry" xml:space="preserve">
     <value>Ring asymmetry</value>
+  </data>
+  <data name="StatusUncertainty" xml:space="preserve">
+    <value>± {0}</value>
+    <comment>{0} is a percentage or a number, or UncertaintyUnknown. Shown after the measured value.</comment>
   </data>
   <data name="StatusCollimated" xml:space="preserve">
     <value>Collimated</value>
@@ -582,13 +604,8 @@
     <value>Collimation ({0})</value>
     <comment>{0} is ModeCoarse or ModeFine.</comment>
   </data>
-  <data name="SettingsToleranceCoarse" xml:space="preserve">
-    <value>Collimated when the shadow offset stays under {0} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.</value>
-    <comment>{0} is a percentage.</comment>
-  </data>
-  <data name="SettingsToleranceFine" xml:space="preserve">
-    <value>Collimated when the ring asymmetry stays under {0} for 3 seconds. Strict asks for more; Relaxed suits poor seeing.</value>
-    <comment>{0} is a percentage.</comment>
+  <data name="SettingsNoteCollimation" xml:space="preserve">
+    <value>The app says "Collimated" when the error has been too small to measure in the current seeing for 3 seconds.</value>
   </data>
   <data name="SettingsSavedFrames" xml:space="preserve">
     <value>{0} of {1} frames</value>
@@ -676,7 +693,7 @@
   </data>
   <data name="HistoryReadings" xml:space="preserve">
     <value>{0} → {1}</value>
-    <comment>{0} is the first reading (HistoryReading), {1} the last as a percentage.</comment>
+    <comment>{0} is the first reading (HistoryReading), {1} the last as a percentage, with its uncertainty when that is known.</comment>
   </data>
   <data name="HistoryCollimated" xml:space="preserve">
     <value>✓ {0}</value>
@@ -693,7 +710,7 @@
   </data>
   <data name="HistoryReading" xml:space="preserve">
     <value>{0} {1}</value>
-    <comment>{0} is ModeCoarse or ModeFine, {1} a percentage.</comment>
+    <comment>{0} is ModeCoarse or ModeFine, {1} a percentage, with its uncertainty when that is known.</comment>
   </data>
   <data name="HistorySeeingGood" xml:space="preserve">
     <value>Seeing good</value>
@@ -896,11 +913,11 @@
   </data>
   <data name="LargeShadowOffset" xml:space="preserve">
     <value>Shadow offset: {0}</value>
-    <comment>{0} is a percentage, such as 3.4%.</comment>
+    <comment>{0} is a percentage with its uncertainty, such as 3.4% ± 0.5%.</comment>
   </data>
   <data name="LargeRingAsymmetry" xml:space="preserve">
     <value>Ring asymmetry: {0}</value>
-    <comment>{0} is a number, such as 0.050.</comment>
+    <comment>{0} is a number with its uncertainty, such as 0.050 ± 0.015.</comment>
   </data>
   <data name="HelpFollowingTheInstructionsLarge" xml:space="preserve">
     <value>While you calibrate the screws or follow the instructions, the **large display** takes the place of the panels, to be read from the telescope. It shows one turn at a time and stays with a screw until its turn is done. When it says "Stop turning", let go of the screw and wait for the next words. When the app cannot measure, it says why in the same place. **Show Panels** brings the panels back; the button with the two arrows next to Coarse and Fine opens the large display again.</value>

@@ -74,7 +74,7 @@ public sealed partial class LivePicture : UserControl
         session.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(ScopeSession.LatestImage) or nameof(ScopeSession.LatestResult) or nameof(ScopeSession.StatusMessage)
-                or nameof(ScopeSession.Estimate) or nameof(ScopeSession.Tolerance)) DrawSoon();
+                or nameof(ScopeSession.Estimate) or nameof(ScopeSession.Seeing) or nameof(ScopeSession.Guidance)) DrawSoon();
         };
         NightTheme.Changed += DrawSoon;
         DrawSoon();
@@ -120,7 +120,7 @@ public sealed partial class LivePicture : UserControl
             Screen.Height = at.Height;
             Canvas.SetLeft(Screen, at.X);
             Canvas.SetTop(Screen, at.Y);
-            foreach (OverlayShape shape in OverlayScene.Build(session.LatestResult, session.Estimate, session.Tolerance, at))
+            foreach (OverlayShape shape in OverlayScene.Build(session.LatestResult, session.Estimate, session.IsWithinUncertainty, at))
                 Overlay.Children.Add(Element(shape));
         }
         if (PictureLayout != before) LayoutChanged?.Invoke();

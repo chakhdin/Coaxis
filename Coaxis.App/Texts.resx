@@ -186,18 +186,6 @@
   <data name="SettingsDay" xml:space="preserve">
     <value>Day</value>
   </data>
-  <data name="SettingsTolerance" xml:space="preserve">
-    <value>Tolerance</value>
-  </data>
-  <data name="SettingsStrict" xml:space="preserve">
-    <value>Strict</value>
-  </data>
-  <data name="SettingsStandard" xml:space="preserve">
-    <value>Standard</value>
-  </data>
-  <data name="SettingsRelaxed" xml:space="preserve">
-    <value>Relaxed</value>
-  </data>
   <data name="SettingsClearScrewCalibration" xml:space="preserve">
     <value>Clear Screw Calibration</value>
   </data>

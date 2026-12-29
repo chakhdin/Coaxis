@@ -26,6 +26,13 @@ public static class Display
     /// <returns>The text.</returns>
     public static string Reading(AnalysisMode mode, double error) => mode == AnalysisMode.Coarse ? Percent(error) : Number(error, 3);
 
+    /// <summary>A value and how far it can be from the truth.</summary>
+    /// <param name="value">The value, as text.</param>
+    /// <param name="uncertainty">Its uncertainty, as text; null when it is not known.</param>
+    /// <returns>"3.4% ± 0.5%", or the value alone.</returns>
+    public static string WithUncertainty(string value, string? uncertainty) =>
+        uncertainty is null ? value : Texts.Format("ReadingWithUncertainty", value, uncertainty);
+
     /// <summary>An exposure time, "0.5 s" or "1/30 s".</summary>
     /// <param name="seconds">The time.</param>
     /// <returns>The text.</returns>

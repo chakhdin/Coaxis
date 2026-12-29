@@ -33,7 +33,7 @@ public sealed partial class StatusView : UserControl
     /// <summary>Picks the colors, as styles so that they follow the theme, and draws the trend.</summary>
     private void ShowColors()
     {
-        Use(ReadingText, Status.IsWithinTolerance ? "GoodReading" : "Reading");
+        Use(ReadingText, Status.IsWithinUncertainty ? "GoodReading" : "Reading");
         Use(Steadiness, Status.IsSteady ? "SteadyBar" : "UnsteadyBar");
         Use(Badge, Status.SeeingRating switch { SeeingRating.Good => "GoodBadge", SeeingRating.Fair => "FairBadge", _ => "PoorBadge" });
 

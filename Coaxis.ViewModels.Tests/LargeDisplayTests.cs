@@ -72,10 +72,15 @@ public class LargeDisplayTests
         Assert.False(vm.IsShown);
     });
 
-    /// <summary>From the first instruction to the next to collimated, following the display.</summary>
-    [Fact]
-    public Task InstructionsLeadToCollimated() => PanelTests.Run(async f =>
+    /// <summary>From the first instruction to the next to collimated, following the display, also with tiny turns that the user only guesses.</summary>
+    /// <param name="wobble">How far the seeing moves the shadow, pixels.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.2)]
+    [InlineData(1)]
+    public Task InstructionsLeadToCollimated(double wobble) => PanelTests.Run(async f =>
     {
+        f.SkipPictures();
         ScopeSession s = await StartCalibrated(f);
         using var vm = new LargeDisplayViewModel(s);
         Assert.False(vm.IsShown); // whether the camera has moved is asked in the panel
@@ -88,22 +93,39 @@ public class LargeDisplayTests
         await f.Feed(s, 14, shadow);
         Assert.Equal(LargeDisplayKind.Turn, vm.Kind);
         Assert.StartsWith("Shadow offset: ", vm.Reading);
+        Assert.EndsWith(" ± ?", vm.Reading);
 
         var said = new List<string>();
-        for (int i = 0; i < 12 && vm.Kind != LargeDisplayKind.Collimated; i++)
+        var random = new SplitMix64(21);
+        for (int i = 0; i < 15 && vm.Kind != LargeDisplayKind.Collimated; i++)
         {
             if (vm.Turn is { } turn)
             {
                 said.Add($"{vm.ScrewTitle} {vm.Headline}");
-                shadow += SessionGuidanceTests.Responses[turn.Screw] * turn.Turns;
+                shadow += SessionGuidanceTests.Responses[turn.Screw] * (turn.Turns * (Math.Abs(turn.Turns) < GuidanceSolver.TinyTurn ? 0.6 : 1));
             }
-            await f.Feed(s, 40, shadow);
+            await SessionGuidanceTests.FeedSeeing(f, s, random, 40, shadow, wobble);
         }
         Assert.Equal((LargeDisplayKind.Collimated, "Collimated"), (vm.Kind, vm.Headline));
+        Assert.Equal($"Shadow offset: {Display.Percent(s.Estimate!.Error)} ± {Display.Percent(s.Uncertainty!.Value)}", vm.Reading);
         Assert.Equal("For the final touch, focus close to the star and switch to Fine.", vm.Detail);
         Assert.Contains("Screw A Tighten", said);
         Assert.Contains("Screw B Tighten", said);
         Assert.DoesNotContain(said, t => t.EndsWith("Loosen", StringComparison.Ordinal)); // tightening alone can correct every error here
+    });
+
+    /// <summary>During guidance, the display says that the seeing is too poor to judge.</summary>
+    [Fact]
+    public Task SeeingTooPoorIsShown() => PanelTests.Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await StartCalibrated(f);
+        using var vm = new LargeDisplayViewModel(s);
+        s.KeepScrewCalibration();
+        await SessionGuidanceTests.FeedSeeing(f, s, new SplitMix64(9), 100, default, 3);
+        Assert.True(vm.IsShown);
+        Assert.Equal((LargeDisplayKind.SeeingTooPoor, "Seeing too poor to judge"), (vm.Kind, vm.Headline));
+        Assert.Equal(vm.Guidance.Hint, vm.Detail);
     });
 
     /// <summary>When frames cannot be measured, the same place says why, during guidance and in the wizard.</summary>
@@ -305,7 +327,7 @@ public class LargeDisplayTests
     {
         ScopeSession s = await StartCalibrated(f);
         using var vm = new LargeDisplayViewModel(s);
-        await f.Feed(s, 45);
+        await f.Feed(s, 65);
         Assert.True(s.Guidance.IsCollimated);
         Assert.False(vm.IsShown);
     });
@@ -374,6 +396,21 @@ public class LargeDisplayTests
         foreach (double sixteenths in new[] { 3.4, 3.6, 3.4, 3.7, 3.3, 2.6, 2.4, 2.2, 2.4, 2.6 })
             shown.Add(display.Update(Turns(), new[] { Turn(ScrewID.A, sixteenths) }, 0).Turn!.Value.Turns * 16);
         Assert.Equal(new double[] { 3, 3, 3, 3, 3, 3, 3, 2, 2, 2 }, shown);
+    }
+
+    /// <summary>What is left of a turn when less than 1/32 remains is a turn of its own, after "Stop turning", and stays "a tiny amount".</summary>
+    [Fact]
+    public void ATinyRestIsATurnOfItsOwn()
+    {
+        var display = new SteadyDisplay();
+        display.Update(Turns(), new[] { Turn(ScrewID.A, 1) }, 0);
+        ScrewInstruction[] rest = { Turn(ScrewID.A, 0.3) };
+        Assert.Equal(LargeDisplayKind.Stop, display.Update(Turns(), rest, 0.1).Kind);
+        Assert.Equal(LargeDisplayKind.Stop, display.Update(Turns(), rest, 1).Kind);
+        Assert.Equal("a tiny amount", display.Update(Turns(), rest, 1.2).Turn!.Value.AmountText);
+        foreach (double sixteenths in new[] { 0.55, 0.4, 0.6, 0.2 })
+            Assert.Equal("a tiny amount", display.Update(Turns(), new[] { Turn(ScrewID.A, sixteenths) }, 1.3).Turn!.Value.AmountText);
+        Assert.Equal("1/8 turn", display.Update(Turns(), new[] { Turn(ScrewID.A, 2) }, 1.4).Turn!.Value.AmountText);
     }
 
     /// <summary>When two ways to correct are equally good, the display does not swing between them.</summary>
@@ -488,6 +525,7 @@ public class LargeDisplayTests
                 Assert.True(lines <= (kind == LargeDisplayKind.Turn ? 1 : LargeLayout.Lines), words);
             }
         Assert.True(ScrewInstruction.FormatTurns(31 / 16.0).Length <= LargeLayout.LineLength);
+        Assert.True(ScrewInstruction.FormatTurns(0.01).Length <= LargeLayout.LineLength);
     });
 
     /// <summary>Checks that the places are inside the window, above the bar, and apart.</summary>
@@ -505,7 +543,7 @@ public class LargeDisplayTests
                 Assert.True(a.X + a.Width <= b.X || b.X + b.Width <= a.X || a.Y + a.Height <= b.Y || b.Y + b.Height <= a.Y, $"{a} {b}");
             }
         Assert.True(at.Star.Width >= 100, "the star must stay visible");
-        Assert.True(at.Reading.Width >= 20 * 14 * 0.56, "the reading must fit"); // "Shadow offset: 12.3%" in letters of 14
+        Assert.True(at.Reading.Width >= 29 * 14 * 0.56, "the reading must fit"); // "Ring asymmetry: 0.050 ± 0.015" in letters of 14
         Assert.True(LargeLayout.Lines * LargeLayout.LineSpacing * at.FontSize + 2 * LargeLayout.LineSpacing * at.DetailSize <= at.Words.Height + 0.001, "the words are too high");
     }
 

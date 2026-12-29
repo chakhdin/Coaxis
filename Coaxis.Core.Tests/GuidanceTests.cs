@@ -288,7 +288,7 @@ public class GuidanceTests
     [Fact]
     public void RequiresSustainedLowError()
     {
-        var d = new CollimationDetector(holdSeconds: 3);
+        var d = new CollimationDetector(holdSeconds: 3, releaseFactor: 1.3, releaseSeconds: 1);
         Assert.False(d.Update(Estimate(0.01), 0.015, 0));
         Assert.False(d.Update(Estimate(0.01), 0.015, 2));
         Assert.True(d.Update(Estimate(0.01), 0.015, 3.1));
@@ -296,6 +296,10 @@ public class GuidanceTests
         Assert.False(d.Update(Estimate(0.017), 0.015, 4));
         Assert.True(d.IsCollimated);
         d.Update(Estimate(0.03), 0.015, 5);
+        d.Update(Estimate(0.01), 0.015, 5.5);
+        d.Update(Estimate(0.03), 0.015, 6.4);
+        Assert.True(d.IsCollimated); // it was not over the limit for a second
+        d.Update(Estimate(0.03), 0.015, 7.4);
         Assert.False(d.IsCollimated);
     }
 
@@ -333,7 +337,7 @@ public class GuidanceTests
         a.Reset();
         Assert.True(b.IsCollimated);
         Assert.Equal(3, b.HoldSeconds);
-        Assert.Equal(1.3, b.ReleaseFactor);
+        Assert.Equal((2, 3), (b.ReleaseFactor, b.ReleaseSeconds));
     }
 
     // MARK: - Small types
@@ -350,21 +354,6 @@ public class GuidanceTests
         Assert.Null(ScrewID.C.Next());
         Assert.True(ScrewID.A < ScrewID.B && ScrewID.B < ScrewID.C);
         Assert.Equal("\"b\"", Json(ScrewID.B));
-    }
-
-    /// <summary>Tolerance factors, titles and the thresholds built from them.</summary>
-    [Fact]
-    public void ToleranceAndThresholds()
-    {
-        Assert.Equal(new[] { CollimationTolerance.Strict, CollimationTolerance.Standard, CollimationTolerance.Relaxed },
-            CollimationToleranceExtensions.AllCases);
-        Assert.Equal(0.6, CollimationTolerance.Strict.Factor());
-        Assert.Equal(1.7, CollimationTolerance.Relaxed.Factor());
-        Assert.Equal("Standard", CollimationTolerance.Standard.Title());
-        Assert.Equal("relaxed", CollimationTolerance.Relaxed.Id());
-        Assert.Equal("[\"strict\",\"standard\",\"relaxed\"]", Json(CollimationToleranceExtensions.AllCases));
-        Assert.Equal(0.015, CollimationThresholds.Threshold(AnalysisMode.Coarse));
-        Assert.Equal(0.05 * 0.6, CollimationThresholds.Threshold(AnalysisMode.Fine, CollimationTolerance.Strict));
     }
 
     /// <summary>Phase helpers.</summary>
@@ -511,7 +500,7 @@ public class GuidanceTests
         Assert.False(d.Update(null, 0.015, 3));
         Assert.False(d.IsCollimated);
         // Too few samples is not ready either.
-        Assert.False(d.Update(Estimate(0.001, sampleCount: 4), 0.015, 4));
+        Assert.False(d.Update(Estimate(0.001, sampleCount: 9), 0.015, 4));
         Assert.False(d.IsCollimated);
     }
 
@@ -563,7 +552,7 @@ public class GuidanceTests
         var est = new RollingEstimator();
         Assert.Null(est.Current);
         var d = new CollimationDetector();
-        Assert.False(d.Update(est.Current, CollimationThresholds.Threshold(AnalysisMode.Coarse), 0));
+        Assert.False(d.Update(est.Current, 0.015, 0));
         d.Reset();
         Assert.False(d.IsCollimated);
         // A flat history: the same zero-error estimate over and over.
@@ -626,16 +615,17 @@ public class GuidanceTests
         Assert.True(calibration is not null, $"phase: {calibrator.Phase}");
 
         // Follow the guidance like a user would.
+        const double closeEnough = 0.015;
         double finalError = double.PositiveInfinity;
         for (int i = 0; i < 5; i++)
         {
             var e = await Measure(it);
             finalError = e.Error;
-            if (e.Error < CollimationThresholds.Coarse) break;
+            if (e.Error < closeEnough) break;
             foreach (var step in GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration!))
                 source.TurnScrew(step.Screw, step.Turns);
         }
         await source.StopAsync();
-        Assert.True(finalError < CollimationThresholds.Coarse, $"final error {finalError}");
+        Assert.True(finalError < closeEnough, $"final error {finalError}");
     }
 }

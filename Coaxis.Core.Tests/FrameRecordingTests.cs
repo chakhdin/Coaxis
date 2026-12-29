@@ -332,7 +332,8 @@ public class FrameRecordingTests : IDisposable
 
         var summary = RecordingReport.Make(loaded.Frames).Summaries[0];
         Assert.Equal(20, summary.Usable);
-        Assert.True(summary.WouldDeclareCollimated[CollimationTolerance.Standard]);
+        Assert.Null(summary.Uncertainty); // too few frames for a verdict
+        Assert.False(summary.WouldDeclareCollimated);
         Assert.True(summary.MaxChangeFromRecorded < 1e-9);
     }
 

@@ -48,19 +48,21 @@ public class SessionLogTests
     /// <param name="collimated">Whether collimated.</param>
     /// <param name="canLog">Whether logging is allowed.</param>
     /// <param name="now">The time.</param>
+    /// <param name="uncertainty">The uncertainty.</param>
     /// <returns>The actions.</returns>
     private static IReadOnlyList<SessionLogAction> Observe(SessionLogger logger, RollingEstimator.Estimate? estimate, SeeingRating? seeing = null,
-        bool collimated = false, bool canLog = true, DateTimeOffset? now = null) =>
-        logger.Observe(estimate, seeing, collimated, canLog, now ?? T0);
+        bool collimated = false, bool canLog = true, DateTimeOffset? now = null, double? uncertainty = 0.006) =>
+        logger.Observe(estimate, uncertainty, seeing, collimated, canLog, now ?? T0);
 
-    /// <summary>No entry without a steady reading.</summary>
+    /// <summary>No entry with too few frames or without a known uncertainty; an uncertain reading is kept with its uncertainty.</summary>
     [Fact]
-    public void Observe_NoEntryWithoutSteadyReading()
+    public void Observe_NoEntryWithoutUncertainty()
     {
         var logger = Started(A);
         Assert.Empty(Observe(logger, Est(samples: 9), SeeingRating.Fair));
-        Assert.Empty(Observe(logger, Est(confidence: 0.3), SeeingRating.Fair));
+        Assert.Empty(Observe(logger, Est(), SeeingRating.Fair, uncertainty: null));
         Assert.Empty(Observe(logger, null));
+        Assert.Equal(0.04, Assert.Single(Observe(logger, Est(confidence: 0.2), SeeingRating.Poor, uncertainty: 0.04)).Entry.Before.Uncertainty);
     }
 
     /// <summary>The first steady reading begins the entry, once.</summary>
@@ -71,7 +73,7 @@ public class SessionLogTests
         var actions = Observe(logger, Est(), SeeingRating.Fair);
         var began = Assert.Single(actions);
         Assert.Equal(SessionLogActionKind.Began, began.Kind);
-        Assert.Equal(new LoggedReading(AnalysisMode.Coarse, 0.095, SeeingRating.Fair), began.Entry.Before);
+        Assert.Equal(new LoggedReading(AnalysisMode.Coarse, 0.095, SeeingRating.Fair, 0.006), began.Entry.Before);
         Assert.Equal(A, began.Entry.ProfileID);
         Assert.Equal(T0, began.Entry.Started);
         Assert.Null(began.Entry.After);
@@ -99,7 +101,7 @@ public class SessionLogTests
         Assert.Equal(SessionLogActionKind.Collimated, done.Kind);
         Assert.Equal(began.Id, done.Entry.Id);
         Assert.Equal(began.Before, done.Entry.Before);
-        Assert.Equal(new LoggedReading(AnalysisMode.Coarse, 0.008, SeeingRating.Good), done.Entry.After);
+        Assert.Equal(new LoggedReading(AnalysisMode.Coarse, 0.008, SeeingRating.Good, 0.006), done.Entry.After);
         Assert.Equal(t1, done.Entry.CollimatedAt);
         Assert.Empty(Observe(logger, Est(0.005), SeeingRating.Good, true, now: t1));
     }
@@ -196,7 +198,7 @@ public class SessionLogTests
     {
         var id = Guid.Parse("aaaaaaaa-2222-3333-4444-555555555555");
         var e = new SessionLogEntry(id, Guid.Parse("11111111-2222-3333-4444-555555555555"), SwiftDateJsonConverter.ReferenceDate.AddSeconds(800000000.25),
-            new LoggedReading(AnalysisMode.Coarse, 0.05, SeeingRating.Fair), new LoggedReading(AnalysisMode.Fine, 0.007, null),
+            new LoggedReading(AnalysisMode.Coarse, 0.05, SeeingRating.Fair, 0.004), new LoggedReading(AnalysisMode.Fine, 0.007, null),
             SwiftDateJsonConverter.ReferenceDate.AddSeconds(800000600.25), true, false);
         var json = JsonSerializer.Serialize(e, SwiftJson.Options);
         using var doc = JsonDocument.Parse(json);
@@ -209,6 +211,8 @@ public class SessionLogTests
         Assert.False(r.GetProperty("hasAfterPicture").GetBoolean());
         Assert.Equal("fair", r.GetProperty("before").GetProperty("seeing").GetString());
         Assert.False(r.GetProperty("after").TryGetProperty("seeing", out _));
+        Assert.Equal(0.004, r.GetProperty("before").GetProperty("uncertainty").GetDouble());
+        Assert.False(r.GetProperty("after").TryGetProperty("uncertainty", out _));
         Assert.Equal(e, JsonSerializer.Deserialize<SessionLogEntry>(json, SwiftJson.Options));
     }
 
@@ -226,6 +230,7 @@ public class SessionLogTests
         Assert.Equal(e.Started.AddSeconds(600), e.CollimatedAt);
         Assert.True(e.HasBeforePicture);
         Assert.Null(e.After!.Seeing);
+        Assert.Null(e.Before.Uncertainty); // older entries have none
     }
 
     /// <summary>A missing required key (a picture flag) is an error, as in Swift.</summary>

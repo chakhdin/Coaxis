@@ -85,15 +85,17 @@ public class PanelTests
         await f.Feed(s, 6, new Point2(8, 0));
         Assert.True(raised > 0);
         Assert.True(vm.HasReading);
+        Assert.Equal("± ?", vm.Uncertainty);
         Assert.Equal("Shadow offset", vm.ReadingTitle);
         Assert.Equal(Display.Percent(s.Estimate!.Error), vm.Reading);
-        Assert.False(vm.IsWithinTolerance);
+        Assert.False(vm.IsWithinUncertainty);
         Assert.Null(vm.ReadingState);
         Assert.InRange(vm.Steadiness, 0, 1);
         Assert.Empty(vm.Warnings);
 
-        await f.Feed(s, 16);
-        Assert.True(vm.IsWithinTolerance);
+        await f.Feed(s, 30);
+        Assert.Equal("± " + Display.Percent(s.Uncertainty!.Value), vm.Uncertainty);
+        Assert.True(vm.IsWithinUncertainty);
         Assert.Equal("Almost there…", vm.ReadingState);
         await f.Feed(s, 40);
         Assert.Equal("Collimated", vm.ReadingState);
@@ -301,6 +303,23 @@ public class PanelTests
         vm.SwitchToFineCommand.Execute(null);
         Assert.Equal(AnalysisMode.Fine, s.AnalysisMode);
         Assert.False(vm.SwitchToFineCommand.CanExecute(null));
+    });
+
+    /// <summary>Seeing too poor to judge has its own panel, with advice for each mode.</summary>
+    [Fact]
+    public Task SeeingTooPoorTexts() => Run(async f =>
+    {
+        f.SkipPictures();
+        ScopeSession s = await f.StartAsync();
+        using var vm = new GuidanceViewModel(s);
+        using var status = new StatusViewModel(s);
+        await SessionGuidanceTests.FeedSeeing(f, s, new SplitMix64(9), 100, default, 3);
+        Assert.Equal(GuidancePanel.SeeingTooPoor, vm.Panel);
+        Assert.Equal("Seeing too poor to judge", vm.Title);
+        Assert.Equal("The error is hidden by the wobble of the air. Wait for steadier air; the app keeps measuring.", vm.Hint);
+        Assert.False(vm.SwitchToFineCommand.CanExecute(null));
+        Assert.Null(status.ReadingState);
+        Assert.Equal("Poor seeing: the reading wanders. Wait for steadier air.", status.SeeingAdvice);
     });
 
     /// <summary>For an RC the texts are about the primary, seen from behind, and say that one star does not prove collimation.</summary>

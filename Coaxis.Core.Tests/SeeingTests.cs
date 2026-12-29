@@ -12,11 +12,11 @@ namespace Coaxis.Core.Tests;
 /// <summary>Tests for <see cref="SeeingMonitor"/>.</summary>
 public class SeeingTests
 {
-    /// <summary>Fine-mode collimation threshold (Swift CollimationThresholds.fine; Guidance is ported later).</summary>
+    /// <summary>What the Fine-mode wobble is compared with.</summary>
     private const double Threshold = 0.05;
 
-    /// <summary>The Relaxed tolerance factor (Swift CollimationTolerance.relaxed.factor).</summary>
-    private const double RelaxedFactor = 1.7;
+    /// <summary>How much larger a more generous reference is.</summary>
+    private const double GenerousFactor = 3;
 
     /// <summary>Builds a fine-mode result whose error vector is <paramref name="v"/>.</summary>
     /// <param name="v">Error vector (asymmetry times unit direction).</param>
@@ -81,14 +81,14 @@ public class SeeingTests
         Assert.Equal(AnalysisMode.Fine, r.Mode);
     }
 
-    /// <summary>A relaxed threshold improves the rating.</summary>
+    /// <summary>A more generous reference improves the rating.</summary>
     [Fact]
-    public void ARelaxedThresholdImprovesTheRating()
+    public void AGenerousReferenceImprovesTheRating()
     {
         var m = new SeeingMonitor();
         Feed(m, 41, 1.6 * Threshold);
         Assert.Equal(SeeingRating.Poor, m.Reading(Threshold)?.Rating);
-        Assert.Equal(SeeingRating.Fair, m.Reading(Threshold * RelaxedFactor)?.Rating);
+        Assert.Equal(SeeingRating.Fair, m.Reading(Threshold * GenerousFactor)?.Rating);
     }
 
     /// <summary>A steady sweep (a screw being turned) is not bad seeing.</summary>
@@ -163,7 +163,7 @@ public class SeeingTests
     [InlineData(2.0, SeeingRating.Poor)]
     public void RatesRenderedCoarseStars(double shadowJitter, SeeingRating expected)
     {
-        double coarseThreshold = CollimationThresholds.Threshold(AnalysisMode.Coarse);
+        double coarseThreshold = MeasurementUncertainty.SeeingReference(AnalysisMode.Coarse);
         var m = new SeeingMonitor();
         var rng = new SplitMix64(3);
         for (int i = 0; i < 20; i++)
@@ -186,14 +186,14 @@ public class SeeingTests
         Assert.Equal(AnalysisMode.Coarse, r.Mode);
     }
 
-    /// <summary>Advice texts match Swift; good has none.</summary>
+    /// <summary>Each rating has its advice; good has none.</summary>
     [Fact]
-    public void AdviceMatchesSwift()
+    public void AdviceBelongsToTheRating()
     {
         Assert.Null(new SeeingReading(AnalysisMode.Fine, SeeingRating.Good, 0, 0).Advice);
         Assert.Equal("Fair seeing: the reading takes longer to settle.", new SeeingReading(AnalysisMode.Coarse, SeeingRating.Fair, 0, 0).Advice);
         Assert.Equal("Poor seeing: Fine mode can't settle tonight. Coarse is as close as it gets.", new SeeingReading(AnalysisMode.Fine, SeeingRating.Poor, 0, 0).Advice);
-        Assert.Equal("Poor seeing: the reading wanders. Wait for steadier air, or use Relaxed.", new SeeingReading(AnalysisMode.Coarse, SeeingRating.Poor, 0, 0).Advice);
+        Assert.Equal("Poor seeing: the reading wanders. Wait for steadier air.", new SeeingReading(AnalysisMode.Coarse, SeeingRating.Poor, 0, 0).Advice);
         Assert.Equal(new[] { "Good", "Fair", "Poor" }, Enum.GetValues<SeeingRating>().Select(r => r.Title()));
     }
 

@@ -31,10 +31,10 @@ public sealed record OverlayLine(Point2 From, Point2 To, Rgba Color, double Widt
 /// <summary>Works out what is drawn over the picture.</summary>
 public static class OverlayScene
 {
-    /// <summary>An arrow within tolerance.</summary>
+    /// <summary>The arrow of an error too small to measure.</summary>
     public static readonly Rgba Green = new(50, 215, 75);
 
-    /// <summary>An arrow outside tolerance.</summary>
+    /// <summary>The arrow of an error that can be measured.</summary>
     public static readonly Rgba Yellow = new(255, 214, 10);
 
     /// <summary>The bright ring, or the star's core.</summary>
@@ -55,10 +55,10 @@ public static class OverlayScene
     /// <summary>Works out the shapes, those behind first.</summary>
     /// <param name="result">The newest analysis, or null.</param>
     /// <param name="estimate">The smoothed measurement, or null.</param>
-    /// <param name="tolerance">What counts as collimated.</param>
+    /// <param name="isWithinUncertainty">Whether the smoothed error is too small to measure (<see cref="ScopeSession.IsWithinUncertainty"/>).</param>
     /// <param name="layout">Where the picture is.</param>
     /// <returns>The shapes, all with finite numbers.</returns>
-    public static IReadOnlyList<OverlayShape> Build(AnalysisResult? result, RollingEstimator.Estimate? estimate, CollimationTolerance tolerance,
+    public static IReadOnlyList<OverlayShape> Build(AnalysisResult? result, RollingEstimator.Estimate? estimate, bool isWithinUncertainty,
         PictureLayout layout)
     {
         var shapes = new List<OverlayShape>();
@@ -66,7 +66,7 @@ public static class OverlayScene
         if (result is null) return shapes;
 
         RollingEstimator.Estimate? smoothed = estimate?.Mode == result.Mode ? estimate : null;
-        Rgba color = smoothed is not null && smoothed.Error < CollimationThresholds.Threshold(result.Mode, tolerance) ? Green : Yellow;
+        Rgba color = smoothed is not null && isWithinUncertainty ? Green : Yellow;
         if (result.Coarse is { } c)
         {
             Point2 outer = layout.Map(c.Outer.Center), inner = layout.Map(c.Inner.Center);

@@ -63,6 +63,7 @@ public class SeeingParityTests
         Assert.NotEmpty(c.Samples);
         var m = new SeeingMonitor(c.Capacity, c.MinimumSamples, c.MaxGap);
         var failures = new List<string>();
+        SeeingRating? rating = null;
         for (int i = 0; i < c.Samples.Count; i++)
         {
             m.Add(c.Samples[i].Result, c.Samples[i].Time);
@@ -75,9 +76,12 @@ public class SeeingParityTests
             }
             if (expected is null || actual is null) continue;
             if (expected.Mode != actual.Mode) failures.Add($"{id}[{i}]: mode expected {expected.Mode} but was {actual.Mode}");
-            if (expected.Rating != actual.Rating) failures.Add($"{id}[{i}]: rating expected {expected.Rating} but was {actual.Rating}");
             Near(failures, $"{id}[{i}].scatter", expected.Scatter, actual.Scatter);
-            Near(failures, $"{id}[{i}].ratio", expected.Ratio, actual.Ratio);
+            // Swift rates the scatter; Coaxis rates the wobble, which also counts slower changes. The rule itself is the same.
+            double ratio = actual.Scatter / c.Threshold;
+            rating = SeeingMonitor.Rate(ratio, rating);
+            if (expected.Rating != rating) failures.Add($"{id}[{i}]: rating expected {expected.Rating} but was {rating}");
+            Near(failures, $"{id}[{i}].ratio", expected.Ratio, ratio);
         }
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }

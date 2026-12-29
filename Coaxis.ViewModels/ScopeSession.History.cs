@@ -49,12 +49,12 @@ public sealed partial class ScopeSession
         _ = ChangeHistoryAsync(h => h.Delete(id));
     }
 
-    /// <summary>Logs the current reading when it is the session's first steady or its collimated one.</summary>
+    /// <summary>Logs the current reading when it is the session's first with a known uncertainty or its collimated one.</summary>
     private void LogHistory()
     {
         // A stand-in profile's id is never seen again, so nothing is logged under it.
         bool canLog = !UsesSimulatedStar && calibrator is null && MountIsIdle && canSaveProfiles;
-        foreach (SessionLogAction action in logger.Observe(Estimate, Seeing?.Rating, calibrator is null && detector.IsCollimated, canLog, services.Time.GetUtcNow()))
+        foreach (SessionLogAction action in logger.Observe(Estimate, Uncertainty, Seeing?.Rating, calibrator is null && detector.IsCollimated, canLog, services.Time.GetUtcNow()))
         {
             SessionLogEntry entry = action.Entry;
             bool after = action.Kind == SessionLogActionKind.Collimated;

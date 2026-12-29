@@ -25,8 +25,8 @@ public sealed record HistoryRow(SessionLogEntry Entry)
     /// <summary>The day and time it began.</summary>
     public string DateAndTime => Entry.Started.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
-    /// <summary>"Coarse 12.3% → 1.1%".</summary>
-    public string Readings => Entry.After is { } after ? Texts.Format("HistoryReadings", Before, Display.Percent(after.Error)) : Before;
+    /// <summary>"Coarse 12.3% ± 0.5% → 1.1% ± 0.4%".</summary>
+    public string Readings => Entry.After is { } after ? Texts.Format("HistoryReadings", Before, ValueOf(after)) : Before;
 
     /// <summary>How long it took, or "not collimated".</summary>
     public string Status => Entry.CollimatedAt is { } done ? Texts.Format("HistoryCollimated", Display.Minutes((done - Entry.Started).TotalSeconds)) : Texts.Get("HistoryNotCollimated");
@@ -50,8 +50,14 @@ public sealed record HistoryRow(SessionLogEntry Entry)
 
     /// <summary>A reading's text.</summary>
     /// <param name="reading">The reading.</param>
-    /// <returns>"Coarse 12.3%".</returns>
-    private static string TextOf(LoggedReading reading) => Texts.Format("HistoryReading", TitleOf(reading.Mode), Display.Percent(reading.Error));
+    /// <returns>"Coarse 12.3% ± 0.5%".</returns>
+    private static string TextOf(LoggedReading reading) => Texts.Format("HistoryReading", TitleOf(reading.Mode), ValueOf(reading));
+
+    /// <summary>A reading's error with its uncertainty, which older sessions do not have.</summary>
+    /// <param name="reading">The reading.</param>
+    /// <returns>"12.3% ± 0.5%", or "12.3%".</returns>
+    private static string ValueOf(LoggedReading reading) =>
+        Display.WithUncertainty(Display.Percent(reading.Error), reading.Uncertainty is { } u ? Display.Percent(u) : null);
 
     /// <summary>A reading's seeing.</summary>
     /// <param name="reading">The reading.</param>

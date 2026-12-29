@@ -80,9 +80,12 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         _ => Guidance.Hint,
     };
 
-    /// <summary>"Shadow offset: 3.4%"; null while nothing is measured.</summary>
+    /// <summary>"Shadow offset: 3.4% ± 0.5%"; null while nothing is measured.</summary>
     public string? Reading => !status.HasReading ? null
-        : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Format("LargeShadowOffset", status.Reading) : Texts.Format("LargeRingAsymmetry", status.Reading);
+        : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Format("LargeShadowOffset", Measured) : Texts.Format("LargeRingAsymmetry", Measured);
+
+    /// <summary>The measurement and its uncertainty.</summary>
+    private string Measured => Display.WithUncertainty(status.Reading, status.UncertaintyText);
 
     /// <summary>An error, what the mount is doing, or why results are less certain; null when there is nothing to say.</summary>
     public string? Notice => (Kind == LargeDisplayKind.NoPicture ? null : status.Message) ?? status.Note ?? Guidance.Caution;
@@ -121,6 +124,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         LargeDisplayKind.TooClose => GuidanceViewModel.FocusTitle(FocusNeed.TooClose),
         LargeDisplayKind.TooFar => GuidanceViewModel.FocusTitle(FocusNeed.TooFar),
         LargeDisplayKind.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        LargeDisplayKind.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         LargeDisplayKind.Doubtful => Texts.Get("GuidanceTitleGotWorse"),
         LargeDisplayKind.Failed => Texts.Get("GuidanceTitleUncalibrated"),
         _ => message.Problem switch
@@ -167,8 +171,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             GuidancePanel.Doubtful => state.CalibrationDoubt == CalibrationDoubt.GotWorse,
             // The question about the side of focus needs the panel's longer explanation.
             GuidancePanel.Focus => isGuiding && state.FocusNeed != FocusNeed.Side,
-            // Centering the star, or finding it collimated already, does not start guidance.
-            GuidancePanel.Paused or GuidancePanel.Collimated => isGuiding,
+            // Centering the star, or finding it collimated already or the seeing too poor, does not start guidance.
+            GuidancePanel.Paused or GuidancePanel.Collimated or GuidancePanel.SeeingTooPoor => isGuiding,
             _ => false,
         };
         var step = new LargeDisplayStep(state.Mode, state.Mirror, panel, state.CalibrationPhase, Session.LatestResult is not null);
@@ -187,6 +191,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             case GuidancePanel.Focus when Session.Guidance.FocusNeed == FocusNeed.TooFar: return new LargeMessage(step, LargeDisplayKind.TooFar);
             case GuidancePanel.Focus when Session.Guidance.FocusNeed == FocusNeed.TooClose: return new LargeMessage(step, LargeDisplayKind.TooClose);
             case GuidancePanel.Collimated: return new LargeMessage(step, LargeDisplayKind.Collimated);
+            case GuidancePanel.SeeingTooPoor: return new LargeMessage(step, LargeDisplayKind.SeeingTooPoor);
             case GuidancePanel.Doubtful: return new LargeMessage(step, LargeDisplayKind.Doubtful);
         }
         if (step.Phase is { Kind: CalibrationPhaseKind.Failed }) return new LargeMessage(step, LargeDisplayKind.Failed);

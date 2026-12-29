@@ -41,16 +41,11 @@
 
             <TextBlock Text="{x:Bind Settings.CollimationTitle, Mode=OneWay}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
             <StackPanel Style="{StaticResource Card}">
-                <StackPanel Orientation="Horizontal" Spacing="4" AutomationProperties.Name="{local:ResourceText Key=SettingsTolerance}">
-                    <RadioButton x:Name="Strict" GroupName="Tolerance" Content="{local:ResourceText Key=SettingsStrict}" MinWidth="0" Padding="8,6,8,0" Checked="OnTolerance" />
-                    <RadioButton x:Name="Standard" GroupName="Tolerance" Content="{local:ResourceText Key=SettingsStandard}" MinWidth="0" Padding="8,6,8,0" Checked="OnTolerance" />
-                    <RadioButton x:Name="Relaxed" GroupName="Tolerance" Content="{local:ResourceText Key=SettingsRelaxed}" MinWidth="0" Padding="8,6,8,0" Checked="OnTolerance" />
-                </StackPanel>
                 <Button Content="{x:Bind Settings.CalibrateTitle, Mode=OneWay}" Style="{StaticResource WideButton}" Command="{x:Bind Settings.CalibrateCommand}" />
                 <Button x:Name="ClearScrews" Content="{local:ResourceText Key=SettingsClearScrewCalibration}" Style="{StaticResource WideButton}" Command="{x:Bind Settings.ClearCalibrationCommand}" />
                 <CheckBox Content="{local:ResourceText Key=SettingsSoundWhenCollimated}" IsChecked="{x:Bind Settings.SoundCues, Mode=TwoWay}" />
             </StackPanel>
-            <TextBlock Text="{x:Bind Settings.ToleranceText, Mode=OneWay}" Style="{StaticResource SectionNote}" />
+            <TextBlock Text="{x:Bind panels:SettingsViewModel.CollimationText}" Style="{StaticResource SectionNote}" />
 
             <TextBlock Text="{local:ResourceText Key=SettingsMount}" Style="{StaticResource SectionTitle}" Margin="4,8,0,0" />
             <StackPanel Style="{StaticResource Card}">

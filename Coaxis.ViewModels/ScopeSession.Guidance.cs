@@ -1,6 +1,6 @@
 // Coaxis.ViewModels/ScopeSession.Guidance.cs
 // Purpose:
-//   The session's guidance: the screw-calibration wizard, instructions, the collimated state, focus and seeing.
+//   The session's guidance: the screw-calibration wizard, instructions, the verdict, focus and seeing.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -20,6 +20,9 @@ public sealed partial class ScopeSession
     /// <summary>Confidence needed for one screw-calibration measurement, 0 to 1.</summary>
     private const double CalibrationConfidence = 0.35;
 
+    /// <summary>Seconds between frames up to which the seeing is measured: a long exposure and its download.</summary>
+    private const double SlowestFrames = 5;
+
     /// <summary>Decides when the scope is collimated.</summary>
     private readonly CollimationDetector detector = new();
 
@@ -30,7 +33,7 @@ public sealed partial class ScopeSession
     private readonly FocusTracker focusTracker = new();
 
     /// <summary>Rates how steady the air is.</summary>
-    private readonly SeeingMonitor seeingMonitor = new();
+    private readonly SeeingMonitor seeingMonitor = new(maxGap: SlowestFrames);
 
     /// <summary>The active profile's screw calibrations, per mirror and kind of measurement.</summary>
     private Dictionary<(Mirror Mirror, AnalysisMode Mode), ScrewCalibration> calibrations = new();
@@ -47,17 +50,31 @@ public sealed partial class ScopeSession
     /// <summary>Backs <see cref="Seeing"/>.</summary>
     private SeeingReading? seeing;
 
-    /// <summary>The wizard's step, the screw instructions, or the collimated state.</summary>
+    /// <summary>The wizard's step, the screw instructions, or the verdict.</summary>
     public GuidanceState Guidance { get => guidance; private set => SetProperty(ref guidance, value); }
 
     /// <summary>Fine mode: the star's size now and the best seen; null until measured.</summary>
     public FocusReading? Focus { get => focus; private set => SetProperty(ref focus, value); }
 
-    /// <summary>How steady the air is, against the current tolerance; null until measured.</summary>
+    /// <summary>How steady the air is, against what is still useful; null until measured.</summary>
     public SeeingReading? Seeing { get => seeing; private set => SetProperty(ref seeing, value); }
 
-    /// <summary>How close counts as collimated.</summary>
-    public CollimationTolerance Tolerance => preferences.Tolerance;
+    /// <summary>The uncertainty of <see cref="Estimate"/>, in the units of its error; null until measured. Changes with <see cref="Estimate"/> and <see cref="Seeing"/>.</summary>
+    public double? Uncertainty => MeasurementUncertainty.Of(Estimate, Seeing);
+
+    /// <summary>
+    /// Whether the error counts as too small to measure: it is so now, or the verdict of collimated stands. False while the
+    /// seeing is too poor to say so.
+    /// </summary>
+    public bool IsWithinUncertainty => detector.Verdict switch
+    {
+        CollimationVerdict.Collimated => true,
+        CollimationVerdict.SeeingTooPoor => false,
+        _ => IsErrorHidden && Uncertainty <= MeasurementUncertainty.Limit(AnalysisMode),
+    };
+
+    /// <summary>Whether the error is smaller than its uncertainty at this moment.</summary>
+    private bool IsErrorHidden => Estimate is { } e && e.Error < Uncertainty;
 
     /// <summary>Play a sound when the scope becomes collimated.</summary>
     public bool SoundCues => preferences.SoundCues;
@@ -73,9 +90,6 @@ public sealed partial class ScopeSession
 
     /// <summary>The screw calibration for the mirror and the mode in use, or null.</summary>
     private ScrewCalibration? ActiveScrewCalibration => calibrations.GetValueOrDefault((Mirror, AnalysisMode));
-
-    /// <summary>The error that counts as collimated now.</summary>
-    private double Threshold => CollimationThresholds.Threshold(AnalysisMode, Tolerance);
 
     /// <summary>True when the wizard has enough samples, but they differ too much to be used.</summary>
     internal bool IsCalibrationUnsteady => calibrator is { Phase.IsMeasuring: true }
@@ -173,17 +187,6 @@ public sealed partial class ScopeSession
         ResetEstimate(); // the pattern just changed
     }
 
-    /// <summary>Sets how close counts as collimated, and judges again.</summary>
-    /// <param name="tolerance">The tolerance.</param>
-    public void SetTolerance(CollimationTolerance tolerance)
-    {
-        services.Ui.VerifyAccess();
-        UpdatePreferences(p => p with { Tolerance = tolerance });
-        OnPropertyChanged(nameof(Tolerance));
-        detector.Reset();
-        RefreshGuidance();
-    }
-
     /// <summary>Turns the collimated sound on or off.</summary>
     /// <param name="enabled">Whether to play it.</param>
     public void SetSoundCues(bool enabled)
@@ -253,10 +256,10 @@ public sealed partial class ScopeSession
             Focus = focusTracker.Reading;
         }
         seeingMonitor.Add(result, timestamp);
-        Seeing = seeingMonitor.Reading(Threshold);
+        Seeing = seeingMonitor.Reading(MeasurementUncertainty.SeeingReference(AnalysisMode));
     }
 
-    /// <summary>Advances the wizard and the collimated state after each frame.</summary>
+    /// <summary>Advances the wizard and the verdict after each frame.</summary>
     /// <param name="measured">Whether the frame could be measured (its star was found).</param>
     private void UpdateGuidance(bool measured)
     {
@@ -277,7 +280,7 @@ public sealed partial class ScopeSession
         }
         if (calibrator is null)
         {
-            if (detector.Update(Estimate, Threshold, Elapsed, measured)) services.Feedback.Collimated(SoundCues);
+            if (detector.Update(Estimate, Uncertainty, Elapsed, measured)) services.Feedback.Collimated(SoundCues);
             calibrationMonitor.Observe(Estimate, measured, ActiveScrewCalibration is not null, detector.IsCollimated,
                 services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0);
         }
@@ -309,15 +312,19 @@ public sealed partial class ScopeSession
             };
             return;
         }
-        g = g with { IsCollimated = detector.IsCollimated };
+        g = g with { IsCollimated = detector.IsCollimated, IsSeeingTooPoor = detector.Verdict == CollimationVerdict.SeeingTooPoor };
         if (g.IsPaused)
         {
             Guidance = g;
             return;
         }
-        if (!g.IsCollimated && calibration is not null) g = g with { CalibrationDoubt = DoubtAbout(calibration) };
-        if (!g.IsCollimated && g.FocusNeed == FocusNeed.None && g.CalibrationDoubt is null && calibration is not null && Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == AnalysisMode)
-            g = g with { Instructions = GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration) };
+        bool hasVerdict = detector.Verdict != CollimationVerdict.None;
+        if (!hasVerdict && calibration is not null) g = g with { CalibrationDoubt = DoubtAbout(calibration) };
+        // An error that cannot be told from none gives no direction to turn in.
+        if (!hasVerdict && !IsErrorHidden && g.FocusNeed == FocusNeed.None && g.CalibrationDoubt is null && calibration is not null
+            && Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == AnalysisMode)
+            g = g with { Instructions = Uncertainty is null
+                ? GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration) : GuidanceSolver.SolveFully(GuidanceSolver.ErrorVector(e), calibration) };
         Guidance = g;
     }
 
@@ -329,7 +336,7 @@ public sealed partial class ScopeSession
         : calibration.Side is null ? CalibrationDoubt.MayHaveMoved // also when one for another mode is trusted
         : calibrationMonitor.Doubt(AnalysisMode);
 
-    /// <summary>Forgets everything measured from frames: the estimate, the collimated state, focus and seeing.</summary>
+    /// <summary>Forgets everything measured from frames: the estimate, the verdict, focus and seeing.</summary>
     private void ResetMeasurements()
     {
         ResetEstimate();

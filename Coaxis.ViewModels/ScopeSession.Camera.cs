@@ -507,6 +507,7 @@ public sealed partial class ScopeSession
     private void ResetEstimate()
     {
         estimator.Reset();
+        seeingMonitor.Interrupt();
         Estimate = null;
     }
 }

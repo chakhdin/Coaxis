@@ -154,15 +154,6 @@
     <value>a sixteenth|an eighth|three sixteenths|a quarter|five sixteenths|three eighths|seven sixteenths|a half|nine sixteenths|five eighths|eleven sixteenths|three quarters|thirteen sixteenths|seven eighths|fifteen sixteenths</value>
     <comment>1 to 15 sixteenths of a turn as spoken, in order, separated by |. Used in SpokenTurnsFraction and SpokenTurnsMixed.</comment>
   </data>
-  <data name="ToleranceStrict" xml:space="preserve">
-    <value>Strict</value>
-  </data>
-  <data name="ToleranceStandard" xml:space="preserve">
-    <value>Standard</value>
-  </data>
-  <data name="ToleranceRelaxed" xml:space="preserve">
-    <value>Relaxed</value>
-  </data>
   <data name="ScrewNoChange" xml:space="preserve">
     <value>Turning screw {0} made no measurable change. Make sure it was screw {0} and turn it a little more, then try again.</value>
     <comment>{0} is the screw's letter.</comment>
@@ -381,7 +372,7 @@
     <value>Poor seeing: Fine mode can't settle tonight. Coarse is as close as it gets.</value>
   </data>
   <data name="SeeingAdvicePoorCoarse" xml:space="preserve">
-    <value>Poor seeing: the reading wanders. Wait for steadier air, or use Relaxed.</value>
+    <value>Poor seeing: the reading wanders. Wait for steadier air.</value>
   </data>
   <data name="ProfileNameEmpty" xml:space="preserve">
     <value>Enter a name for the profile.</value>

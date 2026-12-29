@@ -1,7 +1,6 @@
 // Coaxis.Core/Guidance.cs
 // Purpose:
-//   Collimation guidance (port of Guidance.swift): the collimated thresholds and tolerance, the three
-//   screws of a mirror, the screw calibration and the wizard that learns it, the solver that turns
+//   Collimation guidance (port of Guidance.swift): the three screws of a mirror, the screw calibration and the wizard that learns it, the solver that turns
 //   the measured error into screw turns, the detector that decides when the scope is collimated, and
 //   the guidance state shown by the UI.
 // Copyright (c) 2026 David Mercer
@@ -13,81 +12,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Coaxis.Core;
-
-// MARK: - Thresholds
-
-/// <summary>Thresholds for calling the scope collimated (to be tuned on real data).</summary>
-public static class CollimationThresholds
-{
-    /// <summary>Coarse mode: shadow offset divided by ring radius. Positive.</summary>
-    public const double Coarse = 0.015;
-
-    /// <summary>Fine mode: relative ring brightness asymmetry. Positive.</summary>
-    public const double Fine = 0.05;
-
-    /// <summary>The threshold for a mode, scaled by the tolerance.</summary>
-    /// <param name="mode">The analysis mode.</param>
-    /// <param name="tolerance">How strict to be. Default <see cref="CollimationTolerance.Standard"/>.</param>
-    /// <returns>The mode's base threshold times the tolerance factor; positive.</returns>
-    public static double Threshold(AnalysisMode mode, CollimationTolerance tolerance = CollimationTolerance.Standard) =>
-        (mode == AnalysisMode.Coarse ? Coarse : Fine) * tolerance.Factor();
-}
-
-/// <summary>
-/// How close is close enough. The standard thresholds are first estimates; until they are tuned on
-/// recordings from real telescopes, the user can make them stricter or looser. JSON is the raw value
-/// (<c>"strict"</c>, <c>"standard"</c>, <c>"relaxed"</c>).
-/// </summary>
-[JsonConverter(typeof(RawValueEnumConverter<CollimationTolerance>))]
-public enum CollimationTolerance
-{
-    /// <summary>0.6 times the standard threshold.</summary>
-    Strict,
-
-    /// <summary>The standard threshold.</summary>
-    Standard,
-
-    /// <summary>1.7 times the standard threshold.</summary>
-    Relaxed,
-}
-
-/// <summary>Members of <see cref="CollimationTolerance"/> (Swift's computed properties and <c>allCases</c>).</summary>
-public static class CollimationToleranceExtensions
-{
-    /// <summary>All tolerances, strictest first (Swift's <c>allCases</c> order).</summary>
-    public static IReadOnlyList<CollimationTolerance> AllCases { get; } =
-        new[] { CollimationTolerance.Strict, CollimationTolerance.Standard, CollimationTolerance.Relaxed };
-
-    /// <summary>The identifier, which is the raw value.</summary>
-    /// <param name="tolerance">The tolerance.</param>
-    /// <returns>"strict", "standard" or "relaxed".</returns>
-    public static string Id(this CollimationTolerance tolerance) => tolerance switch
-    {
-        CollimationTolerance.Strict => "strict",
-        CollimationTolerance.Standard => "standard",
-        _ => "relaxed",
-    };
-
-    /// <summary>The factor applied to the standard threshold.</summary>
-    /// <param name="tolerance">The tolerance.</param>
-    /// <returns>0.6, 1.0 or 1.7.</returns>
-    public static double Factor(this CollimationTolerance tolerance) => tolerance switch
-    {
-        CollimationTolerance.Strict => 0.6,
-        CollimationTolerance.Standard => 1.0,
-        _ => 1.7,
-    };
-
-    /// <summary>The title shown in the UI.</summary>
-    /// <param name="tolerance">The tolerance.</param>
-    /// <returns>"Strict", "Standard" or "Relaxed".</returns>
-    public static string Title(this CollimationTolerance tolerance) => tolerance switch
-    {
-        CollimationTolerance.Strict => Texts.Get("ToleranceStrict"),
-        CollimationTolerance.Standard => Texts.Get("ToleranceStandard"),
-        _ => Texts.Get("ToleranceRelaxed"),
-    };
-}
 
 // MARK: - Screws
 
@@ -616,6 +540,22 @@ public sealed class ScrewCalibrator
 /// <summary>Turns the measured error into screw turns.</summary>
 public static class GuidanceSolver
 {
+    /// <summary>Turns below this are too small to be named in sixteenths: "a tiny amount". Turns.</summary>
+    public const double TinyTurn = 1.0 / 32;
+
+    /// <summary>
+    /// Screw turns for an error that can be measured. When all of them are smaller than <see cref="TinyTurn"/>, they are given
+    /// all the same: in good seeing the error can still be measured then, and without an instruction the user could not go on.
+    /// </summary>
+    /// <param name="error">The error vector to cancel.</param>
+    /// <param name="calibration">The screw calibration.</param>
+    /// <returns>Zero to two instructions, largest turn first.</returns>
+    public static IReadOnlyList<ScrewInstruction> SolveFully(Point2 error, ScrewCalibration calibration)
+    {
+        IReadOnlyList<ScrewInstruction> turns = Solve(error, calibration);
+        return turns.Count > 0 ? turns : Solve(error, calibration, minimumTurn: 1e-6);
+    }
+
     /// <summary>
     /// Screw turns that move the error vector to zero, using the two screws that need the least turning
     /// and preferring tightening (Celestron advises keeping screws snug). Pairs whose responses are
@@ -623,9 +563,9 @@ public static class GuidanceSolver
     /// </summary>
     /// <param name="error">The error vector to cancel.</param>
     /// <param name="calibration">The screw calibration; screws without a response are not used.</param>
-    /// <param name="minimumTurn">Turns smaller than this (in absolute value) are dropped; NaN turns always are. Default 1/32.</param>
+    /// <param name="minimumTurn">Turns smaller than this (in absolute value) are dropped; NaN turns always are. Default <see cref="TinyTurn"/>.</param>
     /// <returns>Zero to two instructions, largest turn first.</returns>
-    public static IReadOnlyList<ScrewInstruction> Solve(Point2 error, ScrewCalibration calibration, double minimumTurn = 1.0 / 32)
+    public static IReadOnlyList<ScrewInstruction> Solve(Point2 error, ScrewCalibration calibration, double minimumTurn = TinyTurn)
     {
         var target = error * -1;
         (double Cost, (ScrewID, double)[] Turns)? best = null;
@@ -659,76 +599,124 @@ public static class GuidanceSolver
         e.Mode == AnalysisMode.Coarse ? e.Vector / SwiftMath.Max(e.Radius, 1e-9) : e.Vector;
 }
 
+/// <summary>What can be said about a telescope whose error is too small to measure.</summary>
+public enum CollimationVerdict
+{
+    /// <summary>Nothing: the error can be measured, or there are too few frames.</summary>
+    None,
+
+    /// <summary>The telescope is collimated as well as can be measured.</summary>
+    Collimated,
+
+    /// <summary>Also a telescope that is visibly off would look like this, so nothing can be said.</summary>
+    SeeingTooPoor,
+}
+
 /// <summary>
-/// Decides when the scope is collimated: error under the threshold continuously for a few seconds,
-/// with hysteresis so the state does not flicker at the boundary. A class here (a mutable struct in
+/// Decides when the scope is collimated: error under its uncertainty continuously for a few seconds, while that uncertainty
+/// is small enough to be of use. Hysteresis keeps the verdict from flickering at both limits. A class here (a mutable struct in
 /// Swift); not thread-safe. Where Swift would copy the value, call <see cref="Clone"/>.
 /// </summary>
 public sealed class CollimationDetector
 {
-    /// <summary>When the error first went under the threshold, seconds; null when it is not under.</summary>
+    /// <summary>
+    /// How many times <see cref="MeasurementUncertainty.Limit"/> the uncertainty must be before a verdict of collimated is taken
+    /// back, and how many times smaller before one of too poor seeing is. The uncertainty itself varies by about 15 % from one
+    /// few seconds to the next in the same air.
+    /// </summary>
+    internal const double LimitMargin = 1.4;
+
+    /// <summary>When the error first went under the uncertainty, seconds; null when it is not under or there is a verdict.</summary>
     private double? belowSince;
 
+    /// <summary>When the error first went over the release limit, seconds; null when it is not over or there is no verdict.</summary>
+    private double? aboveSince;
+
     /// <summary>Creates a detector.</summary>
-    /// <param name="holdSeconds">Seconds the error must stay under the threshold. Default 3.</param>
-    /// <param name="releaseFactor">Once collimated, the error must exceed the threshold times this to release. Default 1.3.</param>
-    public CollimationDetector(double holdSeconds = 3, double releaseFactor = 1.3)
+    /// <param name="holdSeconds">Seconds the error must stay under the uncertainty. Default 3.</param>
+    /// <param name="releaseFactor">The verdict ends when the error exceeds the uncertainty times this. Default 2: an error as large
+    /// as the uncertainty is measured up to 1.6 times as large in good air, and more when frames share the same air.</param>
+    /// <param name="releaseSeconds">Seconds it must exceed that. Default 3: twice as long as the smoothing at 10 frames a second.</param>
+    /// <param name="minimumSamples">Samples an estimate needs. Default <see cref="MeasurementUncertainty.MinimumSamples"/>.</param>
+    public CollimationDetector(double holdSeconds = 3, double releaseFactor = 2, double releaseSeconds = 3, int minimumSamples = MeasurementUncertainty.MinimumSamples)
     {
         HoldSeconds = holdSeconds;
         ReleaseFactor = releaseFactor;
+        ReleaseSeconds = releaseSeconds;
+        MinimumSamples = minimumSamples;
     }
 
-    /// <summary>Seconds the error must stay under the threshold.</summary>
-    public double HoldSeconds { get; set; }
+    /// <summary>Seconds the error must stay under the uncertainty.</summary>
+    public double HoldSeconds { get; }
 
-    /// <summary>Once collimated, the error must exceed the threshold times this to release.</summary>
-    public double ReleaseFactor { get; set; }
+    /// <summary>The verdict ends when the error exceeds the uncertainty times this.</summary>
+    public double ReleaseFactor { get; }
+
+    /// <summary>Seconds the error must exceed the release limit.</summary>
+    public double ReleaseSeconds { get; }
+
+    /// <summary>Samples an estimate needs.</summary>
+    public int MinimumSamples { get; }
+
+    /// <summary>The verdict now.</summary>
+    public CollimationVerdict Verdict { get; private set; }
 
     /// <summary>True while the scope counts as collimated.</summary>
-    public bool IsCollimated { get; private set; }
+    public bool IsCollimated => Verdict == CollimationVerdict.Collimated;
 
-    /// <summary>Forgets the state: not collimated, clock stopped.</summary>
+    /// <summary>Forgets the state: no verdict, clocks stopped.</summary>
     public void Reset()
     {
-        IsCollimated = false;
+        Verdict = CollimationVerdict.None;
         belowSince = null;
+        aboveSince = null;
     }
 
     /// <summary>
-    /// Feeds the latest estimate. No estimate, or fewer than 5 samples, resets. NaN errors never count
-    /// as under the threshold and never release (as in Swift).
+    /// Feeds the latest estimate. No estimate, too few samples or an unknown uncertainty resets. NaN errors never count
+    /// as under the uncertainty and never release (as in Swift).
     /// </summary>
     /// <param name="estimate">The smoothed estimate; null when there is none.</param>
-    /// <param name="threshold">The collimation threshold for the mode and tolerance.</param>
+    /// <param name="uncertainty">Its uncertainty (<see cref="MeasurementUncertainty.Of"/>); null when it is not known.</param>
     /// <param name="time">Monotonic time, seconds.</param>
     /// <param name="measured">False when this frame could not be measured, so <paramref name="estimate"/> only repeats
-    /// earlier frames. The scope never becomes collimated on such a frame.</param>
+    /// earlier frames. No verdict is given on such a frame.</param>
     /// <returns>True only at the moment the scope becomes collimated.</returns>
-    public bool Update(RollingEstimator.Estimate? estimate, double threshold, double time, bool measured = true)
+    public bool Update(RollingEstimator.Estimate? estimate, double? uncertainty, double time, bool measured = true)
     {
-        if (estimate is not { } e || e.SampleCount < 5)
+        if (estimate is not { } e || e.SampleCount < MinimumSamples || uncertainty is not { } u)
         {
             Reset();
             return false;
         }
-        if (IsCollimated)
+        double limit = MeasurementUncertainty.Limit(e.Mode);
+        if (Verdict != CollimationVerdict.None)
         {
-            if (e.Error > threshold * ReleaseFactor) Reset();
+            if (e.Error > u * ReleaseFactor)
+            {
+                aboveSince ??= time;
+                if (time - aboveSince >= ReleaseSeconds) Reset();
+                return false;
+            }
+            aboveSince = null;
+            if (IsCollimated && u > limit * LimitMargin) Verdict = CollimationVerdict.SeeingTooPoor;
+            else if (!IsCollimated && measured && e.Error < u && u < limit / LimitMargin)
+            {
+                Verdict = CollimationVerdict.Collimated;
+                return true;
+            }
             return false;
         }
-        if (!(e.Error < threshold))
+        if (!(e.Error < u))
         {
             belowSince = null;
             return false;
         }
-        double since = belowSince ?? time;
-        belowSince = since;
-        if (measured && time - since >= HoldSeconds)
-        {
-            IsCollimated = true;
-            return true;
-        }
-        return false;
+        belowSince ??= time;
+        if (!measured || time - belowSince < HoldSeconds) return false;
+        belowSince = null;
+        Verdict = u > limit ? CollimationVerdict.SeeingTooPoor : CollimationVerdict.Collimated;
+        return IsCollimated;
     }
 
     /// <summary>An independent copy, the equivalent of copying the Swift struct.</summary>
@@ -784,6 +772,10 @@ public sealed record GuidanceState
     [JsonRequired]
     public bool IsCollimated { get; init; }
 
+    /// <summary>The error is too small to measure, but the seeing is too poor to call that collimated (omitted from JSON when false).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsSeeingTooPoor { get; init; }
+
     /// <summary>Guidance waits until the mount stands still; there are no instructions meanwhile (omitted from JSON when false).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsPaused { get; init; }
@@ -799,7 +791,7 @@ public sealed record GuidanceState
         other is not null && Mode == other.Mode && Mirror == other.Mirror && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase)
         && CalibrationStep.Equals(other.CalibrationStep) && MeasurementProgress.Equals(other.MeasurementProgress)
         && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt
-        && IsPaused == other.IsPaused && FocusNeed == other.FocusNeed;
+        && IsSeeingTooPoor == other.IsSeeingTooPoor && IsPaused == other.IsPaused && FocusNeed == other.FocusNeed;
 
     /// <summary>Hash consistent with <see cref="Equals(GuidanceState?)"/>.</summary>
     /// <returns>The hash code.</returns>

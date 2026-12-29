@@ -10,18 +10,18 @@ namespace Coaxis.Core;
 
 /// <summary>
 /// How steady the air is, judged by how much the measurement wobbles from frame to frame
-/// compared with the collimation threshold.
+/// compared with the uncertainty that is still useful.
 /// </summary>
 [JsonConverter(typeof(RawValueEnumConverter<SeeingRating>))]
 public enum SeeingRating
 {
-    /// <summary>The wobble is well under the threshold: the reading settles quickly.</summary>
+    /// <summary>The wobble is well under the limit: the reading settles quickly.</summary>
     Good,
 
-    /// <summary>The wobble is comparable to the threshold: the reading settles, slowly.</summary>
+    /// <summary>The wobble is close to the limit: the reading settles, slowly.</summary>
     Fair,
 
-    /// <summary>The wobble is larger than the threshold: the reading can't resolve collimation this fine.</summary>
+    /// <summary>The wobble is larger than the limit: the reading can't tell whether the scope is collimated.</summary>
     Poor,
 }
 
@@ -43,9 +43,15 @@ public static class SeeingRatingExtensions
 /// <param name="Mode">The analysis mode the reading belongs to.</param>
 /// <param name="Rating">The rating.</param>
 /// <param name="Scatter">Frame-to-frame scatter of a single measurement, in error units (coarse: fraction of the ring radius; fine: asymmetry), per axis.</param>
-/// <param name="Ratio"><paramref name="Scatter"/> divided by the collimation threshold it was rated against.</param>
+/// <param name="Ratio"><see cref="Wobble"/>, or <paramref name="Scatter"/> while that is not known, divided by the reference it was rated against.</param>
 public sealed record SeeingReading(AnalysisMode Mode, SeeingRating Rating, double Scatter, double Ratio)
 {
+    /// <summary>
+    /// <see cref="Scatter"/>, or more when the measurement also wobbles over several frames, which frame-to-frame scatter does
+    /// not show; null until enough frames have been seen.
+    /// </summary>
+    public double? Wobble { get; init; }
+
     /// <summary>Advice to show; null when there is nothing to do about it.</summary>
     [JsonIgnore]
     public string? Advice => (Rating, Mode) switch
@@ -58,7 +64,8 @@ public sealed record SeeingReading(AnalysisMode Mode, SeeingRating Rating, doubl
 }
 
 /// <summary>
-/// Rates the seeing from the scatter between consecutive measurements.
+/// Rates the seeing from the scatter between consecutive measurements, and from how much the medians of consecutive groups
+/// of frames disagree (see <see cref="SeeingReading.Wobble"/>).
 /// Differences between consecutive frames cancel slow changes, such as a screw being turned,
 /// so only the fast wobble from the air counts. For independent Gaussian scatter sigma per axis,
 /// the length of a difference vector is Rayleigh distributed with scale sigma*sqrt(2), whose median is
@@ -67,7 +74,7 @@ public sealed record SeeingReading(AnalysisMode Mode, SeeingRating Rating, doubl
 /// </summary>
 public sealed class SeeingMonitor
 {
-    /// <summary>Ratio (scatter / threshold) below which the seeing is good.</summary>
+    /// <summary>Ratio (wobble / reference) below which the seeing is good.</summary>
     public const double GoodBelow = 0.5;
 
     /// <summary>Ratio above which the seeing is poor.</summary>
@@ -79,6 +86,16 @@ public sealed class SeeingMonitor
     /// <summary>Median of a Rayleigh distribution with scale 1, sqrt(4 ln 2).</summary>
     internal static readonly double RayleighMedian = Math.Sqrt(4 * Math.Log(2.0));
 
+    /// <summary>Frames in a group. Three groups are as long as the smoothing of <see cref="RollingEstimator"/>.</summary>
+    private const int GroupSize = 5;
+
+    /// <summary>
+    /// Turns the median length of first - 2 * second + third, for the medians of three groups, into the scatter of a single
+    /// frame that gives it when the frames are independent. The median of 5 frames has 0.536 of a frame's scatter per axis, the
+    /// sum has sqrt(6) times that, and sqrt(2 ln 2) is the median of a Rayleigh distribution. A steady change cancels in the sum.
+    /// </summary>
+    private static readonly double BendToScatter = 1 / (0.536 * Math.Sqrt(6) * Math.Sqrt(2 * Math.Log(2)));
+
     /// <summary>Mode of the stored differences; null when empty or after reset.</summary>
     private AnalysisMode? mode;
 
@@ -87,6 +104,12 @@ public sealed class SeeingMonitor
 
     /// <summary>The most recent differences, oldest first.</summary>
     private readonly List<double> differences = new();
+
+    /// <summary>The newest vectors without a gap, oldest first; at most three groups.</summary>
+    private readonly List<Point2> recent = new();
+
+    /// <summary>The most recent disagreements between three groups, oldest first.</summary>
+    private readonly List<double> bends = new();
 
     /// <summary>The remembered rating, for hysteresis.</summary>
     private SeeingRating? rating;
@@ -120,7 +143,16 @@ public sealed class SeeingMonitor
         mode = null;
         last = null;
         differences.Clear();
+        recent.Clear();
+        bends.Clear();
         rating = null;
+    }
+
+    /// <summary>The pattern has changed, for example because a screw was turned: later frames are not compared with earlier ones.</summary>
+    public void Interrupt()
+    {
+        last = null;
+        recent.Clear();
     }
 
     /// <summary>Adds a frame's result. Unusable results are skipped; a mode change resets.</summary>
@@ -136,27 +168,44 @@ public sealed class SeeingMonitor
             differences.Add((v - l.Vector).Length);
             if (differences.Count > Capacity) differences.RemoveRange(0, differences.Count - Capacity);
         }
+        else recent.Clear();
         last = (v, time);
+        recent.Add(v);
+        if (recent.Count < 3 * GroupSize) return;
+        bends.Add((GroupMedian(0) - GroupMedian(1) * 2 + GroupMedian(2)).Length);
+        if (bends.Count > Capacity) bends.RemoveRange(0, bends.Count - Capacity);
+        recent.RemoveAt(0);
+    }
+
+    /// <summary>The median of a group of <see cref="recent"/>.</summary>
+    /// <param name="group">0 for the oldest, to 2.</param>
+    /// <returns>The median of each coordinate.</returns>
+    private Point2 GroupMedian(int group)
+    {
+        List<Point2> frames = recent.GetRange(group * GroupSize, GroupSize);
+        return new Point2(Stats.Median(frames.Select(f => f.X).ToArray()), Stats.Median(frames.Select(f => f.Y).ToArray()));
     }
 
     /// <summary>
-    /// The current reading against <paramref name="threshold"/>, null until enough frames have been seen.
+    /// The current reading against <paramref name="reference"/>, null until enough frames have been seen.
     /// Updates the remembered rating (for hysteresis).
     /// </summary>
-    /// <param name="threshold">The collimation threshold for the mode and tolerance; a value that is not positive gives null.</param>
+    /// <param name="reference">The wobble that counts as fair (<see cref="MeasurementUncertainty.SeeingReference"/>); a value that is not positive gives null.</param>
     /// <returns>The reading, or null.</returns>
-    public SeeingReading? Reading(double threshold)
+    public SeeingReading? Reading(double reference)
     {
-        if (mode is not { } m || differences.Count < MinimumSamples || !(threshold > 0)) return null;
+        if (mode is not { } m || differences.Count < MinimumSamples || !(reference > 0)) return null;
         double scatter = Stats.Median(differences) / RayleighMedian;
-        double ratio = scatter / threshold;
+        // The larger one: the groups are fewer, so their median alone is sometimes too low by chance.
+        double? wobble = bends.Count < MinimumSamples ? null : Math.Max(scatter, Stats.Median(bends) * BendToScatter);
+        double ratio = (wobble ?? scatter) / reference;
         var next = Rate(ratio, rating);
         rating = next;
-        return new SeeingReading(m, next, scatter, ratio);
+        return new SeeingReading(m, next, scatter, ratio) { Wobble = wobble };
     }
 
     /// <summary>Rates a ratio, holding the previous rating until the ratio is clearly past a boundary.</summary>
-    /// <param name="ratio">Scatter divided by the threshold.</param>
+    /// <param name="ratio">Wobble divided by the reference.</param>
     /// <param name="previous">The previous rating, or null.</param>
     /// <returns>The new rating.</returns>
     internal static SeeingRating Rate(double ratio, SeeingRating? previous)

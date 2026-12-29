@@ -11,9 +11,34 @@ Spec: `.scratch/coaxis/spec.md`.
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** needs-verification
 
-- [ ] Tests on simulated stars with known error and seeing cover: collimated, not collimated, and seeing too poor.
-- [ ] The same small error counts as collimated in poor seeing and not in good seeing.
-- [ ] Too few frames never give a verdict.
-- [ ] The history stores the value and its uncertainty.
+- [x] Tests on simulated stars with known error and seeing cover: collimated, not collimated, and seeing too poor.
+- [x] The same small error counts as collimated in poor seeing and not in good seeing.
+- [x] Too few frames never give a verdict.
+- [x] The history stores the value and its uncertainty.
+
+## Comments
+
+29/12/2026, closed:
+The app now says "collimated" when the error stays below its own uncertainty. The value and its uncertainty are shown everywhere.
+
+**How it decides**
+- The uncertainty comes from the scatter of the current star between frames, and from the slower wander of groups of five frames. Steady drift is taken out, so turning a screw does not count as seeing. It is known after 26 frames (about 2.6 s at 10 frames per second); until then there is no verdict and "?" is shown.
+- It never goes below a floor for what the analysis itself can resolve: 0.1 pixel of shadow offset, or 0.015 near focus. These come from rendered stars.
+- Error below the uncertainty for 3 s: collimated. Error above twice the uncertainty for 3 s: no longer collimated. In 20 simulated minutes the verdict did not flicker.
+- If the uncertainty is above a limit, the app says that the seeing is too poor to judge. `MeasurementUncertainty.CoarseLimit` is 0.026 (coma of 0.6 wave, 20 % loss of peak brightness, at 20 waves of defocus). `FineLimit` is 0.085, the loosest limit of Collimation Buddy; it is a starting value, not derived from the optics.
+- No screw instruction is given while the error is hidden under the uncertainty. A turn below 1/32 that still matters is shown as "a tiny amount".
+
+**Also changed**
+- The fixed thresholds and the tolerance setting are gone. The parity tests with Swift leave out the verdict lines and compare the rest; the fixtures are unchanged.
+- The history and the recording report store the value and its uncertainty. The history no longer asks for a minimum confidence, because verdicts in rougher seeing would never have been saved.
+- `SessionSafetyTests.StopInEveryState` failed now and then, also on the commit before this ticket (one of two full runs). The simulated mount could report "stopped" while its last background update was still moving the star. `SimulatedMount.StopAllAsync` now waits for it, with a test. Real mounts are not affected.
+
+**Needs manual verification** (Coaxis.App was not compiled here, only read)
+- The app builds, and the status panel shows "± value" beside the reading, with "?" at first. The large display shows it too, and the texts fit.
+- Settings has no tolerance choice any more, and shows the note on how "collimated" is decided.
+- With the simulated star: the reading and the arrow turn green when collimated. With strong simulated seeing, the guidance panel and the large display say that the seeing is too poor to judge.
+- Instructions of "a tiny amount" read well in the guidance panel and on the large display.
+- History rows show ±, and the help topics read well.
+- On a real star: whether the uncertainty matches what the eye sees, and whether `CoarseLimit` and above all `FineLimit` are sensible.

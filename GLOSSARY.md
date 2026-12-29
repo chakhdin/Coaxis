@@ -16,6 +16,14 @@ _Avoid_: Calibration (on its own)
 Whether the camera sits nearer to the telescope than the sharp star ("inside focus") or beyond it ("outside focus").
 _Avoid_: Intrafocal, extrafocal
 
+**Uncertainty**:
+How far the measured error can be from the true one in the current seeing, taken from the wobble of the star on screen.
+_Avoid_: Tolerance, threshold
+
+**Collimated**:
+The remaining error is smaller than its uncertainty, and that uncertainty is small enough to be of use.
+_Avoid_: Within tolerance
+
 **Primary step**:
 The part of RC collimation that removes coma from the star in the centre of the field by adjusting the primary mirror.
 _Avoid_: Step 1, coma step

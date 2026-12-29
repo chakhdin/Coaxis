@@ -51,12 +51,6 @@ public sealed partial class SettingsView : UserControl
             Delete.Visibility = Show.If(Settings.DeleteProfileCommand.CanExecute(null));
             ClearScrews.Visibility = Show.If(Settings.ClearCalibrationCommand.CanExecute(null));
             (Settings.ObservingMode == ObservingMode.Night ? Night : Day).IsChecked = true;
-            (Settings.Tolerance switch
-            {
-                CollimationTolerance.Strict => Strict,
-                CollimationTolerance.Relaxed => Relaxed,
-                _ => Standard,
-            }).IsChecked = true;
         }
         finally { isUpdating = false; }
     }
@@ -87,16 +81,6 @@ public sealed partial class SettingsView : UserControl
     private void OnObserving(object sender, RoutedEventArgs e)
     {
         if (!isUpdating) Settings.ObservingMode = ReferenceEquals(sender, Night) ? ObservingMode.Night : ObservingMode.Day;
-    }
-
-    /// <summary>The user chose a tolerance.</summary>
-    /// <param name="sender">The choice.</param>
-    /// <param name="e">Unused.</param>
-    private void OnTolerance(object sender, RoutedEventArgs e)
-    {
-        if (isUpdating) return;
-        Settings.Tolerance = ReferenceEquals(sender, Strict) ? CollimationTolerance.Strict
-            : ReferenceEquals(sender, Relaxed) ? CollimationTolerance.Relaxed : CollimationTolerance.Standard;
     }
 
     /// <summary>Asks for the name and the type of a new telescope.</summary>
