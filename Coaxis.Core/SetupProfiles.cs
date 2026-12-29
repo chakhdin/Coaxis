@@ -1,7 +1,7 @@
 // Coaxis.Core/SetupProfiles.cs
 // Purpose:
 //   Telescope setup profiles and the store that holds them (port of SetupProfiles.swift): the type of telescope,
-//   screw calibrations, image orientation, camera settings and mount calibration, and which profile is in use.
+//   screw calibrations, drawings of the screws, image orientation, camera settings and mount calibration, and which profile is in use.
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -73,6 +73,10 @@ public sealed record SetupProfile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Telescope Telescope { get; init; }
 
+    /// <summary>How far the drawings of the screws are turned. Left out of the JSON when neither is.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ScrewDrawings ScrewDrawings { get; init; }
+
     /// <summary>Screw calibrations, one per mirror and analysis mode. Copied on set; read-only.</summary>
     [JsonRequired]
     public IReadOnlyList<ScrewCalibration> Calibrations
@@ -113,7 +117,7 @@ public sealed record SetupProfile
     public bool Equals(SetupProfile? other) =>
         other is not null && Id == other.Id && Name == other.Name && Calibrations.SequenceEqual(other.Calibrations)
         && Orientation == other.Orientation && CameraSettings == other.CameraSettings
-        && Telescope == other.Telescope && Equals(MountCalibration, other.MountCalibration);
+        && Telescope == other.Telescope && ScrewDrawings == other.ScrewDrawings && Equals(MountCalibration, other.MountCalibration);
 
     /// <summary>Hash consistent with <see cref="Equals(SetupProfile?)"/>.</summary>
     /// <returns>The hash code.</returns>

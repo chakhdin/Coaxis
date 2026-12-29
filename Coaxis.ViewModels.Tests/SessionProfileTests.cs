@@ -6,6 +6,7 @@
 
 using Coaxis.Core;
 using Coaxis.ViewModels;
+using Coaxis.ViewModels.Panels;
 using static Coaxis.ViewModels.Tests.UiThread;
 
 namespace Coaxis.ViewModels.Tests;
@@ -148,6 +149,68 @@ public class SessionProfileTests
         SetupProfile saved = ProfileLoader.Load(f.Store).Profiles.Active;
         Assert.Empty(saved.Calibrations);
         Assert.Equal(TelescopeType.Sct, saved.Telescope.Type);
+    });
+
+    /// <summary>Settings turns each mirror's drawing, says where screw A is now, and the angles stay with their telescope.</summary>
+    [Fact]
+    public Task EachScrewDrawingIsTurnedAndSaved() => Run(async f =>
+    {
+        ScopeSession s = await f.CreateAsync();
+        Guid first = s.ActiveProfileId;
+        s.CreateProfile("RC10", new Telescope(TelescopeType.Rc));
+        using var vm = new SettingsViewModel(s);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.Equal(("Screw A is at 10 o'clock", "Screw A is at 10 o'clock"), (vm.SecondaryScrewA, vm.PrimaryScrewA));
+        vm.RotateSecondaryScrewsCommand.Execute(null);
+        Assert.Contains(string.Empty, changed);
+        for (int i = 0; i < 3; i++) vm.RotatePrimaryScrewsCommand.Execute(null);
+        Assert.Equal(("Screw A is at 11 o'clock", "Screw A is at 1 o'clock"), (vm.SecondaryScrewA, vm.PrimaryScrewA));
+        await s.FlushAsync();
+        ScrewDrawings saved = ProfileLoader.Load(f.Store).Profiles.Active.ScrewDrawings;
+        Assert.Equal((30, 90), (saved.Secondary, saved.Primary));
+        Assert.Equal(saved, vm.ScrewDrawings);
+
+        changed.Clear();
+        s.SelectProfile(first);
+        Assert.Contains(string.Empty, changed);
+        Assert.Equal("Screw A is at 10 o'clock", vm.SecondaryScrewA);
+        s.SelectProfile(s.Profiles[1].Id);
+        Assert.Equal(saved, s.ScrewDrawings);
+    });
+
+    /// <summary>Turning the drawing changes neither the screw calibration nor the instructions; the drawings on screen follow.</summary>
+    [Fact]
+    public Task TurningTheScrewDrawingLeavesTheGuidance() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await f.Feed(s, 6, new Point2(10, 0));
+        await s.FlushAsync();
+        using var guidance = new GuidanceViewModel(s);
+        using var large = new LargeDisplayViewModel(s);
+        ScrewStep row = guidance.Steps[0];
+        GuidanceState before = s.Guidance;
+        ScrewInstruction[] instructions = before.Instructions.ToArray();
+        ScrewCalibration calibration = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
+        int rowChanges = 0, largeChanges = 0;
+        row.PropertyChanged += (_, _) => rowChanges++;
+        large.PropertyChanged += (_, _) => largeChanges++;
+
+        s.RotateScrewDrawing(Mirror.Secondary);
+        Assert.Same(before, s.Guidance);
+        Assert.NotNull(s.Estimate); // the measurement goes on
+        Assert.Same(row, guidance.Steps[0]);
+        Assert.Equal(11, row.Drawings.ClockHour(guidance.Mirror, ScrewID.A));
+        Assert.Equal(row.Drawings, guidance.ScrewDrawings);
+        Assert.Equal((1, true), (rowChanges, largeChanges > 0));
+
+        await f.Feed(s, 6, new Point2(10, 0));
+        Assert.Equal(instructions.Select(i => (i.Screw, i.Tighten, i.AmountText)), s.Guidance.Instructions.Select(i => (i.Screw, i.Tighten, i.AmountText)));
+        await s.FlushAsync();
+        SetupProfile saved = ProfileLoader.Load(f.Store).Profiles.Active;
+        Assert.Equal(30, saved.ScrewDrawings.Secondary);
+        Assert.Equal(calibration, Assert.Single(saved.Calibrations));
     });
 
     #endregion

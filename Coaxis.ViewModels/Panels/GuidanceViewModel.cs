@@ -53,9 +53,17 @@ public sealed class ScrewStep : ObservableObject
     /// <summary>Backs <see cref="Instruction"/>.</summary>
     private ScrewInstruction instruction;
 
+    /// <summary>Backs <see cref="Drawings"/>.</summary>
+    private ScrewDrawings drawings;
+
     /// <summary>Creates a step.</summary>
     /// <param name="instruction">The turn.</param>
-    internal ScrewStep(ScrewInstruction instruction) => this.instruction = instruction;
+    /// <param name="drawings">How far the drawings of the screws are turned.</param>
+    internal ScrewStep(ScrewInstruction instruction, ScrewDrawings drawings)
+    {
+        this.instruction = instruction;
+        this.drawings = drawings;
+    }
 
     /// <summary>The turn. A new reading changes it while the row stays.</summary>
     public ScrewInstruction Instruction
@@ -67,6 +75,13 @@ public sealed class ScrewStep : ObservableObject
             instruction = value;
             OnPropertyChanged(string.Empty);
         }
+    }
+
+    /// <summary>How far the drawings of the screws are turned, for the row's drawing. The user can turn them while the row stays.</summary>
+    public ScrewDrawings Drawings
+    {
+        get => drawings;
+        internal set => SetProperty(ref drawings, value);
     }
 
     /// <summary>"Screw A".</summary>
@@ -88,7 +103,8 @@ public sealed class GuidanceViewModel : PanelViewModel
     public GuidanceViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AnalysisMode),
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.LatestResult),
-            nameof(ScopeSession.Estimate), nameof(ScopeSession.Mount), nameof(ScopeSession.AutoRecenter), nameof(ScopeSession.OffersMountCalibration), nameof(ScopeSession.Replay))
+            nameof(ScopeSession.Estimate), nameof(ScopeSession.Mount), nameof(ScopeSession.AutoRecenter), nameof(ScopeSession.OffersMountCalibration), nameof(ScopeSession.Replay),
+            nameof(ScopeSession.ScrewDrawings))
     {
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide);
@@ -213,6 +229,9 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The mirror whose screws are meant, for the drawing.</summary>
     public Mirror Mirror => Guidance.Mirror;
 
+    /// <summary>How far the drawings of the screws are turned.</summary>
+    public ScrewDrawings ScrewDrawings => Session.ScrewDrawings;
+
     /// <summary>The screw the wizard is about, for the drawing; null when none.</summary>
     public ScrewID? Screw => Phase?.Screw ?? Guidance.UnfeltScrew;
 
@@ -232,8 +251,12 @@ public sealed class GuidanceViewModel : PanelViewModel
         {
             IReadOnlyList<ScrewInstruction> now = Panel == GuidancePanel.Instructions ? Guidance.Instructions : Array.Empty<ScrewInstruction>();
             if (steps.Select(s => s.Instruction.Screw).SequenceEqual(now.Select(i => i.Screw)))
-                for (int i = 0; i < now.Count; i++) steps[i].Instruction = now[i];
-            else steps = now.Select(i => new ScrewStep(i)).ToArray();
+                for (int i = 0; i < now.Count; i++)
+                {
+                    steps[i].Instruction = now[i];
+                    steps[i].Drawings = ScrewDrawings;
+                }
+            else steps = now.Select(i => new ScrewStep(i, ScrewDrawings)).ToArray();
             return steps;
         }
     }

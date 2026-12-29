@@ -33,7 +33,7 @@ public sealed partial class GuidanceView : UserControl
     {
         bool calibrating = Guidance.Panel == GuidancePanel.Calibrating;
         Diagram.Visibility = Show.If(calibrating);
-        if (calibrating) Diagram.ShowTurn(Guidance.Mirror, Guidance.Screw, tightens: true);
+        if (calibrating) Diagram.ShowTurn(Guidance.Mirror, Guidance.ScrewDrawings, Guidance.Screw, tightens: true);
         Heading.Style = (Style)Application.Current.Resources[Guidance.Panel == GuidancePanel.Collimated ? "GoodHeadlineText" : "HeadlineText"];
         Text.Style = (Style)Application.Current.Resources[Guidance.HasFailed ? "WarningText" : "BodyText"];
     }
@@ -45,8 +45,8 @@ public sealed partial class GuidanceView : UserControl
     {
         var diagram = (ScrewDiagram)sender;
         if (diagram.DataContext is not ScrewStep step) return;
-        diagram.ShowTurn(Guidance.Mirror, step.Instruction.Screw, step.Instruction.Tighten);
-        step.PropertyChanged += (_, _) => diagram.ShowTurn(Guidance.Mirror, step.Instruction.Screw, step.Instruction.Tighten); // both live as long as the row
+        diagram.ShowTurn(Guidance.Mirror, step.Drawings, step.Instruction.Screw, step.Instruction.Tighten);
+        step.PropertyChanged += (_, _) => diagram.ShowTurn(Guidance.Mirror, step.Drawings, step.Instruction.Screw, step.Instruction.Tighten); // both live as long as the row
     }
 
     /// <summary>A step's Apply button is on screen; it is for the simulated star only.</summary>

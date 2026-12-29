@@ -44,6 +44,7 @@ public static class HelpContent
             Texts.Get("HelpCalibratingTheScrews2"),
             Texts.Get("HelpCalibratingTheScrewsRepeat"),
             Texts.Get("HelpCalibratingTheScrewsOrder"),
+            Texts.Get("HelpCalibratingTheScrewsRotate"),
             Texts.Get("HelpCalibratingTheScrewsSide"),
             Texts.Get("HelpCalibratingTheScrews3"),
             Texts.Get("HelpCalibratingTheScrews4"),

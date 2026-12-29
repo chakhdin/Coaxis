@@ -55,6 +55,9 @@
   <data name="HelpCalibratingTheScrewsOrder" xml:space="preserve">
     <value>Pick any screw as A; B and C follow clockwise. On an SCT, look at the secondary screws from the front. On an RC, look at the primary screws from behind. The drawing beside the instruction shows the screws as you see them there, and Settings shows them under Telescope.</value>
   </data>
+  <data name="HelpCalibratingTheScrewsRotate" xml:space="preserve">
+    <value>If the drawing does not match your telescope, tap **Rotate** under it in Settings until it does. Each tap turns it clockwise by one hour on a clock, and 12 taps bring it back. The app remembers this for each telescope and each mirror. Only the drawings turn: the letters of the screws, the screw calibration and the instructions stay the same.</value>
+  </data>
   <data name="HelpCalibratingTheScrews3" xml:space="preserve">
     <value>Recalibrate after rotating the camera in the telescope, changing the diagonal, the lens, or a large zoom change.</value>
   </data>
@@ -68,7 +71,7 @@
     <value>Telescope Profiles</value>
   </data>
   <data name="HelpTelescopeProfiles1" xml:space="preserve">
-    <value>Each telescope keeps its own profile: its type, the screw calibrations, image orientation, camera settings and mount calibration. Your first setup is in **My Telescope**.</value>
+    <value>Each telescope keeps its own profile: its type, the drawings of the screws, the screw calibrations, image orientation, camera settings and mount calibration. Your first setup is in **My Telescope**.</value>
   </data>
   <data name="HelpTelescopeProfiles2" xml:space="preserve">
     <value>When you start using another telescope, open Settings and tap **New Profile…** under Telescope. Name it and choose **SCT** or **RC**, and the app switches to it, uncalibrated. Set the orientation and camera, then calibrate the screws and the mount.</value>
@@ -567,8 +570,12 @@
   <data name="MountActivityMoving" xml:space="preserve">
     <value>Moving…</value>
   </data>
+  <data name="SettingsScrewA" xml:space="preserve">
+    <value>Screw A is at {0} o'clock</value>
+    <comment>{0} is an hour on a clock face, 1 to 12: the place of the screw in the drawing.</comment>
+  </data>
   <data name="SettingsNoteProfile" xml:space="preserve">
-    <value>The type of telescope, screw calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
+    <value>The type of telescope, drawings of the screws, screw calibrations, image orientation, camera and mount calibration are saved separately for each profile.</value>
   </data>
   <data name="SettingsNoteNewProfile" xml:space="preserve">
     <value>Name the telescope and choose its type. The new profile starts uncalibrated.</value>

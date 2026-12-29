@@ -35,7 +35,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     public LargeDisplayViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.LatestImage), nameof(ScopeSession.LatestResult),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar),
-            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.Replay))
+            nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.Replay),
+            nameof(ScopeSession.ScrewDrawings))
     {
         Guidance = new GuidanceViewModel(session);
         status = new StatusViewModel(session);
@@ -45,7 +46,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         message = Follow();
     }
 
-    /// <summary>The guidance panel, for its buttons, its mirror and its progress.</summary>
+    /// <summary>The guidance panel, for its buttons, its mirror, the drawing of the screws and its progress.</summary>
     public GuidanceViewModel Guidance { get; }
 
     /// <summary>Whether the display is on screen in place of the panels.</summary>

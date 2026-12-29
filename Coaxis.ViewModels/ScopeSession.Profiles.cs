@@ -26,6 +26,9 @@ public sealed partial class ScopeSession
     /// <summary>What the user said about the telescope in use.</summary>
     public Telescope Telescope => profileStore.Active.Telescope;
 
+    /// <summary>How far the drawings of the screws are turned for the telescope in use.</summary>
+    public ScrewDrawings ScrewDrawings => profileStore.Active.ScrewDrawings;
+
     /// <summary>Whether any screw calibration is saved for the telescope in use; one from a recording does not count.</summary>
     internal bool HasScrewCalibrations => profileStore.Active.Calibrations.Count > 0;
 
@@ -73,6 +76,15 @@ public sealed partial class ScopeSession
     {
         bool deleted = ChangeProfiles(p => p.Delete(id));
         if (deleted) _ = ChangeHistoryAsync(h => h.DeleteAll(id));
+    }
+
+    /// <summary>Turns the drawing of a mirror's screws one clock hour clockwise. Calibrations and instructions stay as they are.</summary>
+    /// <param name="mirror">The mirror.</param>
+    public void RotateScrewDrawing(Mirror mirror)
+    {
+        services.Ui.VerifyAccess();
+        UpdateActiveProfile(p => p with { ScrewDrawings = p.ScrewDrawings.Rotated(mirror) });
+        OnPropertyChanged(nameof(ScrewDrawings));
     }
 
     /// <summary>Turns the picture a further 90 degrees clockwise.</summary>
@@ -144,6 +156,7 @@ public sealed partial class ScopeSession
         LoadCalibrations();
         ForgetFocusSide();
         OnPropertyChanged(nameof(Telescope));
+        OnPropertyChanged(nameof(ScrewDrawings));
         OnPropertyChanged(nameof(ImageOrientation));
         if (!UsesSimulatedStar) SetCameraSettings(profileStore.Active.CameraSettings);
         MountCalibration? calibration = profileStore.Active.MountCalibration;

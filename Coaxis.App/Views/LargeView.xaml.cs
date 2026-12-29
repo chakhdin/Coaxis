@@ -40,7 +40,7 @@ public sealed partial class LargeView : UserControl
     private void Update()
     {
         Diagram.Visibility = Show.If(Display.Turn is not null);
-        if (Display.Turn is { } turn) Diagram.ShowTurn(Display.Guidance.Mirror, turn.Screw, turn.Tighten);
+        if (Display.Turn is { } turn) Diagram.ShowTurn(Display.Guidance.Mirror, Display.Guidance.ScrewDrawings, turn.Screw, turn.Tighten);
         Apply.Visibility = Show.If(Display.CanApply);
         var style = (Style)Resources[Display.Kind == LargeDisplayKind.Collimated ? "GoodLargeText" : "LargeText"];
         if (HeadlineLine.Style != style) HeadlineLine.Style = style;

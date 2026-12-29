@@ -17,13 +17,16 @@ using Windows.Foundation;
 namespace Coaxis.App.Views;
 
 /// <summary>
-/// A mirror's screws as the user looks at them, the secondary from the front and the primary from behind: A at 10 o'clock,
-/// B and C clockwise from it. The primary has the focuser in its middle.
+/// A mirror's screws as the user looks at them, the secondary from the front and the primary from behind: A where the
+/// user has turned it, B and C clockwise from it. The primary has the focuser in its middle.
 /// </summary>
 public sealed partial class ScrewDiagram : Canvas
 {
     /// <summary>The mirror.</summary>
     private Mirror mirror;
+
+    /// <summary>How far the drawings are turned.</summary>
+    private ScrewDrawings drawings;
 
     /// <summary>The screw to turn, or null.</summary>
     private ScrewID? screw;
@@ -40,12 +43,14 @@ public sealed partial class ScrewDiagram : Canvas
 
     /// <summary>Shows a turn.</summary>
     /// <param name="of">The mirror.</param>
+    /// <param name="turned">How far the drawings are turned.</param>
     /// <param name="which">The screw, or null for none.</param>
     /// <param name="tightens">Whether to tighten it.</param>
-    internal void ShowTurn(Mirror of, ScrewID? which, bool tightens)
+    internal void ShowTurn(Mirror of, ScrewDrawings turned, ScrewID? which, bool tightens)
     {
-        if (of == mirror && which == screw && tightens == tighten && Children.Count > 0) return;
+        if (of == mirror && turned == drawings && which == screw && tightens == tighten && Children.Count > 0) return;
         mirror = of;
+        drawings = turned;
         screw = which;
         tighten = tightens;
         Draw();
@@ -79,7 +84,7 @@ public sealed partial class ScrewDiagram : Canvas
             Add(new Ellipse { Width = 0.36 * r, Height = 0.36 * r, Stroke = Brush(white with { A = 128 }), StrokeThickness = 1.5 }, 0.82 * r, 0.82 * r); // inside the arrows
         foreach (ScrewID id in Enum.GetValues<ScrewID>())
         {
-            double angle = -Math.PI / 2 - Math.PI / 3 + (int)id * 2 * Math.PI / 3;
+            double angle = drawings.ClockHour(mirror, id) * Math.PI / 6 - Math.PI / 2; // 12 is at the top
             var at = new Point(r + 0.62 * r * Math.Cos(angle), r + 0.62 * r * Math.Sin(angle));
             bool on = id == screw;
             double dot = 0.2 * r;
@@ -103,7 +108,7 @@ public sealed partial class ScrewDiagram : Canvas
     /// <param name="width">The width of its lines.</param>
     private void AddTurn(Point center, double radius, double head, Rgba color, double width)
     {
-        double one = (-150 - 60) * Math.PI / 180, other = 0; // 210 degrees, turned with the diagram
+        double one = (-150 - 60) * Math.PI / 180, other = 0; // 210 degrees, over the top of the screw
         (double start, double end) = tighten ? (one, other) : (other, one);
         // The point on the arc at an angle in radians.
         Point On(double angle) => new(center.X + radius * Math.Cos(angle), center.Y + radius * Math.Sin(angle));

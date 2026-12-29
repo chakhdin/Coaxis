@@ -44,12 +44,14 @@ public sealed class SettingsViewModel : PanelViewModel
             nameof(ScopeSession.RecordedFrames), nameof(ScopeSession.ImageOrientation), nameof(ScopeSession.ShowStarInset),
             nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash),
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide),
-            nameof(ScopeSession.Replay))
+            nameof(ScopeSession.Replay), nameof(ScopeSession.ScrewDrawings))
     {
         CreateProfileCommand = Command(CreateProfile, () => IsUsable(NewProfileName));
         DeleteProfileCommand = Command(() => session.DeleteProfile(session.ActiveProfileId), () => Profiles.Count > 1);
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         ClearCalibrationCommand = Command(session.ClearScrewCalibration, () => session.Guidance.IsCalibrated && session.Replay is null);
+        RotateSecondaryScrewsCommand = Command(() => session.RotateScrewDrawing(Mirror.Secondary));
+        RotatePrimaryScrewsCommand = Command(() => session.RotateScrewDrawing(Mirror.Primary));
         RotateCommand = Command(session.RotateImage);
         StopReplayCommand = Command(session.StopReplay, () => session.Replay is not null);
     }
@@ -76,6 +78,15 @@ public sealed class SettingsViewModel : PanelViewModel
 
     /// <summary>What the user said about the telescope in use; <see cref="ChangeTelescopeAsync"/> changes it.</summary>
     public Telescope Telescope => Session.Telescope;
+
+    /// <summary>How far the drawings of the screws are turned.</summary>
+    public ScrewDrawings ScrewDrawings => Session.ScrewDrawings;
+
+    /// <summary>"Screw A is at 10 o'clock", in the secondary's drawing.</summary>
+    public string SecondaryScrewA => ScrewAText(Mirror.Secondary);
+
+    /// <summary>"Screw A is at 10 o'clock", in the primary's drawing.</summary>
+    public string PrimaryScrewA => ScrewAText(Mirror.Primary);
 
     /// <summary>The question before deleting.</summary>
     public string DeleteQuestion => Texts.Format("SettingsDeleteQuestion", SelectedProfile?.Name);
@@ -172,6 +183,12 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>Forgets the screw calibration of the mode on screen.</summary>
     public IRelayCommand ClearCalibrationCommand { get; }
 
+    /// <summary>Turns the drawing of the secondary's screws one clock hour.</summary>
+    public IRelayCommand RotateSecondaryScrewsCommand { get; }
+
+    /// <summary>Turns the drawing of the primary's screws one clock hour.</summary>
+    public IRelayCommand RotatePrimaryScrewsCommand { get; }
+
     /// <summary>Turns the picture a further 90 degrees.</summary>
     public IRelayCommand RotateCommand { get; }
 
@@ -208,6 +225,11 @@ public sealed class SettingsViewModel : PanelViewModel
         }
         Session.SetTelescope(wanted);
     }
+
+    /// <summary>Says where screw A is.</summary>
+    /// <param name="mirror">The mirror.</param>
+    /// <returns>The text.</returns>
+    private string ScrewAText(Mirror mirror) => Texts.Format("SettingsScrewA", ScrewDrawings.ClockHour(mirror, ScrewID.A));
 
     /// <summary>Whether a new telescope may have a name.</summary>
     /// <param name="name">The name.</param>

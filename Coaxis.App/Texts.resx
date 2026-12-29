@@ -396,6 +396,18 @@
   <data name="SettingsSecondaryScrews" xml:space="preserve">
     <value>Secondary, from the front</value>
   </data>
+  <data name="SettingsRotateScrews" xml:space="preserve">
+    <value>Rotate</value>
+    <comment>The button that turns the drawing of the screws. SettingsRotatePrimaryScrews and SettingsRotateSecondaryScrews begin with the same word.</comment>
+  </data>
+  <data name="SettingsRotatePrimaryScrews" xml:space="preserve">
+    <value>Rotate the drawing of the primary screws</value>
+    <comment>Read out by a screen reader.</comment>
+  </data>
+  <data name="SettingsRotateSecondaryScrews" xml:space="preserve">
+    <value>Rotate the drawing of the secondary screws</value>
+    <comment>Read out by a screen reader.</comment>
+  </data>
   <data name="TelescopeType" xml:space="preserve">
     <value>Type of telescope</value>
   </data>

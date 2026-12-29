@@ -20,10 +20,16 @@
                     <StackPanel x:Name="PrimaryScrews" Width="130" Spacing="4">
                         <local:ScrewDiagram x:Name="PrimaryDiagram" Width="84" Height="84" HorizontalAlignment="Left" />
                         <TextBlock Text="{local:ResourceText Key=SettingsPrimaryScrews}" Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{x:Bind Settings.PrimaryScrewA, Mode=OneWay}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+                        <Button Content="{local:ResourceText Key=SettingsRotateScrews}" Command="{x:Bind Settings.RotatePrimaryScrewsCommand}"
+                                AutomationProperties.Name="{local:ResourceText Key=SettingsRotatePrimaryScrews}" AutomationProperties.HelpText="{x:Bind Settings.PrimaryScrewA, Mode=OneWay}" />
                     </StackPanel>
                     <StackPanel Width="130" Spacing="4">
-                        <local:ScrewDiagram Width="84" Height="84" HorizontalAlignment="Left" />
+                        <local:ScrewDiagram x:Name="SecondaryDiagram" Width="84" Height="84" HorizontalAlignment="Left" />
                         <TextBlock Text="{local:ResourceText Key=SettingsSecondaryScrews}" Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{x:Bind Settings.SecondaryScrewA, Mode=OneWay}" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+                        <Button Content="{local:ResourceText Key=SettingsRotateScrews}" Command="{x:Bind Settings.RotateSecondaryScrewsCommand}"
+                                AutomationProperties.Name="{local:ResourceText Key=SettingsRotateSecondaryScrews}" AutomationProperties.HelpText="{x:Bind Settings.SecondaryScrewA, Mode=OneWay}" />
                     </StackPanel>
                 </StackPanel>
                 <Button Content="{local:ResourceText Key=SettingsHistory}" Style="{StaticResource WideButton}" Click="OnHistory" />

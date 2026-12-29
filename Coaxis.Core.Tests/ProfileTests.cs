@@ -199,6 +199,76 @@ public class ProfileTests
         Assert.Contains("\"mirror\":\"primary\"", json);
     }
 
+    /// <summary>Both drawings of the screws load as they were turned; a profile without them has screw A at 10 o'clock.</summary>
+    [Fact]
+    public void Load_KeepsTheAngleOfEachScrewDrawing()
+    {
+        var store = MakeStore();
+        Assert.DoesNotContain("screwDrawings", JsonSerializer.Serialize(store, SwiftJson.Options)); // as files from before there was a choice
+        store.Create("RC10", telescope: new Telescope(TelescopeType.Rc));
+        ScrewDrawings turned = default(ScrewDrawings).Rotated(Mirror.Secondary).Rotated(Mirror.Primary).Rotated(Mirror.Primary);
+        store.Active = store.Active with { ScrewDrawings = turned };
+        var kv = new MemoryKeyValueStore();
+        Assert.True(ProfilePersistence.Save(store, kv));
+        Assert.Contains("\"screwDrawings\":{\"secondary\":30,\"primary\":60}", Encoding.UTF8.GetString(kv.Get("setupProfiles")!));
+        var loaded = ProfilePersistence.Load(kv);
+        Assert.Equal(store, loaded);
+        Assert.Equal(turned, loaded.Active.ScrewDrawings);
+        Assert.Equal(default, loaded.Profiles[0].ScrewDrawings);
+        Assert.Equal(10, loaded.Profiles[0].ScrewDrawings.ClockHour(Mirror.Secondary, ScrewID.A));
+        Assert.NotEqual(store.Active, store.Active with { ScrewDrawings = default });
+    }
+
+    /// <summary>A damaged angle gives the drawing its first position; the rest of the profile and the other angle are kept.</summary>
+    /// <param name="saved">What the file has for the drawings.</param>
+    /// <param name="secondary">The secondary's angle as loaded.</param>
+    /// <param name="primary">The primary's angle as loaded.</param>
+    [Theory]
+    [InlineData("{\"secondary\":45,\"primary\":60}", 0, 60)]
+    [InlineData("{\"secondary\":330,\"primary\":360}", 330, 0)]
+    [InlineData("{\"secondary\":-30,\"primary\":1e99}", 0, 0)]
+    [InlineData("{\"secondary\":\"30\",\"primary\":[90]}", 0, 0)]
+    [InlineData("{\"secondary\":null,\"primary\":30.5}", 0, 0)]
+    [InlineData("{\"primary\":90}", 0, 90)]
+    [InlineData("null", 0, 0)]
+    [InlineData("[30,60]", 0, 0)]
+    [InlineData("30", 0, 0)]
+    public void Load_DamagedScrewDrawing_KeepsTheProfile(string saved, int secondary, int primary)
+    {
+        var store = MakeStore();
+        var node = JsonNode.Parse(JsonSerializer.Serialize(store, SwiftJson.Options))!;
+        node["profiles"]![0]!["screwDrawings"] = JsonNode.Parse(saved);
+        var kv = new MemoryKeyValueStore();
+        kv.Set("setupProfiles", Encoding.UTF8.GetBytes(node.ToJsonString()));
+        SetupProfile loaded = ProfilePersistence.Load(kv).Active;
+        Assert.Equal((secondary, primary), (loaded.ScrewDrawings.Secondary, loaded.ScrewDrawings.Primary));
+        Assert.Equal(store.Active, loaded with { ScrewDrawings = default });
+        Assert.Null(kv.Get(ProfilePersistence.UnreadableKey));
+    }
+
+    /// <summary>Each press moves the screws of one mirror one clock hour on; twelve bring them back.</summary>
+    /// <param name="mirror">The mirror whose drawing is turned.</param>
+    /// <param name="other">The other mirror.</param>
+    [Theory]
+    [InlineData(Mirror.Secondary, Mirror.Primary)]
+    [InlineData(Mirror.Primary, Mirror.Secondary)]
+    public void ScrewDrawings_TwelveTurnsAreAWholeOne(Mirror mirror, Mirror other)
+    {
+        ScrewDrawings drawings = default;
+        var hours = new List<int>();
+        for (int i = 0; i < 12; i++)
+        {
+            drawings = drawings.Rotated(mirror);
+            int a = drawings.ClockHour(mirror, ScrewID.A);
+            hours.Add(a);
+            Assert.Equal((a + 3) % 12 + 1, drawings.ClockHour(mirror, ScrewID.B)); // a third of a turn clockwise from A
+            Assert.Equal((a + 7) % 12 + 1, drawings.ClockHour(mirror, ScrewID.C));
+            Assert.Equal(10, drawings.ClockHour(other, ScrewID.A));
+        }
+        Assert.Equal(new[] { 11, 12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, hours);
+        Assert.Equal(default, drawings);
+    }
+
     /// <summary>Profiles that share an id in a damaged file get their own when read, so deleting one leaves the others.</summary>
     [Fact]
     public void Json_GivesProfilesWithTheSameIdTheirOwn()

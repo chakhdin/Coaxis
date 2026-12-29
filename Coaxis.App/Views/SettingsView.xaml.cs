@@ -30,7 +30,6 @@ public sealed partial class SettingsView : UserControl
         this.session = session;
         Settings = new SettingsViewModel(session);
         InitializeComponent();
-        PrimaryDiagram.ShowTurn(Mirror.Primary, null, tightens: true);
         Scope.Changed += OnTelescope;
         Settings.PropertyChanged += (_, _) => Update();
         Update();
@@ -48,6 +47,8 @@ public sealed partial class SettingsView : UserControl
             if (Profile.ItemsSource != Settings.Profiles) Profile.ItemsSource = Settings.Profiles;
             Profile.SelectedItem = Settings.SelectedProfile;
             Scope.Set(Settings.Telescope);
+            PrimaryDiagram.ShowTurn(Mirror.Primary, Settings.ScrewDrawings, null, tightens: true);
+            SecondaryDiagram.ShowTurn(Mirror.Secondary, Settings.ScrewDrawings, null, tightens: true);
             PrimaryScrews.Visibility = Show.If(Settings.Telescope.Type == TelescopeType.Rc);
             Delete.Visibility = Show.If(Settings.DeleteProfileCommand.CanExecute(null));
             ClearScrews.Visibility = Show.If(Settings.ClearCalibrationCommand.CanExecute(null));
