@@ -47,3 +47,15 @@ Found, not fixed: `FollowingTheAppCollimates` with a simulated mount can fail wh
 - Simulated focuser on both sides of focus: the long axes of the field stars turn by 90 degrees, and the shadows stay on the same side.
 - Change between an SCT and an RC profile with the simulated star on: the picture changes, and the simulated mount and focuser are disconnected.
 - The picture is fluent with nine stars, and the new sentences in the note under Simulated Star and in the help topic "Telescope Profiles" read well.
+
+29/12/2026, comment:
+Review: checked against the ticket, story 6 and the RC simulator part of the spec's testing decisions (the ticket cites no story by number), the research notes, and every rule of CODING_STANDARDS.md. The four criteria are met. The numbers of the model were compared with source [B] and agree: 1.25 mm and 0.36 mm for 10 degrees, and a design astigmatism of about five times the real one.
+
+Found and fixed:
+- A strongly stretched star, as near focus with astigmatism, was cut off at a sharp border instead of fading out. New test.
+- A picture that is too large failed with another exception for an RC than for an SCT and than the documentation says. Both now use the same check. New test case.
+- The description of SyntheticFrameSource spoke only of a shadow that the screws move; it now covers the RC. A constant stood among the fields. No test.
+
+Tests: the solution builds without warnings, and all 1505 tests that run on Linux pass, in one command.
+
+Not fixed: nothing found that is left open. Coaxis.App is not changed by this ticket and was not compiled. The list under **Needs manual verification** above still stands.

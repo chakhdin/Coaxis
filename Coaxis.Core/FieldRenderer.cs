@@ -33,15 +33,13 @@ internal static class FieldRenderer
     /// <param name="noise">Gaussian read noise sigma, levels.</param>
     /// <param name="seed">The seed of the noise.</param>
     /// <returns>The picture.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">When the width or height is not positive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">When the width or height is not positive or the pixel count does not fit an int.</exception>
     public static LumaImage Render(int width, int height, IEnumerable<Star> stars, double background, double edgeWidth, double noise, ulong seed)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        var light = new double[checked(width * height)];
+        byte[] pixels = StarRenderer.Allocate(width, height);
+        var light = new double[pixels.Length];
         foreach (Star star in stars) AddLight(light, width, height, star, edgeWidth);
         var rng = new SplitMix64(seed);
-        var pixels = new byte[light.Length];
         for (int i = 0; i < pixels.Length; i++) pixels[i] = StarRenderer.Clamp8(background + light[i] + noise * rng.NextGaussian());
         return new LumaImage(width, height, pixels);
     }
@@ -63,7 +61,7 @@ internal static class FieldRenderer
             Math.Max(along * star.ShadowRatio, SmallestShadow), Math.Max(across * star.ShadowRatio, SmallestShadow));
         double brightness = star.Light * star.FullRadius * star.FullRadius / (disk.Along * disk.Across);
 
-        double reach = Math.Max(disk.Along, disk.Across) + 12 * edgeWidth + 2;
+        double reach = disk.Reach(12 * edgeWidth) + 2;
         double left = Math.Max(0, Math.Floor(star.Center.X - reach)), right = Math.Min(width - 1, Math.Ceiling(star.Center.X + reach));
         double top = Math.Max(0, Math.Floor(star.Center.Y - reach)), bottom = Math.Min(height - 1, Math.Ceiling(star.Center.Y + reach));
         if (!(left <= right && top <= bottom)) return; // outside the picture, or not a number
@@ -102,5 +100,10 @@ internal static class FieldRenderer
             double u = (d.X * cos + d.Y * sin) / Along, v = (d.Y * cos - d.X * sin) / Across;
             return (Math.Sqrt(u * u + v * v) - 1) * size;
         }
+
+        /// <summary>How far from the middle <see cref="Outside"/> can still be a given distance.</summary>
+        /// <param name="outside">The distance, pixels.</param>
+        /// <returns>The length, pixels: more than the distance beyond the long axis, because the edge is softer there.</returns>
+        public double Reach(double outside) => Math.Max(Along, Across) * (1 + outside / size);
     }
 }

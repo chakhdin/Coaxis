@@ -1,8 +1,9 @@
 // Coaxis.Core/SyntheticFrameSource.cs
 // Purpose:
-//   A simulated defocused star of an SCT, or field of stars of an RC, that behaves like a camera (exposure, ISO, zoom, focus, seeing
-//   jitter), whose star the mount moves and whose shadow the screws move; used by the simulated
-//   camera mode, demos and tests (port of SyntheticFrameSource.swift).
+//   A simulated defocused star of an SCT, or field of stars of an RC, that behaves like a camera
+//   (exposure, ISO, zoom, focus, seeing jitter). The mount moves the stars, and the screws change
+//   their shape; used by the simulated camera mode, demos and tests (port of
+//   SyntheticFrameSource.swift, which has only the SCT).
 // Copyright (c) 2026 David Mercer
 // SPDX-License-Identifier: MIT
 
@@ -12,8 +13,10 @@ using System.Threading.Channels;
 namespace Coaxis.Core;
 
 /// <summary>
-/// A simulated defocused star for demos and tests. It responds to exposure, ISO, zoom and focus like a real camera would,
-/// and adds seeing jitter; the simulated mount moves the star and the screws move the shadow. Thread-safe (a Swift actor).
+/// A simulated defocused star for demos and tests, or with <see cref="SceneSettings.Rc"/> the centre star and the field stars
+/// of an RC. It responds to exposure, ISO, zoom and focus like a real camera would, and adds seeing jitter; the simulated
+/// mount moves the stars. The screws move the shadow, and those of an RC also change the astigmatism of the field stars.
+/// Thread-safe (a Swift actor).
 /// </summary>
 public sealed class SyntheticFrameSource : IFrameSource
 {
@@ -138,11 +141,11 @@ public sealed class SyntheticFrameSource : IFrameSource
     /// <summary>Frame interval used when both the frame rate and the exposure give none (NaN or not positive), seconds.</summary>
     private const double FallbackIntervalSeconds = 0.1;
 
-    /// <summary>Guards every field below; frames are rendered and published while holding it, like a Swift actor.</summary>
-    private readonly object gate = new();
-
     /// <summary>The seed unless another is given, the same as in Swift.</summary>
     private const ulong DefaultSeed = 42;
+
+    /// <summary>Guards every field below; frames are rendered and published while holding it, like a Swift actor.</summary>
+    private readonly object gate = new();
 
     /// <summary>Seeing and noise-seed generator; never reset.</summary>
     private readonly SplitMix64 rng;

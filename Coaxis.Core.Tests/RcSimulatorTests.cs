@@ -266,6 +266,21 @@ public class RcSimulatorTests
         LumaImage dark = Picture(scene with { StarOffset = new Point2(1e9, double.NaN) });
         Assert.True(RingAnalyzer.Analyze(dark).Quality.HasFlag(AnalysisQuality.NoStar));
         Assert.Throws<ArgumentOutOfRangeException>(() => Picture(scene with { Width = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Picture(scene with { Width = int.MaxValue }));
+    }
+
+    /// <summary>The light of a star that is stretched to a line fades out along it, and does not end at a sharp border.</summary>
+    [Fact]
+    public void LongThinStarFadesOut()
+    {
+        var scene = Calm(Aligned with { ConstantAstigmatism = new Point2(18, 0), FieldStars = Array.Empty<RcFieldStar>() }, defocus: 1 / 3.0);
+        LumaImage image = Picture(scene);
+        byte[] row = image.Pixels.Skip(scene.Height / 2 * scene.Width).Take(scene.Width).ToArray();
+        for (int x = scene.Width / 2 + 40; x + 1 < scene.Width; x++) // from the end of the line
+        {
+            int light = row[x] - 12, next = row[x + 1] - 12;
+            Assert.True(next >= 0.7 * light - 1, $"from {light} to {next} at {x}");
+        }
     }
 
     /// <summary>In focus, the light of a star is gathered on a small disk.</summary>

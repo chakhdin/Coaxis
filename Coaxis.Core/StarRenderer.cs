@@ -226,7 +226,7 @@ public static class StarRenderer
     /// <param name="height">Height; must be positive.</param>
     /// <returns>A zeroed array of width * height bytes.</returns>
     /// <exception cref="ArgumentOutOfRangeException">When a dimension is not positive or the product does not fit an int.</exception>
-    private static byte[] Allocate(int width, int height)
+    internal static byte[] Allocate(int width, int height)
     {
         if (width <= 0) throw new ArgumentOutOfRangeException(nameof(width), width, "Width must be positive.");
         if (height <= 0) throw new ArgumentOutOfRangeException(nameof(height), height, "Height must be positive.");
