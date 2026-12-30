@@ -63,3 +63,15 @@ Checked on Linux: Coaxis.sln builds without warnings, and all tests except the W
 
 **Needs manual verification** (Windows): the list in the closing comment still applies, except that its line about the arrow is replaced by:
 - With the screw to turn at 3 o'clock and at 9 o'clock, the arrow stays inside the drawing and clear of the inner circle of the primary, small and large, for Tighten and Loosen. The drawing still looks right at 10 o'clock, where it is slightly more compact than before.
+
+30/12/2026, comment:
+Window check. Windows 10, build of 53bb077, simulated star, 100% scaling.
+
+Seen to work:
+- Both drawings of an RC profile turn on their own, and the line below says where screw A is. 12 presses bring a drawing back.
+- After a restart the angles are the same. An SCT profile keeps its own (10 o'clock), and going back to the RC brings the turned ones back.
+- The large display (screw calibration and instructions), the guidance panel by day and at night, and Settings show the same angle. The small drawing in the panel turns at once while instructions show.
+- The arrow for Tighten stays inside the drawing and clear of the inner circle of the primary, with the screw at 3, 7 and 11 o'clock large, and at 11 and 1 o'clock small.
+- In a window of 900 x 700 both buttons and lines fit in Settings.
+
+Not checked: the arrow for Loosen, a screw at 9 o'clock, the large display at night, Narrator, and the help topic.

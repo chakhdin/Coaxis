@@ -59,3 +59,15 @@ Found and fixed:
 Tests: the solution builds without warnings, and all 1505 tests that run on Linux pass, in one command.
 
 Not fixed: nothing found that is left open. Coaxis.App is not changed by this ticket and was not compiled. The list under **Needs manual verification** above still stands.
+
+30/12/2026, comment:
+Window check. Windows 10, build of 53bb077, simulated star, 100% scaling.
+
+Seen to work:
+- An RC profile shows nine stars, and the measured one is the bright star in the center.
+- Calibrating the screws and applying two turns ended with "Collimated", at 0.1% ± 0.2%, with the note that the stars away from the center are not checked.
+- On the other side of focus the long axes of the field stars are turned by 81 to 95 degrees, measured on the screenshots for the five stars that are stretched by more than 3% and not covered. The shadow of the center star stays on the same side.
+- A change between the RC and the SCT profile changes the picture, and the app asks for the side of focus again.
+- The picture runs at 4 to 6 frames a second, against 6 to 8 for the SCT.
+
+Not checked: that a connected simulated mount and focuser are disconnected by the change of profile, how the field stars change with a turn, and the new sentences in Settings and help.

@@ -73,3 +73,18 @@ Not fixed:
 **Needs manual verification**, in addition to the list above:
 - After a turn without a measurable effect, it is clear at a glance that Repeat Screw is the button to tap first.
 - On Windows: record, and without ending the recording tap Replay a Recording and choose the newest. It plays from its first to its last frame.
+
+30/12/2026, comment:
+Window check. Windows 10, build of 53bb077, simulated star, 100% scaling.
+
+Seen to work:
+- A session in Coarse mode from an empty profile to "Collimated", without devices, and with the simulated mount and focuser. The panel led from the side of focus over Calibrate Mount to the screws.
+- Calibrate Mount and Skip fit in the panel by day; at night too. Skip leads on to the screw calibration. A screen reader gets "Skip the mount calibration" as the name of Skip.
+- Replay a Recording: the dialog without recordings, the choice of one, the replay to its last frame, and Stop Replay, after which the live star is back. A replay started while recording plays the newest recording.
+- A recording that goes on for 20 s after "Collimated" ends with the same verdict in the replay (0.2% ± 0.3%, live 0.2% ± 0.2%).
+
+Found, not fixed:
+- A recording that ends about 2 s after the live verdict ends with "Measuring…" and "Don't turn a screw now" (0.1% ± 1.4%), not with "Collimated".
+- While screws are turned, the replay says "Seeing too poor to judge" (for 12 s in this recording, with up to ± 7.8%), which the live session did not say. A turn of the simulated screw calls `ResetEstimate`, a replay does not know of the turn, and the jumps stay among the last 40 values of `SeeingMonitor`. That is a number of frames, so it lasts longer the fewer frames there are: a recording has 2 to 3 a second. The app does not know of the turns on a real star either; whether it shows there is not known.
+
+Not checked: Repeat Screw and Start Over, a turn without effect, and a wrong turn (Done and Apply always make the right one), a long recording at full resolution, the changed help topics, Fine mode, a screen reader itself, and a real star.
