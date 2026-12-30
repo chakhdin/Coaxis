@@ -108,7 +108,7 @@ public sealed class GuidanceViewModel : PanelViewModel
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.LatestResult),
             nameof(ScopeSession.Estimate), nameof(ScopeSession.Mount), nameof(ScopeSession.AutoRecenter), nameof(ScopeSession.OffersMountCalibration), nameof(ScopeSession.Replay),
             nameof(ScopeSession.ScrewDrawings), nameof(ScopeSession.IsSecondaryStep), nameof(ScopeSession.Field), nameof(ScopeSession.FieldProblem),
-            nameof(ScopeSession.CameraCapabilities))
+            nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AwaitsTurn))
     {
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide);
@@ -119,7 +119,7 @@ public sealed class GuidanceViewModel : PanelViewModel
         OtherSideCommand = Command(session.GoToOtherSide, () => Panel == GuidancePanel.Comparison
             && Guidance.Comparison == SideComparison.GoToOtherSide && (!session.Focuser.IsConnected || session.CanDefocus));
         DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating ? Phase!.Kind == CalibrationPhaseKind.AwaitingTurn
-            : Session.IsSecondaryStep && !CanApply && Steps.Count > 0);
+            : Panel == GuidancePanel.Instructions && Session.AwaitsTurn && !CanApply);
         RepeatCommand = Command(session.RepeatScrewTurn, () => Guidance.UnfeltScrew is not null);
         CalibrateMountCommand = Command(session.CalibrateMount, CanCalibrateMount);
         SkipMountCommand = Command(session.SkipMountCalibration, CanCalibrateMount);
@@ -363,8 +363,9 @@ public sealed class GuidanceViewModel : PanelViewModel
         : Session.IsSecondaryStep ? Session.IsMeasured ? null : StatusViewModel.FieldObstacle(Session)
         : Session is { Estimate: null or { SampleCount: < ScopeSession.InstructionSamples }, LatestResult: { IsUsable: false } result } ? StatusViewModel.WarningFor(StatusViewModel.FirstProblem(result)) : null;
 
-    /// <summary>In the secondary step: that the measurement takes a while and the app says when it is ready. Null otherwise.</summary>
-    private string? FieldWait => Session.IsSecondaryStep ? Texts.Get("GuidanceHintFieldWait") : null;
+    /// <summary>In the secondary step: that the measurement takes a while and the app says when it is ready, or how to end a turn that was begun. Null otherwise.</summary>
+    private string? FieldWait => !Session.IsSecondaryStep ? null
+        : DoneCommand.CanExecute(null) ? Texts.Get("GuidanceHintFieldTurning") : Texts.Get("GuidanceHintFieldWait");
 
     /// <summary>What the comparison of the two sides of focus is waiting for.</summary>
     private string ComparisonHint => Session.Replay is not null ? Texts.Get("GuidanceHintComparingReplay")

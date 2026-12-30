@@ -124,6 +124,7 @@ public sealed partial class ScopeSession
         services.Ui.VerifyAccess();
         if (!CanCalibrateScrews || FocusSide is not { } side) return;
         calibrator = new ScrewCalibrator(GuidedMode, Mirror, side);
+        AwaitsTurn = false;
         starShifts.Clear();
         shiftMeter.Restart();
         ForgetFirstSide(); // the turns to come change the coma
@@ -135,7 +136,7 @@ public sealed partial class ScopeSession
     }
 
     /// <summary>
-    /// The user finished turning the screw that the wizard asked for, or in the secondary step the one of an instruction; ignored at any other
+    /// The user finished turning the screw that the wizard asked for, or in the secondary step the one that it was told to turn; ignored at any other
     /// time and while guidance is paused.
     /// </summary>
     public void ConfirmScrewTurned()
@@ -210,6 +211,7 @@ public sealed partial class ScopeSession
         star.TurnScrew(instruction.Screw, instruction.Turns, Mirror);
         ResetEstimate(); // the pattern just changed
         ForgetField();
+        AwaitsTurn = false;
         if (IsSecondaryStep) RefreshGuidance(); // the frames that go on do not renew it
     }
 
@@ -372,6 +374,8 @@ public sealed partial class ScopeSession
             if (LatestResult is { } star) (turns, room) = StarShift.Limit(turns, calibration, star);
             g = g with { Instructions = turns, StarRoom = room };
         }
+        if (hasVerdict) AwaitsTurn = false;
+        else if (IsSecondaryStep && g.Instructions.Count > 0) AwaitsTurn = true;
         Guidance = g;
     }
 

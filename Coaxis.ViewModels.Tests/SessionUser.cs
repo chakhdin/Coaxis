@@ -144,7 +144,7 @@ internal sealed class SessionUser : IDisposable
         await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
 
         double left = OffBalance(star), uncertainty = user.Session.Uncertainty!.Value;
-        Assert.True(left < Math.Min(0.015, 2 * uncertainty), $"left with {left} ± {uncertainty} after {user.Turns} turns");
+        Assert.True(left < 0.015, $"left with {left} ± {uncertainty} after {user.Turns} turns"); // the limit of 0.9 %, and what a measurement can be off
         Assert.True(user.Turns <= mostTurns, $"{user.Turns} turns");
         Assert.Equal(rc.Primary, star.Scene.Rc!.Primary);
         Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);

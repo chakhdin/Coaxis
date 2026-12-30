@@ -17,16 +17,11 @@ public sealed partial class ScopeSession
     /// <summary>Backs <see cref="IsSecondaryStep"/>.</summary>
     private bool isSecondaryStep;
 
-    /// <summary>
-    /// The uncertainty that the error is judged with. More pictures make <see cref="Uncertainty"/> smaller than needed, and what it then
-    /// shows would lead to one turn after another that nobody can make so finely. So in the secondary step it counts as at least so much
-    /// that the error must exceed the limit by the detector's margin before a verdict of balanced ends.
-    /// </summary>
-    private double? JudgedUncertainty => IsSecondaryStep && Uncertainty is { } u
-        ? Math.Max(u, MeasurementUncertainty.FieldLimit * CollimationDetector.LimitMargin / detector.ReleaseFactor) : Uncertainty;
-
     /// <summary>Whether the user had the field stars measured before the secondary step began.</summary>
     private bool showedFieldBefore;
+
+    /// <summary>Backs <see cref="AwaitsTurn"/>.</summary>
+    private bool awaitsTurn;
 
     /// <summary>
     /// Whether the secondary of an RC is adjusted by the field stars. Then <see cref="Estimate"/> is the imbalance of the
@@ -38,10 +33,30 @@ public sealed partial class ScopeSession
     internal AnalysisMode GuidedMode => IsSecondaryStep ? AnalysisMode.Field : AnalysisMode;
 
     /// <summary>
-    /// Whether there are enough samples for instructions. In the secondary step that is two pictures or more that agree, so that the telescope stood
-    /// still from the first to the last.
+    /// Whether the measurement is good enough for instructions. In the secondary step that takes two pictures or more that agree, so that the
+    /// telescope stood still from the first to the last, and more of them while the error is not much larger than its uncertainty: the direction of
+    /// such an error is mostly noise, and turning by it leads from screw to screw. An instruction that was given stays.
     /// </summary>
-    internal bool IsMeasured => Estimate is { } e && e.Mode == GuidedMode && e.SampleCount >= (IsSecondaryStep ? CalibrationSamples : InstructionSamples);
+    internal bool IsMeasured => !IsSecondaryStep ? Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == GuidedMode
+        : HasAgreement && (AwaitsTurn || IsErrorHidden || Estimate!.Error > detector.ReleaseFactor * Uncertainty || IsBalanceKnownTo(MeasurementUncertainty.FieldLimit / 2));
+
+    /// <summary>
+    /// Whether the secondary step has asked for a turn that the user has not confirmed. It stays so when a picture taken during the turn takes the
+    /// instruction away: the user then still says when the turn is finished.
+    /// </summary>
+    internal bool AwaitsTurn { get => awaitsTurn; private set => SetProperty(ref awaitsTurn, value); }
+
+    /// <summary>Whether two pictures of the field or more agree since the last turn.</summary>
+    private bool HasAgreement => Estimate is { Mode: AnalysisMode.Field, SampleCount: >= CalibrationSamples };
+
+    /// <summary>
+    /// The uncertainty that the error is judged with. More pictures make <see cref="Uncertainty"/> smaller than needed, but a screw cannot be turned
+    /// as finely as that: "a tiny amount" of 1/64 turn changes the imbalance of the simulated RC by 1.3 %, so that such turns can leave up to
+    /// 0.8 % and then lead from screw to screw without end. So in the secondary step it counts as at least the limit, and once there
+    /// is a verdict as so much that the error must exceed the limit by the detector's margin to end it.
+    /// </summary>
+    private double? JudgedUncertainty => IsSecondaryStep && Uncertainty is { } u
+        ? Math.Max(u, MeasurementUncertainty.FieldLimit * (detector.Verdict == CollimationVerdict.None ? 1 : CollimationDetector.LimitMargin / detector.ReleaseFactor)) : Uncertainty;
 
     /// <summary>
     /// Changes between the primary and the secondary step; every measurement starts over. The secondary step needs
@@ -58,6 +73,7 @@ public sealed partial class ScopeSession
             SetShowsField(true);
         }
         isSecondaryStep = on;
+        AwaitsTurn = false;
         if (!on && !showedFieldBefore) SetShowsField(false);
         calibrator = null; // it was for the other mirror
         calibrationMonitor.Restart();
@@ -70,11 +86,11 @@ public sealed partial class ScopeSession
     }
 
     /// <summary>
-    /// The user has turned a screw of the secondary as told. Only pictures taken from now on count. Ignored without an instruction.
+    /// The user has turned a screw of the secondary as told. Only pictures taken from now on count. Ignored when no turn was asked for.
     /// </summary>
     private void ConfirmSecondaryTurn()
     {
-        if (!IsSecondaryStep || Guidance.Instructions.Count == 0) return;
+        if (!AwaitsTurn) return;
         SecondaryTurned();
         RecenterForScrewStep(); // a turn moves the star
     }
@@ -82,6 +98,7 @@ public sealed partial class ScopeSession
     /// <summary>A screw of the secondary may have been turned: forgets every picture from before, also one that is being taken.</summary>
     private void SecondaryTurned()
     {
+        AwaitsTurn = false;
         ForgetField();
         ResetEstimate();
         detector.Reset();
@@ -92,7 +109,12 @@ public sealed partial class ScopeSession
     /// <param name="reading">The field stars.</param>
     private void MeasureBalance(FieldReading reading)
     {
-        if (FocusSide is not { } side || SizeNeed != FocusNeed.None || FieldBalance.Of(reading, side) is not { } pattern) return;
+        if (FocusSide is not { } side || SizeNeed != FocusNeed.None) return;
+        if (FieldBalance.Of(reading, side) is not { } pattern)
+        {
+            MissBalance();
+            return;
+        }
         bool wasReady = Guidance.Instructions.Count > 0;
         if (!balance.Add(pattern)) detector.Reset(); // a screw was turned; the next pictures show how far
         Estimate = CurrentEstimate();
@@ -103,12 +125,21 @@ public sealed partial class ScopeSession
         }
         else
         {
-            // As long as more pictures make it surer, the seeing is not called too poor, and a verdict stands.
-            if (IsBalanceKnownTo(MeasurementUncertainty.FieldLimit) && detector.Update(Estimate, JudgedUncertainty, Elapsed)) services.Feedback.Collimated(SoundCues);
+            // As long as more pictures make it surer, there is no new verdict, and one that was given stands.
+            if (IsBalanceKnownTo(MeasurementUncertainty.FieldLimit / 2) && detector.Update(Estimate, JudgedUncertainty, Elapsed)) services.Feedback.Collimated(SoundCues);
             calibrationMonitor.Observe(Estimate, true, ActiveScrewCalibration, detector.IsCollimated, services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0, Uncertainty);
         }
         RefreshGuidance();
         if (!wasReady && Guidance.Instructions.Count > 0) services.Feedback.Step(); // the measurement is ready
+    }
+
+    /// <summary>A picture of the field could not be used. After several in a row the measurement is dropped, and with it the instruction or the verdict.</summary>
+    private void MissBalance()
+    {
+        if (!balance.Miss()) return;
+        ResetEstimate();
+        detector.Reset();
+        RefreshGuidance();
     }
 
     /// <summary>
@@ -125,5 +156,5 @@ public sealed partial class ScopeSession
     /// <summary>Whether the imbalance is known as well as needed, or as well as it can be.</summary>
     /// <param name="uncertainty">The uncertainty needed.</param>
     /// <returns>True when no more pictures are needed.</returns>
-    private bool IsBalanceKnownTo(double uncertainty) => IsMeasured && (balance.IsFull || Uncertainty <= uncertainty);
+    private bool IsBalanceKnownTo(double uncertainty) => HasAgreement && (balance.IsFull || Uncertainty <= uncertainty);
 }

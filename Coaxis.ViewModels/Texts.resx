@@ -609,7 +609,7 @@
   </data>
   <data name="SettingsCollimation" xml:space="preserve">
     <value>Collimation ({0})</value>
-    <comment>{0} is ModeCoarse or ModeFine.</comment>
+    <comment>{0} is ModeCoarse, ModeFine or GuidanceSecondaryStep.</comment>
   </data>
   <data name="SettingsNoteCollimation" xml:space="preserve">
     <value>The app says "Collimated" when the error has been too small to measure in the current seeing for 3 seconds.</value>
@@ -1262,6 +1262,9 @@
   </data>
   <data name="GuidanceHintFieldWait" xml:space="preserve">
     <value>Don't turn a screw now. The app takes several pictures of the field stars and says when the next measurement is ready.</value>
+  </data>
+  <data name="GuidanceHintFieldTurning" xml:space="preserve">
+    <value>If you are turning a screw, finish the turn and tap Done. If not, wait: the app takes several pictures of the field stars and says when the next measurement is ready.</value>
   </data>
   <data name="GuidanceAdviceField" xml:space="preserve">
     <value>The measurement is ready. Make only the first adjustment, recenter the star if needed, then tap Done.</value>

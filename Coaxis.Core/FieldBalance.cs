@@ -75,6 +75,9 @@ public sealed class FieldBalanceMeter
     /// <summary>Pictures that are averaged, at most: about half a minute.</summary>
     internal const int MostPictures = 8;
 
+    /// <summary>Pictures in a row without enough field stars after which the earlier ones no longer count, as the telescope may have changed unseen.</summary>
+    internal const int MostMisses = 3;
+
     /// <summary>
     /// How many times the uncertainty of their difference two measurements must be apart to come from different telescopes. By
     /// chance alone that happens once in more than 10 000 pictures.
@@ -86,6 +89,9 @@ public sealed class FieldBalanceMeter
 
     /// <summary>The newest pictures, oldest first.</summary>
     private readonly List<FieldBalance> pictures = new();
+
+    /// <summary>Pictures without enough field stars since the last one with them.</summary>
+    private int misses;
 
     /// <summary>Whether more pictures would not lower the uncertainty further.</summary>
     public bool IsFull => pictures.Count == MostPictures;
@@ -132,7 +138,20 @@ public sealed class FieldBalanceMeter
     }
 
     /// <summary>Forgets the pictures: the telescope has changed.</summary>
-    public void Reset() => pictures.Clear();
+    public void Reset()
+    {
+        pictures.Clear();
+        misses = 0;
+    }
+
+    /// <summary>Counts a picture that failed or has too few field stars. <see cref="MostMisses"/> in a row end the measurement.</summary>
+    /// <returns>True when that has just ended it; then nothing is left.</returns>
+    public bool Miss()
+    {
+        if (pictures.Count == 0 || ++misses < MostMisses) return false;
+        Reset();
+        return true;
+    }
 
     /// <summary>Adds a picture.</summary>
     /// <param name="picture">Its pattern.</param>
@@ -140,6 +159,7 @@ public sealed class FieldBalanceMeter
     public bool Add(FieldBalance picture)
     {
         ArgumentNullException.ThrowIfNull(picture);
+        misses = 0;
         if (pictures.Count > 0)
         {
             double one = Radius95(picture.Variance, picture.Freedom), all = UncertaintyPixels;

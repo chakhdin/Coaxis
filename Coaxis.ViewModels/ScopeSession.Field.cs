@@ -170,6 +170,7 @@ public sealed partial class ScopeSession
             if (HasChanged()) return false; // the camera was stopped or replaced
             ForgetField();
             FieldProblem = e.Message;
+            if (IsSecondaryStep) MissBalance();
             return true; // try again, but not at once
         }
 

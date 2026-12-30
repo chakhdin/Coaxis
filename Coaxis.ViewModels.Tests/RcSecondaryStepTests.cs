@@ -21,7 +21,7 @@ public class RcSecondaryStepByHandTests
     [Theory]
     [InlineData(2, 1)]
     [InlineData(-1.5, 2)]
-    public Task FollowingTheAppBalancesTheField(double x, double y) => BalancesTheField(new Point2(x, y), default, 12);
+    public Task FollowingTheAppBalancesTheField(double x, double y) => BalancesTheField(new Point2(x, y), default, 8);
 }
 
 /// <summary>Closed-loop tests of the secondary step with a mount.</summary>
@@ -33,7 +33,7 @@ public class RcSecondaryStepWithMountTests
     [Theory]
     [InlineData(0.3, -2.5)]
     [InlineData(-0.5, -0.4)]
-    public Task FollowingTheAppBalancesTheField(double x, double y) => BalancesTheField(new Point2(x, y), default, 12, hasMount: true);
+    public Task FollowingTheAppBalancesTheField(double x, double y) => BalancesTheField(new Point2(x, y), default, 8, hasMount: true);
 }
 
 /// <summary>Closed-loop tests of the secondary step with a pinched mirror.</summary>
@@ -45,7 +45,7 @@ public class RcSecondaryStepPinchedTests
     [Theory]
     [InlineData(1.5, -1)]
     [InlineData(0, 0)]
-    public Task TheSameAstigmatismEverywhereIsNoError(double x, double y) => BalancesTheField(new Point2(x, y), new Point2(2, 1.5), 12);
+    public Task TheSameAstigmatismEverywhereIsNoError(double x, double y) => BalancesTheField(new Point2(x, y), new Point2(2, 1.5), 8);
 }
 
 /// <summary>Tests of what counts and what is shown in the secondary step.</summary>
@@ -191,6 +191,76 @@ public class RcSecondaryStepTests
     });
 
     /// <summary>
+    /// When a picture shows the turn before the user has finished it, Done stays: the pictures taken during the turn are dropped then too.
+    /// </summary>
+    [Fact]
+    public Task ATurnThatWasNoticedCanStillBeConfirmed() => SessionUser.Run(async f =>
+    {
+        using SessionUser user = await Start(f, new Point2(2, 1));
+        Assert.False(user.Panel.DoneCommand.CanExecute(null)); // nothing was asked for yet
+        await Until(user, () => user.Panel.Steps.Count > 0);
+        user.Star.TurnScrew(ScrewID.A, 0.25);
+        await Until(user, () => user.Session.Estimate is null);
+        await Until(user, () => user.Session.Estimate is not null); // one picture from during the turn
+        Assert.Empty(user.Panel.Steps);
+        Assert.StartsWith("If you are turning a screw, finish the turn and tap Done.", user.Panel.Hint);
+        Assert.Equal(user.Panel.Hint, user.Display.Detail);
+        user.Star.TurnScrew(ScrewID.A, 0.02);
+        user.Panel.DoneCommand.Execute(null);
+        Assert.Null(user.Session.Estimate);
+        Assert.False(user.Panel.DoneCommand.CanExecute(null));
+        Assert.StartsWith("Don't turn a screw now.", user.Panel.Hint);
+        user.Session.Stop();
+    });
+
+    /// <summary>
+    /// An error that is not much larger than its uncertainty is measured for longer before the app asks for a turn, which would otherwise go in a
+    /// direction that is mostly noise. Once given, the instruction stays.
+    /// </summary>
+    /// <param name="x">The direction of the secondary's tilt.</param>
+    /// <param name="y">The vertical part.</param>
+    [Theory]
+    [InlineData(2, 1)]
+    [InlineData(-1.5, 2)]
+    [InlineData(1, -2)]
+    public Task ASmallErrorIsMeasuredForLonger(double x, double y) => SessionUser.Run(async f =>
+    {
+        var tilt = new Point2(x, y);
+        tilt *= 0.013 / OffBalance(FieldStar(Balanceable(tilt)));
+        using SessionUser user = await Start(f, tilt);
+        await Until(user, () => user.Panel.Steps.Count > 0);
+        RollingEstimator.Estimate found = user.Session.Estimate!;
+        double uncertainty = user.Session.Uncertainty!.Value;
+        Assert.True(found.Error > 2 * uncertainty || uncertainty <= MeasurementUncertainty.FieldLimit / 2 || found.SampleCount >= 40,
+            $"a turn for {found.Error} ± {uncertainty} from {found.SampleCount} stars");
+        for (int i = 0; i < 20; i++)
+        {
+            await user.Frame();
+            Assert.NotEmpty(user.Panel.Steps);
+        }
+        user.Session.Stop();
+    });
+
+    /// <summary>An instruction does not stay when the field stars can no longer be measured; the app then says why.</summary>
+    /// <param name="fails">Whether the camera gives no pictures of the field; otherwise they show too few stars.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task AnInstructionEndsWithItsStars(bool fails) => SessionUser.Run(async f =>
+    {
+        using SessionUser user = await Start(f, new Point2(2, 1));
+        await Until(user, () => user.Panel.Steps.Count > 0);
+        RcTelescope rc = Balanceable(new Point2(2, 1));
+        SyntheticFrameSource few = FieldStar(rc with { FieldStars = rc.FieldStars.Take(3).ToArray() });
+        f.Camera.Field = settings => fails ? Task.FromException<LumaImage>(new IOException("No picture.")) : Task.FromResult(few.RenderField(settings));
+        await Until(user, () => user.Panel.Steps.Count == 0);
+        await Until(user, () => user.Display.Kind == LargeDisplayKind.NotMeasured);
+        Assert.StartsWith(fails ? "The field stars could not be measured: No picture." : "Too few field stars: 3 of at least 5", user.Panel.Hint);
+        Assert.Null(user.Session.Estimate);
+        user.Session.Stop();
+    });
+
+    /// <summary>
     /// The primary step that is done offers the secondary step, which calls its own result balanced, not collimated, and leads back.
     /// </summary>
     [Fact]
@@ -210,6 +280,8 @@ public class RcSecondaryStepTests
         await user.OpenSecondaryStep();
         using var camera = new CameraViewModel(user.Session);
         using var status = new StatusViewModel(user.Session);
+        using var settings = new SettingsViewModel(user.Session);
+        Assert.Equal("Collimation (Secondary Step)", settings.CollimationTitle); // its buttons are for the secondary's screws
         Assert.False(camera.CanChangeShowsField);
         user.Session.SetShowsField(false);
         Assert.True(user.Session.ShowsField);
@@ -217,6 +289,7 @@ public class RcSecondaryStepTests
         user.Panel.SwitchStepCommand.Execute(null);
         Assert.False(user.Session.IsSecondaryStep || user.Session.ShowsField);
         Assert.True(camera.CanChangeShowsField);
+        Assert.Equal("Collimation (Coarse)", settings.CollimationTitle);
         Assert.False(user.Panel.SwitchStepCommand.CanExecute(null)); // the star in the centre comes first
 
         await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);

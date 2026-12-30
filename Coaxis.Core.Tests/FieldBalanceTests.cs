@@ -157,6 +157,24 @@ public class FieldBalanceTests(ITestOutputHelper output)
         Assert.InRange((meter.Current!.Vector - Expected(after)).Length, 0, 1);
     }
 
+    /// <summary>A few pictures without enough field stars do no harm; several in a row end the measurement.</summary>
+    [Fact]
+    public void PicturesWithoutStarsEndTheMeasurement()
+    {
+        var rng = new SplitMix64(5);
+        RcTelescope rc = Rc(new(0.3, 0));
+        var meter = new FieldBalanceMeter();
+        Assert.False(meter.Miss()); // there was nothing to end
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.True(meter.Add(Drawn(rc, rng, 0.3)));
+            for (int miss = 1; miss < FieldBalanceMeter.MostMisses; miss++) Assert.False(meter.Miss());
+            Assert.NotNull(meter.Current);
+        }
+        Assert.True(meter.Miss());
+        Assert.Null(meter.Current);
+    }
+
     /// <summary>Without enough field stars there is no balance to speak of.</summary>
     [Fact]
     public void TooFewStarsGiveNone() => Assert.Null(FieldBalance.Of(new FieldReading(100, 100, Array.Empty<FieldStar>()), FocusSide.Outside));

@@ -44,7 +44,7 @@ public sealed class SettingsViewModel : PanelViewModel
             nameof(ScopeSession.RecordedFrames), nameof(ScopeSession.ImageOrientation), nameof(ScopeSession.ShowStarInset),
             nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.CompensatesBacklash),
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide),
-            nameof(ScopeSession.Replay), nameof(ScopeSession.ScrewDrawings))
+            nameof(ScopeSession.Replay), nameof(ScopeSession.ScrewDrawings), nameof(ScopeSession.IsSecondaryStep))
     {
         CreateProfileCommand = Command(CreateProfile, () => IsUsable(NewProfileName));
         DeleteProfileCommand = Command(() => session.DeleteProfile(session.ActiveProfileId), () => Profiles.Count > 1);
@@ -101,8 +101,8 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>Explains the observing mode.</summary>
     public string ObservingText => ObservingMode.Summary();
 
-    /// <summary>"Collimation (Coarse)".</summary>
-    public string CollimationTitle => Texts.Format("SettingsCollimation", HistoryRow.TitleOf(Session.AnalysisMode));
+    /// <summary>"Collimation (Coarse)", or "Collimation (Secondary Step)", so that it is clear which screw calibration the buttons are for.</summary>
+    public string CollimationTitle => Texts.Format("SettingsCollimation", Session.IsSecondaryStep ? Texts.Get("GuidanceSecondaryStep") : HistoryRow.TitleOf(Session.AnalysisMode));
 
     /// <summary>The calibrate button's title.</summary>
     public string CalibrateTitle => Session.Guidance.IsCalibrated ? Texts.Get("SettingsRecalibrateScrews") : Texts.Get("SettingsCalibrateScrews");
@@ -180,7 +180,7 @@ public sealed class SettingsViewModel : PanelViewModel
     /// <summary>Starts the screw wizard.</summary>
     public IRelayCommand CalibrateCommand { get; }
 
-    /// <summary>Forgets the screw calibration of the mode on screen.</summary>
+    /// <summary>Forgets the screw calibration of the mode on screen, or in the secondary step that of the secondary.</summary>
     public IRelayCommand ClearCalibrationCommand { get; }
 
     /// <summary>Turns the drawing of the secondary's screws one clock hour.</summary>

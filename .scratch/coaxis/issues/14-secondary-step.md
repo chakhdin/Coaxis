@@ -43,3 +43,24 @@ Tests: closed loops from six starting errors with seeing and noise, by hand and 
 - "Measure field stars" under Camera is on and greyed out during the step.
 - The new texts in the status panel and in the help under Telescope Profiles.
 - On a real RC: whether the limit of 0.9 %, the size of the turns and the time for a measurement are right.
+
+30/12/2026, comment:
+Review. Checked against the acceptance criteria, the cited spec stories and every rule of `CODING_STANDARDS.md`.
+
+Found and fixed:
+
+- **Endless instructions (criteria 1 and 2):** near the end the app could lead from screw A to B to C and round again. "A tiny amount" (1/64 turn) changes the imbalance of the simulated RC by 1.3 %, so such turns can leave up to about 0.8 %, but the app went on until less than 0.63 % was left. The number of turns depended on thread timing: up to 10 in 24 sessions with the code before this review, up to 20 in 24 sessions with the first fixes of this review, which did not touch this. The closed-loop tests therefore failed now and then ("13 turns"). Now an error under the limit of 0.9 % counts as balanced, and the verdict still ends at 1.26 %. An error that is not much larger than its uncertainty is measured for longer before a turn is asked for, and so is the verdict. After that: at most 5 turns in the 34 sessions that got a result, and none for the telescope that is balanced from the start. The tests now allow 8 turns instead of 12, and up to 1.5 % left instead of the smaller of that and twice the uncertainty.
+- **Old instruction (story 37):** when the field stars could no longer be measured (too few, or the camera failed), the last instruction or verdict stayed without end. Now three such pictures in a row end it, and the app says why.
+- **Done after a turn that was noticed (criterion 3):** when a picture taken during a turn showed the change, the instruction went away and Done with it, so that a picture from during the turn could count. Done now stays until it is tapped or the field is balanced, with a hint that says what to do.
+- **Settings:** the title said "Collimation (Coarse)" while its buttons calibrated or cleared the screws of the secondary. It now says "Collimation (Secondary Step)".
+- A private property stood among the fields of `ScopeSession.Secondary.cs`.
+
+Not fixed: `SctSessionWithOneDeviceTests` (8, 7, 130, with a mount) and `SctSessionTests` (-9, 5, 40) failed once in the first of four full runs because they saw the "Doubtful" panel, as the implementer saw with another case. They passed in the other three full runs. The cause was not found. The changes here do not touch what an SCT session does.
+
+The build has no warnings. The last two full runs passed (1681 tests each, without WindowsOnly).
+
+**Needs manual verification**, besides the list above (`Coaxis.App` was not built here):
+
+- With a real camera: Done stays while a turn is noticed, the new hint fits in the guidance panel and on the large display, and the title in Settings changes with the step.
+- On a real RC: whether 0.9 % is a good point to stop, and whether the longer measurement of small errors is not too slow.
+- `SctSession*` tests on the Windows gate: whether the "Doubtful" panel appears there too.
