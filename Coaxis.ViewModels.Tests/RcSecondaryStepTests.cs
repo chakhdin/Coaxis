@@ -305,6 +305,37 @@ public class RcSecondaryStepTests
         user.Session.Stop();
     });
 
+    /// <summary>
+    /// A turn of the secondary that no picture shows and that nobody confirmed still counts: the coma must be checked again before the
+    /// telescope is collimated.
+    /// </summary>
+    [Fact]
+    public Task ATurnThatNoPictureShowsNeedsAnotherRound() => SessionUser.Run(async f =>
+    {
+        SessionMountTests.Prepare(f, p => p with
+        {
+            Telescope = new Telescope(TelescopeType.Rc, Answer.No, Answer.No, Answer.No),
+            Calibrations = new[]
+            {
+                Saved,
+                new ScrewCalibration(AnalysisMode.Coarse, SessionGuidanceTests.Responses.ToDictionary(r => r.Key, r => r.Value / 60), Mirror.Primary, FocusSide.Outside)
+                    with { SecondaryOffset = new SecondaryOffset(default, 0.001) },
+            },
+        });
+        using var user = new SessionUser(f, FieldStar(Balanceable(new Point2(2, 1))));
+        await user.OpenRc(default);
+        await user.Follow(() => user.Session.IsSecondaryStep && user.Panel.Steps.Count > 0);
+        Assert.Equal(0, user.Turns); // the primary step passed at once
+        var pictures = f.Camera.Field;
+        f.Camera.Field = _ => Task.FromException<LumaImage>(new IOException("No picture."));
+        await Until(user, () => user.Session.Estimate is null);
+        user.Star.SetScene(user.Star.Scene with { Rc = Balanceable(default) }); // turned, without a tap on Done
+        f.Camera.Field = pictures;
+        await Until(user, () => user.Session.Guidance.IsStepDone || user.Session.Guidance.IsCollimated);
+        Assert.Equal((GuidancePanel.StepDone, false), (user.Panel.Panel, user.Panel.DoneCommand.CanExecute(null)));
+        user.Session.Stop();
+    });
+
     /// <summary>Without enough field stars the app says what to do in place of an instruction.</summary>
     [Fact]
     public Task TooFewFieldStarsAreReported() => SessionUser.Run(async f =>

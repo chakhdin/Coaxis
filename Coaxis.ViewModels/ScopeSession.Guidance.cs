@@ -182,8 +182,7 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         calibrator = null;
-        if (IsLooseningToCalibrate) rounds.CancelLocks();
-        IsLooseningToCalibrate = false;
+        if (IsLooseningToCalibrate) CancelLocks();
         if (IsSecondaryStep) SecondaryTurned(); // perhaps, without saying so
         else RefreshGuidance();
     }
@@ -391,8 +390,7 @@ public sealed partial class ScopeSession
             if (LatestResult is { } star) (turns, room) = StarShift.Limit(turns, calibration, star);
             g = g with { Instructions = turns, StarRoom = room };
         }
-        if (hasVerdict) AwaitsTurn = false;
-        else if (IsSecondaryStep && g.Instructions.Count > 0) AwaitsTurn = true;
+        if (IsSecondaryStep && g.Instructions.Count > 0) AwaitsTurn = true;
         Guidance = g;
     }
 

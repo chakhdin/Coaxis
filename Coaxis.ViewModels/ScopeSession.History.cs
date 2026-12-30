@@ -49,8 +49,11 @@ public sealed partial class ScopeSession
         _ = ChangeHistoryAsync(h => h.Delete(id));
     }
 
-    /// <summary>Logs the current reading when it is the session's first with a known uncertainty or its collimated one, but not a shadow offset that may not be coma. For an RC both are the coma of
-    /// the star in the centre, so that they can be compared: the second is the one that the primary step passed with in the round that ended the session.</summary>
+    /// <summary>
+    /// Logs the current reading when it is the session's first with a known uncertainty or its collimated one, but not a shadow offset that may
+    /// not be coma. For an RC both are the coma of the star in the centre, so that they can be compared: the second is the one that the
+    /// primary step passed with in the round that ended the session.
+    /// </summary>
     private void LogHistory()
     {
         // A stand-in profile's id is never seen again, so nothing is logged under it.

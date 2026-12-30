@@ -53,3 +53,23 @@ Tests: closed-loop sessions from six starting errors of both mirrors with seeing
 - The new RC paragraphs in the help.
 - The Windows test run stays within its 180 s.
 - A real RC, before any claim of accuracy for RCs. That includes the three limits above.
+
+30/12/2026, comment:
+Review of the complete RC session. Checked against every criterion of this issue, the spec stories on the RC procedure and every rule in the coding standards.
+
+Findings, all fixed:
+- Loose locking screws were forgotten when the user changed between Coarse and Fine, or chose another camera: the app then took the primary for locked, and the primary step could pass without the locking screws being tightened and the star measured again. They now stay loose until the user has tightened them. Only another telescope begins with a locked primary.
+- A turn of the secondary that the user did not confirm, made while no picture of the field could be used, was not noticed. The secondary step could then pass as "Collimated" without another look at the coma. When a verdict comes while a turn is still open, the turn now counts as made, and the app asks for the next round.
+- Changing the answer about locking screws while the app asked for them to be loosened left that request behind; it came back with the answer Yes. It is now dropped.
+- An RC that was calibrated before the question about locking screws existed was never told about it. The line that points to the question now also shows with "Has the camera moved?".
+- Small ones: a double condition in `SetSecondaryStep`, and the layout of a doc comment in `ScopeSession.History.cs`.
+
+Tests: five new test cases for the locking screws (two of them in Core) and one for the unconfirmed turn. The four session tests failed before the fixes. The solution builds without warnings, and all tests that run on Linux pass.
+
+Not fixed:
+- The view model tests took 163 s in one run here before these fixes, against the 180 s at which `run-tests.ps1` stops. After them they were run as two halves at the same time, which took 87 s and 65 s. The time is spread over many long sessions, not one slow test. No complete run in one process was timed after the fixes.
+
+**Needs manual verification**
+- The Windows test run stays within its 180 s, with little to spare.
+- The line about locking screws below "Has the camera moved?" fits the panel, for an RC with a saved calibration and no answer to the question.
+- Everything on the list in the comment above; `Coaxis.App` could not be built here, and its changes were only read.

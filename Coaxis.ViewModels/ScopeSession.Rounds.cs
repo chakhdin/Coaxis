@@ -67,12 +67,20 @@ public sealed partial class ScopeSession
     }
 
     /// <summary>Leaves the secondary step and begins again with the first round: another telescope, star or way of measuring is in use.</summary>
-    private void EndRounds()
+    /// <param name="isOtherTelescope">Whether it is another telescope, whose locking screws count as tight.</param>
+    private void EndRounds(bool isOtherTelescope = false)
     {
         SetSecondaryStep(false);
-        rounds.Restart();
+        rounds.Restart(isOtherTelescope);
         comaSince = null;
         passedComa = null;
+        IsLooseningToCalibrate = false;
+    }
+
+    /// <summary>Forgets what the user was asked to do with the locking screws.</summary>
+    private void CancelLocks()
+    {
+        rounds.CancelLocks();
         IsLooseningToCalibrate = false;
     }
 

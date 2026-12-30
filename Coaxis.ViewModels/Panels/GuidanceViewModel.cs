@@ -270,7 +270,7 @@ public sealed class GuidanceViewModel : PanelViewModel
             string[] lines = new[]
             {
                 WarnsOfOtherScrews ? Texts.Get("GuidanceCautionScrews") : null,
-                Panel == GuidancePanel.Uncalibrated && Mirror == Mirror.Primary && Session.Telescope.PrimaryHasLocks == Answer.Unknown ? Texts.Get("GuidanceCautionLocksUnknown") : null,
+                AsksForLocks ? Texts.Get("GuidanceCautionLocksUnknown") : null,
                 ReportsFaults && Session.AstigmatismEverywhere is { } everywhere ? Texts.Format("GuidanceFaultEverywhere", Display.Percent(everywhere)) : null,
                 ReportsFaults && Session.IsSpacingDoubtful ? Texts.Get("GuidanceFaultSpacing") : null,
                 ReducerCaution,
@@ -278,6 +278,10 @@ public sealed class GuidanceViewModel : PanelViewModel
             return lines.Length == 0 ? null : string.Join("\n", lines);
         }
     }
+
+    /// <summary>Whether to point to the question about the locking screws: before the primary's screws are turned, as long as it has no answer.</summary>
+    private bool AsksForLocks => Mirror == Mirror.Primary && Session.Telescope.PrimaryHasLocks == Answer.Unknown
+        && (Panel == GuidancePanel.Uncalibrated || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt == CalibrationDoubt.MayHaveMoved));
 
     /// <summary>Whether to report the faults that the screws cannot remove: once turning them has done what it can.</summary>
     private bool ReportsFaults => Panel is GuidancePanel.StepDone or GuidancePanel.Collimated or GuidancePanel.Stalled;

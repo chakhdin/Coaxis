@@ -71,13 +71,10 @@ public sealed partial class ScopeSession
         {
             passedComa = IsStepDone && Estimate is { } coma && Uncertainty is { } known ? (coma, known, Seeing?.Rating) : null;
             rounds.BeginSecondary(IsStepDone);
-        }
-        else rounds.BeginNextRound();
-        if (on)
-        {
             showedFieldBefore = ShowsField;
             SetShowsField(true);
         }
+        else rounds.BeginNextRound();
         isSecondaryStep = on;
         AwaitsTurn = false;
         if (!on && !showedFieldBefore) SetShowsField(false);
@@ -137,7 +134,13 @@ public sealed partial class ScopeSession
         else
         {
             // As long as more pictures make it surer, there is no new verdict, and one that was given stands.
-            if (IsBalanceKnownTo(MeasurementUncertainty.FieldLimit / 2) && detector.Update(Estimate, JudgedUncertainty, Elapsed)) AnnounceVerdict();
+            bool hasPassed = IsBalanceKnownTo(MeasurementUncertainty.FieldLimit / 2) && detector.Update(Estimate, JudgedUncertainty, Elapsed);
+            if (AwaitsTurn && detector.Verdict != CollimationVerdict.None)
+            {
+                rounds.SecondaryTurned(); // perhaps, without saying so and without a picture that shows it
+                AwaitsTurn = false;
+            }
+            if (hasPassed) AnnounceVerdict();
             calibrationMonitor.Observe(Estimate, true, ActiveScrewCalibration, detector.IsCollimated, services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0, Uncertainty);
             if (IsMeasured && ActiveScrewCalibration is { } calibration && DoubtAbout(calibration) is null)
                 rounds.Arrived(detector.Verdict != CollimationVerdict.None || IsErrorHidden ? null : Estimate?.Error);

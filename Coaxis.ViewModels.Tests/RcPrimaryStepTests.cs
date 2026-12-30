@@ -252,6 +252,55 @@ public class SideComparisonTests
         Assert.Equal(Warning + "\nIf a reducer or flattener is fitted, the results are less certain.", vm.Caution);
     });
 
+    /// <summary>Loose locking screws stay loose when the way of measuring changes: the app still has them tightened before the primary step passes.</summary>
+    [Fact]
+    public Task LocksStayLooseInAnotherMode() => PanelTests.Run(async f =>
+    {
+        ScopeSession s = await Start(f, Saved with { SecondaryOffset = new SecondaryOffset(default, 0.001) });
+        s.SetTelescope(s.Telescope with { PrimaryHasLocks = Answer.Yes });
+        await f.Feed(s, 80, new Point2(8, 0));
+        Assert.Equal(LockStep.Loosen, s.Guidance.Locks);
+        s.ConfirmScrewTurned();
+        s.SetAnalysisMode(AnalysisMode.Fine);
+        s.SetAnalysisMode(AnalysisMode.Coarse);
+        s.SetFocusSide(FocusSide.Outside);
+        await f.Feed(s, 80);
+        Assert.Equal((LockStep.Tighten, false), (s.Guidance.Locks, s.Guidance.IsStepDone));
+        s.ConfirmScrewTurned();
+        await f.Feed(s, 80);
+        Assert.Equal((null, true), (s.Guidance.Locks, s.Guidance.IsStepDone));
+    });
+
+    /// <summary>What was asked about the locking screws is forgotten when the user says that there are none.</summary>
+    [Fact]
+    public Task AnotherAnswerEndsWhatWasAskedAboutTheLocks() => PanelTests.Run(async f =>
+    {
+        ScopeSession s = await Start(f, Saved with { SecondaryOffset = new SecondaryOffset(default, 0.001) });
+        Telescope locked = s.Telescope with { PrimaryHasLocks = Answer.Yes };
+        s.SetTelescope(locked);
+        s.StartScrewCalibration();
+        Assert.Equal((LockStep.Loosen, true), (s.Guidance.Locks, s.IsLooseningToCalibrate));
+        s.SetTelescope(locked with { PrimaryHasLocks = Answer.No });
+        s.SetTelescope(locked);
+        Assert.Equal((null, false), (s.Guidance.Locks, s.IsLooseningToCalibrate));
+    });
+
+    /// <summary>A telescope that was calibrated before the app asked about locking screws is told about the question too.</summary>
+    [Fact]
+    public Task ACalibratedTelescopeIsToldAboutTheLocks() => PanelTests.Run(async f =>
+    {
+        f.SkipPictures();
+        f.Side = FocusSide.Outside;
+        SessionMountTests.Prepare(f, p => p with { Telescope = new Telescope(TelescopeType.Rc, HasReducerOrFlattener: Answer.No), Calibrations = new[] { Saved } });
+        ScopeSession s = await f.StartAsync();
+        using var vm = new GuidanceViewModel(s);
+        await f.Feed(s, 1);
+        Assert.Equal("Has the camera moved?", vm.Title);
+        Assert.Contains("If the primary has locking screws, say so under Telescope in Settings.", vm.Caution);
+        s.SetTelescope(s.Telescope with { PrimaryHasLocks = Answer.No });
+        Assert.DoesNotContain("locking screws", vm.Caution);
+    });
+
     /// <summary>The user is asked to recenter the star when the next turn would move it out of the picture, also on the large display.</summary>
     /// <param name="shift">How far a turn moves the star, in heights of the picture, 240 pixels; there are 64 to the left.</param>
     /// <param name="room">Whether there is room.</param>

@@ -81,11 +81,13 @@ public sealed class RcRounds
     /// <summary>Whether both steps have passed in this round once the secondary step passes.</summary>
     public bool CompletesRound => hasPrimaryPassed && !wasSecondaryTurned;
 
-    /// <summary>Begins again with the first round, for another telescope or another way of measuring. The primary counts as locked.</summary>
-    public void Restart()
+    /// <summary>Begins again with the first round, for another telescope, star or way of measuring.</summary>
+    /// <param name="isOtherTelescope">Whether the telescope is another one, whose primary counts as locked. Otherwise loose locking screws stay loose.</param>
+    public void Restart(bool isOtherTelescope)
     {
         Round = 1;
-        AreLocksLoose = hasPrimaryPassed = wasSecondaryTurned = hasArrived = false;
+        AreLocksLoose &= !isOtherTelescope;
+        hasPrimaryPassed = wasSecondaryTurned = hasArrived = false;
         ofRounds = default;
         BeginStep();
     }

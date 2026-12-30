@@ -27,8 +27,22 @@ public class RcRoundsTests
         rounds.BeginNextRound();
         rounds.BeginSecondary(hasPrimaryPassed: true);
         Assert.Equal((3, true), (rounds.Round, rounds.CompletesRound));
-        rounds.Restart();
+        rounds.Restart(isOtherTelescope: false);
         Assert.Equal((1, false), (rounds.Round, rounds.CompletesRound));
+    }
+
+    /// <summary>Beginning again leaves loose locking screws loose, except on another telescope.</summary>
+    /// <param name="isOtherTelescope">Whether the telescope is another one.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LocksStayLooseOnTheSameTelescope(bool isOtherTelescope)
+    {
+        var rounds = new RcRounds();
+        rounds.Ask(LockStep.Loosen);
+        rounds.ConfirmLocks();
+        rounds.Restart(isOtherTelescope);
+        Assert.Equal((null, !isOtherTelescope), (rounds.Locks, rounds.AreLocksLoose));
     }
 
     /// <summary>Two rounds in a row without progress end it; one alone does not, and small errors never do.</summary>
