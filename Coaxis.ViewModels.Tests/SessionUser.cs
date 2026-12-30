@@ -1,4 +1,4 @@
-// Coaxis.ViewModels.Tests/SctSessionUser.cs
+// Coaxis.ViewModels.Tests/SessionUser.cs
 // Purpose:
 //   A user at a simulated telescope who knows nothing but what the app says.
 // Copyright (c) 2026 chakhdin
@@ -12,10 +12,10 @@ using static Coaxis.ViewModels.Tests.UiThread;
 namespace Coaxis.ViewModels.Tests;
 
 /// <summary>
-/// A telescope with a simulated star, and a user who follows the panels and the large display. The app sees it as a real
+/// A telescope with a simulated star, an SCT or an RC, and a user who follows the panels and the large display. The app sees it as a real
 /// camera; the user turns the screws by hand, not quite as far as told, and every turn moves the star.
 /// </summary>
-internal sealed class SctSessionUser : IDisposable
+internal sealed class SessionUser : IDisposable
 {
     /// <summary>Frames between two turns of the user: 4 seconds, to find the next screw.</summary>
     private const int FramesPerTurn = 40;
@@ -66,7 +66,7 @@ internal sealed class SctSessionUser : IDisposable
     {
         SyntheticFrameSource star = StarWith(x, y, angle);
         star.SetScene(star.Scene with { StarOffset = new Point2(700, 100), Defocus = -0.15 });
-        using var user = new SctSessionUser(f, star);
+        using var user = new SessionUser(f, star);
         f.Camera.StartError = new CameraMissingException("No camera found.");
         await user.Open(hasMount, hasFocuser);
         await WaitFor(() => user.Session.StatusMessage is not null, "the missing camera");
@@ -96,7 +96,50 @@ internal sealed class SctSessionUser : IDisposable
         user.Session.Stop();
     });
 
-    /// <summary>How far a turn moves the star, compared with the shadow.</summary>
+    /// <summary>
+    /// From an empty RC profile, following the app removes the coma from the star in the centre with the primary's screws, and
+    /// leaves alone what the secondary's place does to the shadow. The app says so only after both sides of focus were compared.
+    /// </summary>
+    /// <param name="tilt">The primary's tilt at the start, pixels of shadow movement.</param>
+    /// <param name="offset">How far the secondary's place moves the shadow outside focus, pixels.</param>
+    /// <param name="starShift">How far the screws move the star, compared with the shadow.</param>
+    /// <param name="hasMount">Whether there is a mount.</param>
+    /// <param name="hasFocuser">Whether there is a motor focuser.</param>
+    /// <returns>The running test.</returns>
+    public static Task RemovesComa(Point2 tilt, Point2 offset, double starShift, bool hasMount, bool hasFocuser) => Run(async f =>
+    {
+        var rc = new RcTelescope { Primary = RcMirror.DefaultPrimary with { Tilt = tilt }, SecondaryOffset = offset, StarShift = starShift };
+        SyntheticFrameSource star = RcStar(rc);
+        using var user = new SessionUser(f, star);
+        await user.Open(hasMount, hasFocuser);
+        user.Session.CreateProfile("RC10", new Telescope(TelescopeType.Rc, rc.StarShift > 0 ? Answer.Yes : Answer.No, Answer.No));
+        await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
+        await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
+
+        var left = new Rest(star.Scene.Rc!.Coma.Length / (star.Scene.OuterRadius * Math.Abs(star.Scene.Defocus)), user.Session.Uncertainty!.Value);
+        Assert.True(left.Coma < Math.Min(0.02, 1.5 * left.Uncertainty), $"left with {left} after {user.Turns} turns");
+        Assert.Equal(rc.Secondary, star.Scene.Rc.Secondary);
+        Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);
+        GuidancePanel[] steps = user.Seen.Where(p => p is not (GuidancePanel.Paused or GuidancePanel.Focus or GuidancePanel.Camera)).Distinct().ToArray();
+        Assert.Equal(new[] { GuidancePanel.MountCalibration, GuidancePanel.Uncalibrated, GuidancePanel.Calibrating, GuidancePanel.Comparison, GuidancePanel.Instructions, GuidancePanel.Collimated }
+            .Where(p => hasMount || p != GuidancePanel.MountCalibration), steps);
+        user.Session.Stop();
+    });
+
+    /// <summary>What is left at the end, as shares of the ring's radius.</summary>
+    /// <param name="Coma">The real coma.</param>
+    /// <param name="Uncertainty">What the app says can be measured.</param>
+    private readonly record struct Rest(double Coma, double Uncertainty);
+
+    /// <summary>An RC with only its centre star, seen through seeing and noise.</summary>
+    /// <param name="rc">The telescope.</param>
+    /// <returns>The star.</returns>
+    public static SyntheticFrameSource RcStar(RcTelescope rc) => new(SyntheticFrameSource.SceneSettings.DefaultRc with
+    {
+        Width = 400, Height = 320, Rc = rc with { FieldStars = Array.Empty<RcFieldStar>() },
+    });
+
+    /// <summary>How far a turn moves the star of an SCT, compared with the shadow.</summary>
     private const double StarShift = 5;
 
     /// <summary>The fixture.</summary>
@@ -108,13 +151,19 @@ internal sealed class SctSessionUser : IDisposable
     /// <summary>The turns made since the last screw calibration, for turning back.</summary>
     private readonly Stack<(ScrewID Screw, double Turns)> made = new();
 
+    /// <summary>The way the user turns the focuser by hand: 1 is out.</summary>
+    private int travel = -1;
+
+    /// <summary>Whether the user is taking the star through focus by hand, as the comparison asks.</summary>
+    private bool isCrossing;
+
     /// <summary>Frames until the user makes the next turn.</summary>
     private int rest;
 
     /// <summary>Creates a user at a telescope.</summary>
     /// <param name="f">The fixture.</param>
     /// <param name="star">The star.</param>
-    public SctSessionUser(SessionFixture f, SyntheticFrameSource star)
+    public SessionUser(SessionFixture f, SyntheticFrameSource star)
     {
         this.f = f;
         Star = star;
@@ -141,6 +190,12 @@ internal sealed class SctSessionUser : IDisposable
 
     /// <summary>How often the user brought the star back by hand during guidance.</summary>
     public int Recentered { get; private set; }
+
+    /// <summary>How often the app asked for the star to be recentered before a turn.</summary>
+    public int RoomMissed { get; private set; }
+
+    /// <summary>Whether the user brings the star back only when the app asks, instead of whenever it is far from the middle.</summary>
+    public bool IsPatient { get; init; }
 
     /// <summary>The frames sent.</summary>
     public int Frames { get; private set; }
@@ -204,12 +259,29 @@ internal sealed class SctSessionUser : IDisposable
     /// <summary>Does the next thing that the app asks for, if anything.</summary>
     private void Act()
     {
+        if (Panel.Panel == GuidancePanel.Comparison && Panel.OtherSideLabel == "It's on the Other Side" && Panel.OtherSideCommand.CanExecute(null) && !isCrossing)
+        {
+            travel = Star.Scene.Defocus < 0 ? 1 : -1;
+            isCrossing = true;
+        }
+        if (isCrossing)
+        {
+            Star.SetDefocus(Star.Scene.Defocus + 0.05 * travel);
+            isCrossing = Star.Scene.Defocus * travel < 0.9; // a quarter of the picture high, or a little more
+            return;
+        }
         Point2 off = Star.Scene.StarOffset;
-        if (Panel.Panel == GuidancePanel.Star || (off.Length > 60 && Session.LatestResult is not null && !Session.Mount.IsCalibrated && Session.Mount.Activity.Kind == MountActivityKind.Idle))
+        if (Panel.Title == "Recenter the star")
+        {
+            RoomMissed++;
+            Star.MoveStar(off * -0.9);
+        }
+        if (Panel.Panel == GuidancePanel.Star || (!IsPatient && off.Length > 60 && Session.LatestResult is not null && !Session.Mount.IsCalibrated && Session.Mount.Activity.Kind == MountActivityKind.Idle))
         {
             Star.MoveStar(off * -0.9);
             if (Panel.Panel == GuidancePanel.Instructions) Recentered++;
         }
+        if (Panel.OtherSideCommand.CanExecute(null)) Panel.OtherSideCommand.Execute(null);
         bool hasNoShadow = Session.LatestResult is { } result && result.Quality.HasFlag(AnalysisQuality.NoShadow);
         if (hasNoShadow && Star.Scene.Defocus is < 0 and > -1 && Panel.Hint?.Contains("Defocus further", StringComparison.Ordinal) == true)
             Star.SetDefocus(Star.Scene.Defocus - 0.05);
@@ -251,8 +323,8 @@ internal sealed class SctSessionUser : IDisposable
     private void Turn(ScrewID screw, double turns)
     {
         double done = turns * (1 + 0.05 * Math.Clamp(hand.NextGaussian(), -2, 2));
-        Star.TurnScrew(screw, done);
-        Star.MoveStar(Star.Scene.ScrewResponses[screw] * (done * StarShift));
+        Star.TurnScrew(screw, done, Star.Scene.Rc is null ? Mirror.Secondary : Mirror.Primary);
+        if (Star.Scene.Rc is null) Star.MoveStar(Star.Scene.ScrewResponses[screw] * (done * StarShift));
     }
 
     /// <inheritdoc/>

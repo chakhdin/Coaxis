@@ -80,12 +80,31 @@ public class RcSimulationTests
         Assert.Null(((SyntheticFrameSource)services.CreateSimulatedStar(TelescopeType.Sct)).Scene.Rc);
     });
 
+    /// <summary>The simulated star moves with the primary's screws only when the user said that the focuser does.</summary>
+    [Fact]
+    public Task TheAnswerAboutTheFocuserIsSimulated() => PanelTests.Run(async f =>
+    {
+        SyntheticFrameSource star = SmallStar(TelescopeType.Rc);
+        f.MakeStar = type => type == TelescopeType.Rc ? star : SmallStar(type);
+        ScopeSession s = await f.CreateAsync(simulated: true);
+        s.SetTelescope(Rc);
+        s.SimulateScrewTurn(new ScrewInstruction(ScrewID.A, 0.5));
+        Assert.Equal(default, star.Scene.StarOffset);
+        s.SetTelescope(Rc with { FocuserMovesWithPrimary = Answer.Yes });
+        s.SimulateScrewTurn(new ScrewInstruction(ScrewID.A, 0.5));
+        Assert.Equal(40, star.Scene.StarOffset.Length, 6);
+        s.Stop();
+    });
+
     /// <summary>
     /// With an RC profile, the focuser finds its way, and the wizard and Apply turn the primary's screws until the coma is
-    /// gone. The secondary stays as it was.
+    /// gone. The secondary stays as it was. Without a focuser, the simulated star goes to the other side of focus by itself.
     /// </summary>
-    [Fact]
-    public Task GuidanceTurnsThePrimary() => PanelTests.Run(async f =>
+    /// <param name="hasFocuser">Whether the simulated focuser is connected.</param>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task GuidanceTurnsThePrimary(bool hasFocuser) => PanelTests.Run(async f =>
     {
         SyntheticFrameSource star = SmallStar(TelescopeType.Rc);
         f.MakeStar = type => type == TelescopeType.Rc ? star : SmallStar(type);
@@ -94,13 +113,18 @@ public class RcSimulationTests
         s.SetTelescope(Rc);
         s.Activate();
         await WaitFor(() => s.LatestResult is not null, "a frame");
-        s.ConnectFocuser();
-        await WaitFor(() => s.Focuser.IsConnected, "the focuser");
-        s.Defocus(FocusSide.Inside);
-        await WaitFor(() => !s.Focuser.IsBusy, "the star to be defocused");
-        Assert.Null(s.Focuser.Message);
-        Assert.Equal(FocusSide.Inside, s.FocusSide);
-        Assert.True(star.Scene.Defocus < 0);
+        if (hasFocuser)
+        {
+            s.ConnectFocuser();
+            await WaitFor(() => s.Focuser.IsConnected, "the focuser");
+            s.Defocus(FocusSide.Inside);
+            await WaitFor(() => !s.Focuser.IsBusy, "the star to be defocused");
+            Assert.Null(s.Focuser.Message);
+            Assert.True(star.Scene.Defocus < 0);
+        }
+        else s.SetFocusSide(FocusSide.Outside);
+        FocusSide first = s.FocusSide!.Value;
+        Assert.Equal(hasFocuser ? FocusSide.Inside : FocusSide.Outside, first);
 
         RcTelescope before = star.Scene.Rc!;
         s.StartScrewCalibration();
@@ -111,6 +135,11 @@ public class RcSimulationTests
             await WaitFor(() => s.Guidance.CalibrationPhase != phase, "the next step");
         }
         Assert.True(s.Guidance.IsCalibrated);
+        await WaitFor(() => s.Guidance.Comparison == SideComparison.GoToOtherSide, "the first side");
+        s.GoToOtherSide();
+        await WaitFor(() => s.Guidance.Comparison is null && s.IsComaMeasured, "the second side");
+        Assert.NotEqual(first, s.FocusSide);
+        Assert.Equal(s.FocusSide == FocusSide.Outside, star.Scene.Defocus > 0);
         for (int i = 0; i < 12 && star.Scene.Rc!.Coma.Length > 0.8; i++)
         {
             await WaitFor(() => s.Guidance.Instructions.Count > 0, "instructions");

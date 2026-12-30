@@ -31,6 +31,7 @@ public sealed partial class GuidanceButtons : UserControl
         Defocus.Visibility = Show.If(Guidance.DefocusCommand.CanExecute(null));
         Inside.Visibility = Show.If(Guidance.InsideCommand.CanExecute(null));
         Outside.Visibility = Show.If(Guidance.OutsideCommand.CanExecute(null));
+        OtherSide.Visibility = Show.If(Guidance.OtherSideCommand.CanExecute(null));
         CalibrateMount.Visibility = Show.If(Guidance.CalibrateMountCommand.CanExecute(null));
         SkipMount.Visibility = Show.If(Guidance.SkipMountCommand.CanExecute(null));
         Repeat.Visibility = Show.If(Guidance.RepeatCommand.CanExecute(null));

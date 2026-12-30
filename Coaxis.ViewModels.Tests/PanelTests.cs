@@ -349,7 +349,8 @@ public class PanelTests
         await f.Feed(s, 10);
         Assert.Equal("Tighten screw A by 1/8 turn (clockwise, seen from behind).", vm.Text);
         await SessionGuidanceTests.CalibrateScrews(f, s, default);
-        await f.Feed(s, 6, new Point2(8, 0));
+        await SessionGuidanceTests.CompareSides(f, s);
+        await f.Feed(s, 15, new Point2(8, 0));
         Assert.Equal("Adjust the primary", vm.Title);
         await f.Feed(s, 60);
         Assert.Equal(GuidancePanel.Collimated, vm.Panel);

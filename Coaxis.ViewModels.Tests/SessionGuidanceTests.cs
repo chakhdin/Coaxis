@@ -51,6 +51,24 @@ public class SessionGuidanceTests
         return shadow;
     }
 
+    /// <summary>Takes the star of an RC to the other side of focus and back into view, as the app asks for its comparison.</summary>
+    /// <param name="f">The fixture.</param>
+    /// <param name="s">The session, running, with a screw calibration of the primary.</param>
+    /// <param name="coma">How far coma moves the shadow, pixels.</param>
+    /// <param name="offset">How far the secondary's place moves it outside focus, pixels.</param>
+    /// <returns>A task that completes when the sides are compared.</returns>
+    internal static async Task CompareSides(SessionFixture f, ScopeSession s, Point2 coma = default, Point2 offset = default)
+    {
+        for (int i = 0; i < 100 && s.Guidance.Comparison is { } step; i++)
+        {
+            Assert.Empty(s.Guidance.Instructions);
+            if (step == SideComparison.GoToOtherSide) s.GoToOtherSide();
+            await f.Feed(s, 1, coma + offset * (s.FocusSide == FocusSide.Outside ? 1 : -1));
+        }
+        Assert.Null(s.Guidance.Comparison);
+        Assert.True(s.IsComaMeasured);
+    }
+
     /// <summary>The wizard asks for A, B and C in turn, measures ten samples each time, and saves the result.</summary>
     [Fact]
     public Task WizardCalibratesTheScrews() => Run(async f =>

@@ -219,6 +219,13 @@ public sealed class SyntheticFrameSource : IFrameSource
         lock (gate) scene = scene with { ShadowOffset = scene.ShadowOffset + delta };
     }
 
+    /// <summary>Sets how far the primary's screws of a simulated RC move the stars; ignored for an SCT.</summary>
+    /// <param name="shift">See <see cref="RcTelescope.StarShift"/>.</param>
+    public void SetStarShift(double shift)
+    {
+        lock (gate) if (scene.Rc is { } rc) scene = scene with { Rc = rc with { StarShift = shift } };
+    }
+
     /// <summary>Focuses the telescope (used by the simulated focuser).</summary>
     /// <param name="defocus">The distance from focus; see <see cref="SceneSettings.Defocus"/>.</param>
     public void SetDefocus(double defocus)
@@ -236,7 +243,8 @@ public sealed class SyntheticFrameSource : IFrameSource
         {
             if (scene.Rc is { } rc)
             {
-                scene = scene with { Rc = rc.Turned(mirror, screw, turns) };
+                RcTelescope turned = rc.Turned(mirror, screw, turns);
+                scene = scene with { Rc = turned, StarOffset = scene.StarOffset + (turned.Primary.Tilt - rc.Primary.Tilt) * rc.StarShift };
                 return;
             }
             if (!scene.ScrewResponses.TryGetValue(screw, out var r)) return;

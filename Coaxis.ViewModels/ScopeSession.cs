@@ -61,6 +61,7 @@ public sealed partial class ScopeSession : ObservableObject
         usesSimulatedStar = preferences.UsesSimulatedStar ?? services.SimulatedByDefault;
         cameraSettings = usesSimulatedStar ? preferences.SimulatedCamera : profileStore.Active.CameraSettings;
         source = MakeSource();
+        MatchSimulatedFocuser();
         LoadCalibrations();
         PublishProfiles();
         savedMountCalibration = profileStore.Active.MountCalibration;

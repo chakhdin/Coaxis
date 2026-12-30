@@ -106,6 +106,12 @@ public sealed record RcTelescope
     /// <summary>The same astigmatism over the whole field, as from a pinched mirror; no screw changes it. Default zero.</summary>
     public Point2 ConstantAstigmatism { get; init; }
 
+    /// <summary>
+    /// How far the primary's screws move the stars, compared with the shadow: more than zero when the focuser moves with them.
+    /// Default zero.
+    /// </summary>
+    public double StarShift { get; init; }
+
     /// <summary>The stars around the centre star.</summary>
     public IReadOnlyList<RcFieldStar> FieldStars { get; init; } = DefaultFieldStars;
 

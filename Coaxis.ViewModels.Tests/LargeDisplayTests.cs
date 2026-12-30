@@ -300,8 +300,13 @@ public class LargeDisplayTests
         ScopeSession s = await f.StartAsync();
         using var vm = new LargeDisplayViewModel(s);
         s.KeepScrewCalibration();
+        await f.Feed(s, 1);
+        Assert.False(vm.IsShown); // the comparison needs the panel's longer explanation
+        await SessionGuidanceTests.CompareSides(f, s);
         await f.Feed(s, 15, new Point2(8, 0));
+        Assert.True(vm.IsShown);
         Assert.Equal((LargeDisplayKind.Turn, "Adjust the primary"), (vm.Kind, vm.Detail));
+        Assert.StartsWith("Coma: ", vm.Reading);
     });
 
     /// <summary>A reading that got worse is a question for the user, on the display.</summary>

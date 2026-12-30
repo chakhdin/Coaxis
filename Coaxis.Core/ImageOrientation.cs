@@ -241,9 +241,13 @@ public static class ImageOrientationExtensions
     /// <summary>The same calibration for frames turned or mirrored by a further <paramref name="t"/>.</summary>
     /// <param name="calibration">The calibration; not changed.</param>
     /// <param name="t">The transform.</param>
-    /// <returns>A new calibration with every response transformed.</returns>
-    public static ScrewCalibration Transformed(this ScrewCalibration calibration, VectorTransform t) =>
-        calibration with { Responses = calibration.Responses.ToDictionary(kv => kv.Key, kv => t.Apply(kv.Value)) };
+    /// <returns>A new calibration with every direction transformed.</returns>
+    public static ScrewCalibration Transformed(this ScrewCalibration calibration, VectorTransform t) => calibration with
+    {
+        Responses = calibration.Responses.ToDictionary(kv => kv.Key, kv => t.Apply(kv.Value)),
+        StarShifts = calibration.StarShifts?.ToDictionary(kv => kv.Key, kv => t.Apply(kv.Value)),
+        SecondaryOffset = calibration.SecondaryOffset is { } offset ? offset with { Shift = t.Apply(offset.Shift) } : null,
+    };
 
     /// <summary>The same calibration for frames turned further by <paramref name="rotation"/>.</summary>
     /// <param name="calibration">The calibration; not changed.</param>

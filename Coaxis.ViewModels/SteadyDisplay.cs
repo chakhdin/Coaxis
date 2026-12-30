@@ -50,6 +50,9 @@ public enum LargeDisplayKind
 
     /// <summary>The screw calibration failed.</summary>
     Failed,
+
+    /// <summary>The star must be recentered before the next turn, which would move it out of the picture.</summary>
+    Recenter,
 }
 
 /// <summary>Where the guidance is. A message of another step replaces the one shown at once.</summary>
@@ -124,7 +127,7 @@ internal sealed class SteadyDisplay
                 bool isSame = Math.Abs(turn.Turns - current.Turns) * 16 <= AmountMargin;
                 return Show(isSame ? shown : shown with { Turn = Rounded(turn) });
             }
-            bool isMeasured = next.Kind is LargeDisplayKind.Turn or LargeDisplayKind.Settling;
+            bool isMeasured = next.Kind is LargeDisplayKind.Turn or LargeDisplayKind.Settling or LargeDisplayKind.Recenter;
             if (isMeasured && Math.Abs(current.Turns) <= NearlyDone)
             {
                 Finish();
@@ -174,7 +177,7 @@ internal sealed class SteadyDisplay
     /// <param name="message">The message that waits.</param>
     /// <returns>True when a turn is shown, and another one or none is measured to be left.</returns>
     private bool IsOver(LargeMessage message) =>
-        Shown is { Kind: LargeDisplayKind.Turn } && message.Kind is (LargeDisplayKind.Turn or LargeDisplayKind.Settling);
+        Shown is { Kind: LargeDisplayKind.Turn } && message.Kind is (LargeDisplayKind.Turn or LargeDisplayKind.Settling or LargeDisplayKind.Recenter);
 
     /// <summary>Whether a turn is too small to be named in sixteenths.</summary>
     /// <param name="turn">The turn.</param>

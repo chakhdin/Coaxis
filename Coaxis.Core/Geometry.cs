@@ -84,9 +84,17 @@ internal static class Stats
     public static double Median(IReadOnlyList<double> values)
     {
         if (values.Count == 0) throw new ArgumentException("Median of an empty list.", nameof(values));
-        var s = values.OrderBy(v => v).ToArray();
-        int m = s.Length / 2;
-        return s.Length % 2 == 0 ? (s[m - 1] + s[m]) / 2 : s[m];
+        return MedianOf(values.ToArray());
+    }
+
+    /// <summary>Median of values that need not keep their order. Allocates nothing.</summary>
+    /// <param name="values">The values; must not be empty. Sorted afterwards.</param>
+    /// <returns>See <see cref="Median"/>.</returns>
+    public static double MedianOf(Span<double> values)
+    {
+        values.Sort();
+        int m = values.Length / 2;
+        return values.Length % 2 == 0 ? (values[m - 1] + values[m]) / 2 : values[m];
     }
 
     /// <summary>Median absolute deviation (unscaled).</summary>

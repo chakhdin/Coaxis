@@ -40,7 +40,7 @@ public sealed class StatusViewModel : PanelViewModel
         : Texts.Get("StatusLookingForStar");
 
     /// <summary>What is measured.</summary>
-    public string ReadingTitle => Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Get("StatusShadowOffset") : Texts.Get("StatusRingAsymmetry");
+    public string ReadingTitle => Session.IsComaMeasured ? Texts.Get("StatusComa") : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Get("StatusShadowOffset") : Texts.Get("StatusRingAsymmetry");
 
     /// <summary>The measurement.</summary>
     public string Reading => CurrentEstimate is { } e ? Display.Reading(e.Mode, e.Error) : Display.None;

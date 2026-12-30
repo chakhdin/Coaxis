@@ -143,7 +143,7 @@ public sealed class FocuserViewModel : PanelViewModel
     /// <summary>Moves far out.</summary>
     public IRelayCommand OutCommand { get; }
 
-    /// <summary>Gives the star the right size, on the side of the screw calibration when there is one.</summary>
+    /// <summary>Gives the star the right size, on the side that is still to be compared or that the screw calibration needs, when there is one.</summary>
     public IRelayCommand DefocusCommand { get; }
 
     /// <summary>Gives the star the right size on the other side of focus.</summary>

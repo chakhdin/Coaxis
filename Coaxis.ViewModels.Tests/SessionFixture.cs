@@ -156,7 +156,7 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         Analyze = (image, _, mode) =>
         {
             const double radius = 60;
-            Point2 center = new(159.5, 119.5), offset = skippedShadow;
+            Point2 center = new Point2(159.5, 119.5) + skippedStar, offset = skippedShadow;
             return (image, new AnalysisResult(mode, AnalysisQuality.None, 320, 240, 10, 200, center, radius, 0,
                 new CoarseMeasurement(new Circle(center, radius), new Circle(center + offset, 22), offset, offset.Length / radius, offset.Angle, 0.2, 0.2), null, null));
         };
@@ -167,6 +167,9 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
 
     /// <summary>The shadow's offset in the frame being sent without a picture, pixels.</summary>
     private Point2 skippedShadow;
+
+    /// <summary>The star's offset from the middle in that frame, pixels.</summary>
+    private Point2 skippedStar;
 
     /// <summary>Sends frames one at a time and waits until each has been handled.</summary>
     /// <param name="session">The session.</param>
@@ -182,6 +185,7 @@ internal sealed class SessionFixture : IDisposable, IFeedback, IJpegEncoder, ILo
         {
             Time.Advance(TimeSpan.FromSeconds(interval));
             skippedShadow = shadow; // the frame before it has been handled
+            skippedStar = star;
             await FeedOne(session, skipsPictures ? new LumaImage(320, 240, 12) : fine ? Fine() : Coarse(shadow, star));
         }
     }

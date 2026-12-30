@@ -251,6 +251,7 @@ public sealed partial class ScopeSession
         choose();
         CameraCapabilities = null;
         source = MakeSource();
+        MatchSimulatedFocuser();
         RefreshGuidance();
         if (wasRunning) Start();
     }
@@ -269,6 +270,7 @@ public sealed partial class ScopeSession
     /// <summary>Replaces the simulated star when the telescope in use is of another type than the one it simulates.</summary>
     private void MatchSimulatedStar()
     {
+        MatchSimulatedFocuser();
         if (simulatedType is not { } type || type == Telescope.Type) return;
         if (Mount.Connection.Kind != MountConnectionKind.Disconnected) DisconnectMount(); // the simulated devices move the old star
         DisconnectFocuser();
@@ -478,9 +480,10 @@ public sealed partial class ScopeSession
         if (IsStill && SizeNeed == FocusNeed.None)
         {
             estimator.Add(result);
-            Estimate = estimator.Current;
+            Estimate = CurrentEstimate();
         }
         else ResetEstimate(); // the frame is smeared, or the star has the wrong size to be measured
+        FollowStarShift(result); // before the mount may move the star
         ReportStar(result, number);
         if (lastFrameTime is { } last)
         {
@@ -524,6 +527,7 @@ public sealed partial class ScopeSession
     /// <summary>The zoom or lens changed, so the pixel scale did.</summary>
     private void OpticsChanged()
     {
+        ForgetFirstSide();
         ResetEstimate();
         ResetFocusAndSeeing();
         defocus.Reset();

@@ -71,6 +71,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     /// <summary>What to do or to know, in smaller letters; or null.</summary>
     public string? Detail => Kind switch
     {
+        LargeDisplayKind.Turn when message.Step.Phase is null && Session.Guidance.StarRoom == StarRoom.Limited => Texts.Get("GuidanceAdviceInParts"),
         LargeDisplayKind.Turn when message.Step.Phase is null => GuidanceViewModel.AdviceForBig(Turn!.Value)
             ?? (Guidance.Mirror == Mirror.Primary ? Texts.Get("GuidanceTitleAdjustPrimary") : null),
         LargeDisplayKind.Turn => Guidance.Hint,
@@ -82,14 +83,15 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         _ => Guidance.Hint,
     };
 
-    /// <summary>"Shadow offset: 3.4% ± 0.5%"; null while nothing is measured.</summary>
+    /// <summary>"Shadow offset: 3.4% ± 0.5%", or the same for the coma or the rings; null while nothing is measured.</summary>
     public string? Reading => !status.HasReading ? null
+        : Session.IsComaMeasured ? Texts.Format("LargeComa", Measured)
         : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Format("LargeShadowOffset", Measured) : Texts.Format("LargeRingAsymmetry", Measured);
 
     /// <summary>The measurement and its uncertainty.</summary>
     private string Measured => Display.WithUncertainty(status.Reading, status.UncertaintyText);
 
-    /// <summary>An error, what the mount is doing, or why results are less certain; null when there is nothing to say.</summary>
+    /// <summary>An error, what the mount is doing, or what to be careful about; null when there is nothing to say.</summary>
     public string? Notice => (Kind == LargeDisplayKind.NoPicture ? null : status.Message) ?? status.Note ?? Guidance.Caution;
 
     /// <summary>True when the app can turn the screw on the display itself (the simulated star).</summary>
@@ -129,6 +131,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         LargeDisplayKind.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         LargeDisplayKind.Doubtful => Texts.Get("GuidanceTitleGotWorse"),
         LargeDisplayKind.Failed => Texts.Get("GuidanceTitleUncalibrated"),
+        LargeDisplayKind.Recenter => Texts.Get("GuidanceTitleRecenter"),
         _ => message.Problem switch
         {
             AnalysisQuality.Saturated => Texts.Get("LargeSaturated"),
@@ -171,7 +174,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             GuidancePanel.Calibrating or GuidancePanel.Instructions => true,
             // Whether the camera has moved is asked before guidance starts, a wrong response during it.
             GuidancePanel.Doubtful => state.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected,
-            // The question about the side of focus needs the panel's longer explanation.
+            // The question about the side of focus needs the panel's longer explanation, as does their comparison.
             GuidancePanel.Focus => isGuiding && state.FocusNeed != FocusNeed.Side,
             // A picture or a star that is lost comes back.
             GuidancePanel.Camera or GuidancePanel.Star => isGuiding || state is { IsCalibrated: true, CalibrationDoubt: null, FocusNeed: FocusNeed.None },
@@ -206,6 +209,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         if (!result.IsUsable) return new LargeMessage(step, LargeDisplayKind.NotMeasured,
             StatusViewModel.FirstProblem(result));
         if (Session.IsCalibrationUnsteady) return new LargeMessage(step, LargeDisplayKind.NotMeasured, AnalysisQuality.PoorFit);
+        if (Session.Guidance.StarRoom == StarRoom.None) return new LargeMessage(step, LargeDisplayKind.Recenter);
         if (Session.Guidance.Instructions.Count > 0) return new LargeMessage(step, LargeDisplayKind.Turn);
         bool isMeasured = step.Phase is null && Session.Estimate is { SampleCount: >= ScopeSession.InstructionSamples } e && e.Mode == step.Mode;
         return new LargeMessage(step, isMeasured ? LargeDisplayKind.Settling : LargeDisplayKind.Measuring);

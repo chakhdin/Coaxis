@@ -59,6 +59,7 @@ public static class CircleFit
     public static Circle Refine(Circle initial, IReadOnlyList<Point2> points, int iterations = 5)
     {
         double a = initial.Center.X, b = initial.Center.Y, r = initial.Radius;
+        Span<double> j = stackalloc double[3];
         for (int iter = 0; iter < iterations; iter++)
         {
             // Normal equations JtJ delta = -Jt res, J rows = [-(x-a)/d, -(y-b)/d, -1]
@@ -68,7 +69,7 @@ public static class CircleFit
             {
                 double dx = p.X - a, dy = p.Y - b;
                 double d = Math.Max(Math.Sqrt(dx * dx + dy * dy), 1e-9);
-                double[] j = { -dx / d, -dy / d, -1.0 };
+                j[0] = -dx / d; j[1] = -dy / d; j[2] = -1.0;
                 double res = d - r;
                 for (int i = 0; i < 3; i++)
                 {

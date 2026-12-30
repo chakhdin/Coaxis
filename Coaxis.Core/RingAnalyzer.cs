@@ -285,18 +285,19 @@ public static class RingAnalyzer
     {
         double dx = Math.Cos(angle), dy = Math.Sin(angle);
         int n = (int)(maxRadius / step) + 1;
-        var raw = new List<double>(Math.Max(n, 0));
-        bool clipped = false;
-        for (int i = 0; i < n; i++)
+        var output = new double[Math.Max(n, 0)];
+        int count = 0;
+        while (count < n && img.Sample(c.X + dx * (count * step), c.Y + dy * (count * step)) is { } v) output[count++] = v;
+        bool clipped = count < n;
+        if (clipped) Array.Resize(ref output, count);
+        // Smoothed in place: the sample before is kept from before it was smoothed.
+        double before = count > 0 ? output[0] : 0;
+        for (int i = 1; i < count - 1; i++)
         {
-            double r = i * step;
-            double? v = img.Sample(c.X + dx * r, c.Y + dy * r);
-            if (v is null) { clipped = true; break; }
-            raw.Add(v.Value);
+            double raw = output[i];
+            output[i] = 0.25 * before + 0.5 * raw + 0.25 * output[i + 1];
+            before = raw;
         }
-        if (raw.Count < 3) return (raw.ToArray(), clipped);
-        var output = raw.ToArray();
-        for (int i = 1; i < raw.Count - 1; i++) output[i] = 0.25 * raw[i - 1] + 0.5 * raw[i] + 0.25 * raw[i + 1];
         return (output, clipped);
     }
 
@@ -419,6 +420,7 @@ public static class RingAnalyzer
         var inner = new List<Point2>();
         int clipped = 0;
         double step = cfg.RayStep;
+        double[] sorted = Array.Empty<double>(); // shared by the rays: they are many, and measured in every frame
         for (int k = 0; k < cfg.RayCount; k++)
         {
             double a = 2 * Math.PI * k / cfg.RayCount;
@@ -436,7 +438,10 @@ public static class RingAnalyzer
             double localLevel = level;
             if (end > start + 2)
             {
-                double plateau = Stats.Median(v[start..(end + 1)]);
+                Span<double> ring = v.AsSpan(start..(end + 1));
+                if (sorted.Length < ring.Length) sorted = new double[v.Length];
+                ring.CopyTo(sorted);
+                double plateau = Stats.MedianOf(sorted.AsSpan(0, ring.Length));
                 localLevel = background + 0.5 * (plateau - background);
             }
             if (!wasClipped && OuterCrossing(v, localLevel) is { } io)

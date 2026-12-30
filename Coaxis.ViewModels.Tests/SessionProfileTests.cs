@@ -95,7 +95,8 @@ public class SessionProfileTests
         Assert.False(s.Guidance.IsCalibrated);
         await SessionGuidanceTests.CalibrateScrews(f, s, default);
         Assert.True(s.Guidance.IsCalibrated);
-        await f.Feed(s, 6, new Point2(8, 0));
+        await SessionGuidanceTests.CompareSides(f, s);
+        await f.Feed(s, 15, new Point2(8, 0));
         Assert.NotEmpty(s.Guidance.Instructions);
         await s.FlushAsync();
 

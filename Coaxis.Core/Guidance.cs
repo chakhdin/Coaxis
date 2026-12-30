@@ -80,8 +80,9 @@ public static class Point2CrossExtensions
 /// divided by the ring radius (coarse mode) or the ring asymmetry vector (fine mode). Both are
 /// independent of zoom, so the calibration stays valid until the camera is turned in the telescope or the star is taken to
 /// the other side of focus. Tilt moves the shadow the same way on both sides, but a mechanically offset secondary the
-/// opposite way, and one picture does not tell them apart: so a calibration is not converted to the other side.
-/// Immutable: the responses are copied on construction, so no two calibrations share a dictionary.
+/// opposite way, and one picture does not tell them apart: so a calibration is not converted to the other side. Only for the
+/// primary of an RC does the app compare the sides, which gives <see cref="SecondaryOffset"/>; that calibration fits both.
+/// Immutable: the responses and the star's shifts are copied on construction, so no two calibrations share a dictionary.
 /// JSON has the Swift shape: <c>responses</c> is a flat array <c>[screw, point, screw, point]</c>
 /// (written in screw order here; Swift writes hash order).
 /// </summary>
@@ -89,6 +90,9 @@ public sealed record ScrewCalibration
 {
     /// <summary>Backing store of <see cref="Responses"/>: a read-only wrapper around a private copy.</summary>
     private readonly IReadOnlyDictionary<ScrewID, Point2> responses = new ReadOnlyDictionary<ScrewID, Point2>(new Dictionary<ScrewID, Point2>());
+
+    /// <summary>Backing store of <see cref="StarShifts"/>: a read-only wrapper around a private copy.</summary>
+    private readonly IReadOnlyDictionary<ScrewID, Point2>? starShifts;
 
     /// <summary>Creates a calibration.</summary>
     /// <param name="mode">The analysis mode it was measured in.</param>
@@ -130,6 +134,33 @@ public sealed record ScrewCalibration
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FocusSide? Side { get; init; }
 
+    /// <summary>
+    /// The part of the shadow's offset that is not coma. Null, and left out of the JSON, until the two sides of focus have been
+    /// compared, which only the primary of an RC needs.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SecondaryOffset? SecondaryOffset { get; init; }
+
+    /// <summary>
+    /// How far a full turn of tightening moves the star, per screw, as a share of the picture's shorter side at the zoom of the
+    /// screw calibration. Unlike the ring, this does not depend on the distance from focus. Copied on set; read-only. Null, and
+    /// left out of the JSON, when it was not measured, as for the secondary and in Fine mode.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [JsonConverter(typeof(ScrewResponsesJsonConverter))]
+    public IReadOnlyDictionary<ScrewID, Point2>? StarShifts
+    {
+        get => starShifts;
+        init => starShifts = value is null ? null : new ReadOnlyDictionary<ScrewID, Point2>(new Dictionary<ScrewID, Point2>(value));
+    }
+
+    /// <summary>
+    /// Whether it holds on both sides of focus: a tilt of the primary moves the shadow the same way on both, and
+    /// <see cref="SecondaryOffset"/> accounts for the rest. A Fine measurement is not compared between the sides.
+    /// </summary>
+    [JsonIgnore]
+    public bool FitsBothSides => Mirror == Mirror.Primary && Mode == AnalysisMode.Coarse;
+
     /// <summary>The analysis mode the calibration was measured in.</summary>
     [JsonRequired]
     public AnalysisMode Mode { get; init; }
@@ -165,17 +196,24 @@ public sealed record ScrewCalibration
         }
     }
 
-    /// <summary>Value equality that compares the responses by content, as Swift's dictionary equality does.</summary>
+    /// <summary>Value equality that compares the responses and the star's shifts by content, as Swift's dictionary equality does.</summary>
     /// <param name="other">The other calibration.</param>
-    /// <returns>True when mirror, mode, side, date and every response are equal.</returns>
+    /// <returns>True when everything is equal.</returns>
     public bool Equals(ScrewCalibration? other) =>
-        other is not null && Mirror == other.Mirror && Mode == other.Mode && Side == other.Side && Date == other.Date && Responses.Count == other.Responses.Count
-        && Responses.All(kv => other.Responses.TryGetValue(kv.Key, out var v) && v == kv.Value);
+        other is not null && Mirror == other.Mirror && Mode == other.Mode && Side == other.Side && Date == other.Date && SecondaryOffset == other.SecondaryOffset
+        && HaveSameContent(Responses, other.Responses) && HaveSameContent(StarShifts, other.StarShifts);
 
     /// <summary>Hash consistent with <see cref="Equals(ScrewCalibration?)"/>.</summary>
     /// <returns>The hash code.</returns>
     public override int GetHashCode() =>
         HashCode.Combine(Mirror, Mode, Side, Date, Responses.Aggregate(0, (h, kv) => h ^ HashCode.Combine(kv.Key, kv.Value)));
+
+    /// <summary>Whether two dictionaries hold the same vectors.</summary>
+    /// <param name="a">One, or null.</param>
+    /// <param name="b">The other, or null.</param>
+    /// <returns>True when they do, or both are null.</returns>
+    private static bool HaveSameContent(IReadOnlyDictionary<ScrewID, Point2>? a, IReadOnlyDictionary<ScrewID, Point2>? b) =>
+        a is null || b is null ? a is null && b is null : a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) && v == kv.Value);
 }
 
 /// <summary>
@@ -743,6 +781,18 @@ public sealed class CollimationDetector
 }
 
 /// <summary>
+/// How far the comparison of the two sides of focus is, which tells coma from a secondary that sits off the axis.
+/// </summary>
+public enum SideComparison
+{
+    /// <summary>The star is measured on the side of focus that it is on.</summary>
+    Measuring,
+
+    /// <summary>The user or the focuser must take the star to the other side of focus.</summary>
+    GoToOtherSide,
+}
+
+/// <summary>
 /// Everything the UI needs to show guidance. Immutable (<c>with</c> gives a copy); the instruction list is
 /// copied on set. Like Swift, every key but <c>calibrationPhase</c> and <c>calibrationDoubt</c> is required when decoding.
 /// </summary>
@@ -806,6 +856,14 @@ public sealed record GuidanceState
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public FocusNeed FocusNeed { get; init; }
 
+    /// <summary>What the app does or needs to compare the sides of focus; there are no instructions meanwhile. Null when it need not (omitted from JSON).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SideComparison? Comparison { get; init; }
+
+    /// <summary>Whether the star's place in the picture limits <see cref="Instructions"/> (omitted from JSON when it does not).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public StarRoom StarRoom { get; init; }
+
     /// <summary>Value equality that compares the instructions element by element.</summary>
     /// <param name="other">The other state.</param>
     /// <returns>True when every field is equal.</returns>
@@ -813,7 +871,8 @@ public sealed record GuidanceState
         other is not null && Mode == other.Mode && Mirror == other.Mirror && IsCalibrated == other.IsCalibrated && Equals(CalibrationPhase, other.CalibrationPhase) && UnfeltScrew == other.UnfeltScrew
         && CalibrationStep.Equals(other.CalibrationStep) && MeasurementProgress.Equals(other.MeasurementProgress)
         && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt
-        && IsSeeingTooPoor == other.IsSeeingTooPoor && IsPaused == other.IsPaused && FocusNeed == other.FocusNeed;
+        && IsSeeingTooPoor == other.IsSeeingTooPoor && IsPaused == other.IsPaused && FocusNeed == other.FocusNeed
+        && Comparison == other.Comparison && StarRoom == other.StarRoom;
 
     /// <summary>Hash consistent with <see cref="Equals(GuidanceState?)"/>.</summary>
     /// <returns>The hash code.</returns>

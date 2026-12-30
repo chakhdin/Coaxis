@@ -49,6 +49,9 @@ public sealed partial class ScopeSession
     /// <summary>The side of focus that the screw calibration in use was made on, or null.</summary>
     internal FocusSide? CalibratedSide => ActiveScrewCalibration?.Side;
 
+    /// <summary>The side of focus that the screw calibration in use needs; null when there is none or it fits both.</summary>
+    private FocusSide? NeededSide => ActiveScrewCalibration is { FitsBothSides: false } c ? c.Side : null;
+
     /// <summary>The focuser the user picked, or null. The simulated star has its own.</summary>
     public FocuserChoice? FocuserChoice => preferences.Focuser;
 
@@ -148,11 +151,13 @@ public sealed partial class ScopeSession
     }
 
     /// <summary>Brings the star to the right size with the focuser. Ignored while <see cref="CanDefocus"/> is false.</summary>
-    /// <param name="side">The side of focus; null for the one that the screw calibration needs, or else the one the star is on.</param>
+    /// <param name="side">
+    /// The side of focus; null for the one that is still to be compared, or that the screw calibration needs, or else the one the star is on.
+    /// </param>
     public void Defocus(FocusSide? side = null)
     {
         services.Ui.VerifyAccess();
-        if (CanDefocus) _ = focusing.DefocusAsync(side ?? CalibratedSide);
+        if (CanDefocus) _ = focusing.DefocusAsync(side ?? (MeasuredSide is { } measured ? Opposite(measured) : NeededSide));
     }
 
     /// <summary>The focuser's state changed. Called on the UI thread.</summary>
@@ -180,6 +185,7 @@ public sealed partial class ScopeSession
     private void ForgetFocusSide()
     {
         FocusSide? before = FocusSide;
+        ForgetFirstSide();
         if (Focuser.Activity != FocuserActivity.Idle) _ = focusing.StopAsync();
         focusing.ForgetFocus();
         lastSide = null;

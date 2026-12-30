@@ -8,7 +8,7 @@
 using Coaxis.Core;
 using Coaxis.ViewModels;
 using Coaxis.ViewModels.Panels;
-using static Coaxis.ViewModels.Tests.SctSessionUser;
+using static Coaxis.ViewModels.Tests.SessionUser;
 using static Coaxis.ViewModels.Tests.UiThread;
 
 namespace Coaxis.ViewModels.Tests;
@@ -33,7 +33,7 @@ public class SctSessionTests
     [Fact]
     public Task TheMountCalibrationCanBeSkipped() => Run(async f =>
     {
-        using var user = new SctSessionUser(f, StarWith(5, 0));
+        using var user = new SessionUser(f, StarWith(5, 0));
         await user.Open(hasMount: true);
         await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
         user.Session.SetFocusSide(FocusSide.Outside);
@@ -55,7 +55,7 @@ public class SctSessionTests
     [Fact]
     public Task AStarLostInTheMountCalibrationIsNotSoughtByHand() => Run(async f =>
     {
-        using var user = new SctSessionUser(f, StarWith(5, 0));
+        using var user = new SessionUser(f, StarWith(5, 0));
         await user.Open(hasMount: true);
         await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
         user.Session.SetFocusSide(FocusSide.Outside);
@@ -126,7 +126,7 @@ public class SctSavedCalibrationTests
             _ => Rotated(r.Value, double.Parse(wrong, System.Globalization.CultureInfo.InvariantCulture)),
         } / star.Scene.OuterRadius);
         SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, saved, side: FocusSide.Outside) } });
-        using var user = new SctSessionUser(f, star);
+        using var user = new SessionUser(f, star);
         await user.Open();
         await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
         await user.Follow(() => user.Session.Guidance.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected);
@@ -146,7 +146,7 @@ public class SctSavedCalibrationTests
         SyntheticFrameSource star = StarWith(-11, 7);
         var saved = star.Scene.ScrewResponses.ToDictionary(r => r.Key, r => r.Value / star.Scene.OuterRadius);
         SessionMountTests.Prepare(f, p => p with { Calibrations = new[] { new ScrewCalibration(AnalysisMode.Coarse, saved, side: FocusSide.Outside) } });
-        using var user = new SctSessionUser(f, star);
+        using var user = new SessionUser(f, star);
         await user.Open();
         await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
         await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
@@ -170,7 +170,7 @@ public class SctReplayTests
     public Task AReplayGivesTheSameVerdict(bool finishes) => Run(async f =>
     {
         SyntheticFrameSource star = StarWith(8, 4);
-        using var user = new SctSessionUser(f, star);
+        using var user = new SessionUser(f, star);
         await user.Open(hasMount: true, hasFocuser: true);
         ScopeSession s = user.Session;
         s.RotateImage(); // recorded pictures are turned already
@@ -322,6 +322,7 @@ public class SctReplayTests
         ScopeSession s = await f.StartAsync();
         s.SetTelescope(new Telescope(TelescopeType.Rc));
         await SessionGuidanceTests.CalibrateScrews(f, s, default);
+        await SessionGuidanceTests.CompareSides(f, s, new Point2(8, 0));
         string name = await Record(f, s, 40, new Point2(8, 0));
         ScrewInstruction[] live = s.Guidance.Instructions.ToArray();
         Assert.NotEmpty(live);

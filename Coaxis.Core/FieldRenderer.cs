@@ -4,6 +4,8 @@
 // Copyright (c) 2026 chakhdin
 // SPDX-License-Identifier: MIT
 
+using System.Buffers;
+
 namespace Coaxis.Core;
 
 /// <summary>Draws a field of defocused stars.</summary>
@@ -37,10 +39,12 @@ internal static class FieldRenderer
     public static LumaImage Render(int width, int height, IEnumerable<Star> stars, double background, double edgeWidth, double noise, ulong seed)
     {
         byte[] pixels = StarRenderer.Allocate(width, height);
-        var light = new double[pixels.Length];
+        double[] light = ArrayPool<double>.Shared.Rent(pixels.Length); // large, and needed for every frame
+        Array.Clear(light, 0, pixels.Length);
         foreach (Star star in stars) AddLight(light, width, height, star, edgeWidth);
         var rng = new SplitMix64(seed);
         for (int i = 0; i < pixels.Length; i++) pixels[i] = StarRenderer.Clamp8(background + light[i] + noise * rng.NextGaussian());
+        ArrayPool<double>.Shared.Return(light);
         return new LumaImage(width, height, pixels);
     }
 

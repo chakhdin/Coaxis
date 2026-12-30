@@ -1061,7 +1061,7 @@
     <value>The app takes higher positions of a motor focuser as further out. If yours counts the other way, inside and outside are exchanged in the app. That does no harm as long as you always use the focuser; if you also name the side by hand, use the names that the app gives with the focuser.</value>
   </data>
   <data name="HelpCalibratingTheScrewsSide" xml:space="preserve">
-    <value>A screw calibration belongs to the side of focus on which it was made. When the star is on the other side, the app gives no instructions: go back to the first side, or tap **Recalibrate**. A calibration made before the app asked for the side is taken for the present side when you tap **It Hasn't Moved**.</value>
+    <value>A screw calibration belongs to the side of focus on which it was made. When the star is on the other side, the app gives no instructions: go back to the first side, or tap **Recalibrate**. In Coarse mode, that of an RC's primary fits both sides. A calibration made before the app asked for the side is taken for the present side when you tap **It Hasn't Moved**.</value>
   </data>
   <data name="GuidanceHintSideNotSaved" xml:space="preserve">
     <value>The screws were calibrated before the app asked for the side of focus. If the camera has been taken off or turned since then, or the star was on the other side of focus, recalibrate.</value>
@@ -1136,5 +1136,75 @@
   </data>
   <data name="HelpRecordingFramesReplay" xml:space="preserve">
     <value>To go through a session again indoors, tap **Replay a Recording** in Settings. The app measures the recorded pictures anew and shows the reading, the instructions and the verdict. It disconnects the mount and the focuser first, and nothing goes into the history. The steps of a screw calibration are not shown. **Stop Replay** goes back to the live star.</value>
+  </data>
+  <data name="GuidanceTitleComparing" xml:space="preserve">
+    <value>Comparing the two sides of focus</value>
+  </data>
+  <data name="GuidanceTitleGoToOtherSide" xml:space="preserve">
+    <value>Go to the other side of focus</value>
+  </data>
+  <data name="GuidanceTitleRecenter" xml:space="preserve">
+    <value>Recenter the star</value>
+    <comment>Also the largest words on the large display.</comment>
+  </data>
+  <data name="GuidanceHintComparing" xml:space="preserve">
+    <value>The star is being measured on this side of focus. Don't turn a screw now.</value>
+  </data>
+  <data name="GuidanceHintComparingUnsteady" xml:space="preserve">
+    <value>The air is too unsteady to compare the two sides of focus. Wait for steadier air; the app keeps measuring. Don't turn a screw now.</value>
+  </data>
+  <data name="GuidanceHintComparingReplay" xml:space="preserve">
+    <value>This is a recording. The two sides of focus had not been compared at this moment.</value>
+  </data>
+  <data name="GuidanceHintGoToOtherSide" xml:space="preserve">
+    <value>The shadow can be off center because of coma, or because the secondary sits off the axis. The other side of focus shows which. Don't turn a screw until both sides are measured.</value>
+  </data>
+  <data name="GuidanceHintTurnToOtherSide" xml:space="preserve">
+    <value>The shadow can be off center because of coma, or because the secondary sits off the axis. The other side of focus shows which. Turn the focuser through focus until the ring is about a quarter of the picture high again. Don't turn a screw until both sides are measured.</value>
+  </data>
+  <data name="GuidanceGoToOtherSide" xml:space="preserve">
+    <value>Go to the Other Side</value>
+    <comment>A button: the app moves the star to the other side of focus.</comment>
+  </data>
+  <data name="GuidanceOnOtherSide" xml:space="preserve">
+    <value>It's on the Other Side</value>
+    <comment>A button: the user says that the star is on the other side of focus now.</comment>
+  </data>
+  <data name="GuidanceHintRecenterFocuser" xml:space="preserve">
+    <value>The focuser moves with these screws, so every turn moves the star. Recenter it, then tap Done.</value>
+  </data>
+  <data name="GuidanceHintNoRoom" xml:space="preserve">
+    <value>The next turn would move the star out of the picture. Bring the star back to the center first.</value>
+  </data>
+  <data name="GuidanceAdviceInParts" xml:space="preserve">
+    <value>Only turn this far: the screw also moves the star. Then recenter it for the rest.</value>
+  </data>
+  <data name="GuidanceCautionScrews" xml:space="preserve">
+    <value>Never touch the secondary's central screw or the spider: that changes the distance between the mirrors.</value>
+  </data>
+  <data name="FocusHintCloseComparing" xml:space="preserve">
+    <value>Keep turning the focuser the same way, through focus, until the ring is about a quarter of the picture high again.</value>
+  </data>
+  <data name="FocusHintSideWasInside" xml:space="preserve">
+    <value>The app has measured the star inside focus. If you have turned the focuser out through focus, the star is outside focus now.</value>
+  </data>
+  <data name="FocusHintSideWasOutside" xml:space="preserve">
+    <value>The app has measured the star outside focus. If you have turned the focuser in through focus, the star is inside focus now.</value>
+  </data>
+  <data name="StatusComa" xml:space="preserve">
+    <value>Coma</value>
+  </data>
+  <data name="LargeComa" xml:space="preserve">
+    <value>Coma: {0}</value>
+    <comment>{0} is a percentage with its uncertainty, such as 3.4% ± 0.5%.</comment>
+  </data>
+  <data name="HelpTelescopeProfilesRcPrimary" xml:space="preserve">
+    <value>On an RC, the shadow is off center because of coma, or because the secondary sits off the axis, and only coma can be removed with the primary screws. So after the screw calibration the app compares the star on both sides of focus. The motor focuser goes there by itself; without one, turn the focuser through focus when the app asks. Don't turn a screw in between. From then on the app shows the **Coma**, and the instructions fit both sides of focus. The result is kept with the screw calibration, and a new screw calibration needs a new comparison.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRcTouch" xml:space="preserve">
+    <value>Never touch the central screw of an RC's secondary, or the spider that holds it: that changes the distance between the mirrors, which the app cannot set right.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRcShift" xml:space="preserve">
+    <value>The primary screws also move the star, mostly when the focuser moves with them. The app learns by how much during the screw calibration. If a turn would move the star out of the picture, it gives only a part of the turn and then asks you to recenter the star.</value>
   </data>
 </root>

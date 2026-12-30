@@ -26,10 +26,26 @@ internal sealed class UiThread : SynchronizationContext
         catch (InvalidOperationException) { } // the test is over; late work has nowhere to go
     }
 
-    /// <summary>Runs <paramref name="body"/> on a fresh UI thread and waits for it.</summary>
+    /// <summary>
+    /// One place per two logical processors, which is about one per core. xUnit starts every class with asynchronous tests at
+    /// once; without this they share the processors, and all come near their time limits.
+    /// </summary>
+    private static readonly SemaphoreSlim Places = new(Math.Max(1, Environment.ProcessorCount / 2));
+
+    /// <summary>Runs <paramref name="body"/> on a fresh UI thread and waits for it. The time limit starts when a processor is free for it.</summary>
     /// <param name="body">The test; its continuations come back to the same thread.</param>
     /// <returns>A task that fails with the first exception from the body or from posted work.</returns>
-    public static Task RunAsync(Func<UiContext, Task> body)
+    public static async Task RunAsync(Func<UiContext, Task> body)
+    {
+        await Places.WaitAsync();
+        try { await RunNow(body); }
+        finally { Places.Release(); }
+    }
+
+    /// <summary>Runs <paramref name="body"/> on a fresh UI thread at once.</summary>
+    /// <param name="body">The test.</param>
+    /// <returns>See <see cref="RunAsync"/>.</returns>
+    private static Task RunNow(Func<UiContext, Task> body)
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>

@@ -45,6 +45,9 @@ public enum GuidancePanel
 
     /// <summary>The offer to calibrate the mount, or that is being done.</summary>
     MountCalibration,
+
+    /// <summary>The two sides of focus are compared.</summary>
+    Comparison,
 }
 
 /// <summary>One screw to turn.</summary>
@@ -112,6 +115,8 @@ public sealed class GuidanceViewModel : PanelViewModel
         OutsideCommand = Command(() => session.SetFocusSide(FocusSide.Outside), () => AsksSide);
         DefocusCommand = Command(() => session.Defocus(), () => session.CanDefocus
             && (Panel == GuidancePanel.Focus || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt == CalibrationDoubt.OtherSide)));
+        OtherSideCommand = Command(session.GoToOtherSide, () => Panel == GuidancePanel.Comparison
+            && Guidance.Comparison == SideComparison.GoToOtherSide && (!session.Focuser.IsConnected || session.CanDefocus));
         DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating && Phase!.Kind == CalibrationPhaseKind.AwaitingTurn);
         RepeatCommand = Command(session.RepeatScrewTurn, () => Guidance.UnfeltScrew is not null);
         CalibrateMountCommand = Command(session.CalibrateMount, CanCalibrateMount);
@@ -136,6 +141,7 @@ public sealed class GuidanceViewModel : PanelViewModel
         // Before the first instruction. Later, a mount that has lost its calibration says so itself.
         : Session.OffersMountCalibration && (!Guidance.IsCalibrated || Guidance.CalibrationDoubt == CalibrationDoubt.MayHaveMoved) ? GuidancePanel.MountCalibration
         : Guidance.CalibrationDoubt is not null ? GuidancePanel.Doubtful
+        : Guidance.Comparison is not null ? GuidancePanel.Comparison
         : Guidance.IsCalibrated ? GuidancePanel.Instructions : GuidancePanel.Uncalibrated;
 
     /// <summary>The panel's title.</summary>
@@ -156,7 +162,10 @@ public sealed class GuidanceViewModel : PanelViewModel
             CalibrationDoubt.Unexpected => Texts.Get("GuidanceTitleUnexpected"),
             _ => Texts.Get("GuidanceTitleMayHaveMoved"),
         },
-        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring")
+        GuidancePanel.Comparison => Guidance.Comparison == SideComparison.GoToOtherSide
+            ? Texts.Get("GuidanceTitleGoToOtherSide") : Texts.Get("GuidanceTitleComparing"),
+        GuidancePanel.Instructions => Guidance.StarRoom == StarRoom.None ? Texts.Get("GuidanceTitleRecenter")
+            : Guidance.Instructions.Count == 0 ? Texts.Get("GuidanceTitleMeasuring")
             : Mirror == Mirror.Primary ? Texts.Get("GuidanceTitleAdjustPrimary") : Texts.Get("GuidanceTitleAdjust"),
         _ => Texts.Get("GuidanceTitleUncalibrated"),
     };
@@ -193,6 +202,7 @@ public sealed class GuidanceViewModel : PanelViewModel
                 : Texts.Get("GuidanceHintPickScrew"),
             CalibrationPhaseKind.AwaitingTurn => Session.UsesSimulatedStar
                 ? Texts.Get("GuidanceHintSimulated")
+                : Mirror == Mirror.Primary && Session.Telescope.FocuserMovesWithPrimary == Answer.Yes ? Texts.Get("GuidanceHintRecenterFocuser")
                 : Texts.Get("GuidanceHintRecenter"),
             _ => null,
         },
@@ -210,6 +220,9 @@ public sealed class GuidanceViewModel : PanelViewModel
             _ when Session.CalibratedSide is null => Texts.Get("GuidanceHintSideNotSaved"),
             _ => Texts.Get("GuidanceHintMayHaveMoved"),
         },
+        GuidancePanel.Comparison => ComparisonHint,
+        GuidancePanel.Instructions when Guidance.StarRoom == StarRoom.None => Texts.Get("GuidanceHintNoRoom"),
+        GuidancePanel.Instructions when Guidance.StarRoom == StarRoom.Limited => Texts.Get("GuidanceAdviceInParts"),
         GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Obstacle ?? Texts.Get("LargeDetailWait") : Advice(Guidance.Instructions),
         _ when Session.Replay is not null => Texts.Get("GuidanceHintReplay"),
         _ when Obstacle is { } obstacle => obstacle,
@@ -218,8 +231,16 @@ public sealed class GuidanceViewModel : PanelViewModel
             : Texts.Get("GuidanceHintArrowFine"),
     };
 
+    /// <summary>What to be careful about, or null: what never to touch on an RC, and why its results are less certain than usual.</summary>
+    public string? Caution => !WarnsOfOtherScrews ? ReducerCaution
+        : ReducerCaution is { } reducer ? Texts.Get("GuidanceCautionScrews") + "\n" + reducer : Texts.Get("GuidanceCautionScrews");
+
+    /// <summary>Whether to say which screws never to touch: from before the first turn for as long as the app asks for turns.</summary>
+    private bool WarnsOfOtherScrews => Session.Telescope.Type == TelescopeType.Rc && Panel is GuidancePanel.Uncalibrated or GuidancePanel.Calibrating
+        or GuidancePanel.Doubtful or GuidancePanel.Comparison or GuidancePanel.Instructions;
+
     /// <summary>Why the results are less certain than usual, or null: an RC has, or may have, a reducer or flattener.</summary>
-    public string? Caution => Session.Telescope switch
+    private string? ReducerCaution => Session.Telescope switch
     {
         { Type: TelescopeType.Rc, HasReducerOrFlattener: Answer.Yes } => Texts.Get("GuidanceCautionReducer"),
         { Type: TelescopeType.Rc, HasReducerOrFlattener: Answer.Unknown } => Texts.Get("GuidanceCautionReducerUnknown"),
@@ -273,6 +294,12 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The text of the button for <see cref="KeepCommand"/>.</summary>
     public string KeepLabel => Guidance.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected ? Texts.Get("GuidanceKeepGoing") : Texts.Get("GuidanceNotMoved");
 
+    /// <summary>The text of the button for <see cref="OtherSideCommand"/>.</summary>
+    public string OtherSideLabel => Session.MovesToOtherSide ? Texts.Get("GuidanceGoToOtherSide") : Texts.Get("GuidanceOnOtherSide");
+
+    /// <summary>Takes the star to the other side of focus for the comparison, or says that the user has done so.</summary>
+    public IRelayCommand OtherSideCommand { get; }
+
     /// <summary>Starts the wizard, also after a failure.</summary>
     public IRelayCommand CalibrateCommand { get; }
 
@@ -294,7 +321,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>The user says that the star is outside focus.</summary>
     public IRelayCommand OutsideCommand { get; }
 
-    /// <summary>Lets the focuser give the star the right size, on the side of the screw calibration when there is one.</summary>
+    /// <summary>Lets the focuser give the star the right size, on the side that is still to be compared or that the screw calibration needs, when there is one.</summary>
     public IRelayCommand DefocusCommand { get; }
 
     /// <summary>The user has turned the screw.</summary>
@@ -319,6 +346,13 @@ public sealed class GuidanceViewModel : PanelViewModel
     private string? Obstacle => Session.LatestResult is null ? Texts.Get("GuidanceTitleCamera")
         : Session is { Estimate: null or { SampleCount: < ScopeSession.InstructionSamples }, LatestResult: { IsUsable: false } result } ? StatusViewModel.WarningFor(StatusViewModel.FirstProblem(result)) : null;
 
+    /// <summary>What the comparison of the two sides of focus is waiting for.</summary>
+    private string ComparisonHint => Session.Replay is not null ? Texts.Get("GuidanceHintComparingReplay")
+        : Guidance.Comparison == SideComparison.GoToOtherSide
+            ? Session.MovesToOtherSide ? Texts.Get("GuidanceHintGoToOtherSide") : Texts.Get("GuidanceHintTurnToOtherSide")
+        : Obstacle ?? (Session.Uncertainty > MeasurementUncertainty.Limit(Guidance.Mode)
+            ? Texts.Get("GuidanceHintComparingUnsteady") : Texts.Get("GuidanceHintComparing"));
+
     /// <summary>What to do about the focus.</summary>
     private string FocusHint
     {
@@ -327,6 +361,9 @@ public sealed class GuidanceViewModel : PanelViewModel
             if (Guidance.FocusNeed != FocusNeed.Side && DefocusCommand.CanExecute(null)) return Texts.Get("FocusHintMotor");
             return (Guidance.FocusNeed, Session.FocusSide) switch
             {
+                (FocusNeed.TooClose, _) when Session.MeasuredSide is not null => Texts.Get("FocusHintCloseComparing"),
+                (FocusNeed.Side, _) when Session is { Replay: null, MeasuredSide: { } measured } =>
+                    measured == FocusSide.Inside ? Texts.Get("FocusHintSideWasInside") : Texts.Get("FocusHintSideWasOutside"),
                 (FocusNeed.TooClose, FocusSide.Inside) => Texts.Get("FocusHintCloseInside"),
                 (FocusNeed.TooClose, FocusSide.Outside) => Texts.Get("FocusHintCloseOutside"),
                 (FocusNeed.TooClose, _) => Texts.Get("FocusHintClose"),

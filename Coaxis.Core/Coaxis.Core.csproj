@@ -8,6 +8,8 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Also in Debug: the tests draw and analyse many thousands of pictures. To step through this code, build with -p:Optimize=false. -->
+    <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>
