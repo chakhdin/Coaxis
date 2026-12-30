@@ -125,6 +125,7 @@ public sealed partial class ScopeSession
         starShifts.Clear();
         shiftMeter.Restart();
         ForgetFirstSide(); // the turns to come change the coma
+        ForgetField(); // and the field stars
         ResetEstimate();
         detector.Reset();
         RefreshGuidance();
@@ -199,6 +200,7 @@ public sealed partial class ScopeSession
         if (source is not SyntheticFrameSource star) return;
         star.TurnScrew(instruction.Screw, instruction.Turns, Mirror);
         ResetEstimate(); // the pattern just changed
+        ForgetField();
     }
 
     /// <summary>Turns the collimated sound on or off.</summary>
@@ -364,6 +366,7 @@ public sealed partial class ScopeSession
     private void ResetMeasurements()
     {
         ForgetFirstSide();
+        ForgetField();
         ResetEstimate();
         detector.Reset();
         ResetFocusAndSeeing();

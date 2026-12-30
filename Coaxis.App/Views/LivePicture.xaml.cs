@@ -73,7 +73,7 @@ public sealed partial class LivePicture : UserControl
         session = shownSession;
         session.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(ScopeSession.LatestImage) or nameof(ScopeSession.LatestResult) or nameof(ScopeSession.StatusMessage)
+            if (e.PropertyName is nameof(ScopeSession.LatestImage) or nameof(ScopeSession.Field) or nameof(ScopeSession.LatestResult) or nameof(ScopeSession.StatusMessage)
                 or nameof(ScopeSession.Estimate) or nameof(ScopeSession.Seeing) or nameof(ScopeSession.Guidance)) DrawSoon();
         };
         NightTheme.Changed += DrawSoon;
@@ -102,12 +102,13 @@ public sealed partial class LivePicture : UserControl
     /// <summary>Shows the newest picture and what was measured in it.</summary>
     private void Draw()
     {
-        LumaImage? image = session?.LatestImage;
+        LumaImage? image = session?.ShownImage;
+        FieldReading? field = session?.Field?.Reading;
         Starting.Visibility = Show.If(image is null && session?.StatusMessage is null); // a camera that failed is not starting
         Screen.Visibility = Show.If(image is not null);
         ShowPixels(image);
         PictureLayout? before = PictureLayout;
-        PixelRect? star = image is not null && session?.LatestResult is { } r && r.ImageWidth == image.Width && r.ImageHeight == image.Height
+        PixelRect? star = image is not null && field is null && session?.LatestResult is { } r && r.ImageWidth == image.Width && r.ImageHeight == image.Height
             ? StarCrop.Rect(r) : null;
         PictureLayout = image is null ? null
             : ShowsStarOnly && star is { } part ? ViewModels.Drawing.PictureLayout.FitPart(image.Width, image.Height, part, ActualWidth, ActualHeight)
@@ -120,7 +121,8 @@ public sealed partial class LivePicture : UserControl
             Screen.Height = at.Height;
             Canvas.SetLeft(Screen, at.X);
             Canvas.SetTop(Screen, at.Y);
-            foreach (OverlayShape shape in OverlayScene.Build(session.LatestResult, session.Estimate, session.IsWithinUncertainty, at))
+            foreach (OverlayShape shape in field is not null ? OverlayScene.Build(field, at)
+                : OverlayScene.Build(session.LatestResult, session.Estimate, session.IsWithinUncertainty, at))
                 Overlay.Children.Add(Element(shape));
         }
         if (PictureLayout != before) LayoutChanged?.Invoke();

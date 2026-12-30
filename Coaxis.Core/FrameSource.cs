@@ -21,6 +21,11 @@ public sealed record CapturedFrame(LumaImage Image, double Timestamp)
 /// <param name="Settings">Settings actually applied (clamped to capabilities).</param>
 public sealed record FrameStreamStart(IAsyncEnumerable<CapturedFrame> Frames, CameraCapabilities Capabilities, CameraSettings Settings);
 
+/// <summary>A picture of the whole sensor.</summary>
+/// <param name="Image">The picture.</param>
+/// <param name="Settings">The settings it was taken with.</param>
+public sealed record FieldPicture(LumaImage Image, CameraSettings Settings);
+
 /// <summary>A camera (real or simulated) that produces luminance frames.</summary>
 public interface IFrameSource
 {
@@ -37,6 +42,20 @@ public interface IFrameSource
     /// <returns>The settings actually used and the (possibly changed) capabilities.</returns>
     /// <exception cref="Exception">Implementations throw when the camera refuses a setting or is not running.</exception>
     Task<(CameraSettings Settings, CameraCapabilities Capabilities)> ApplyAsync(CameraSettings settings, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether <see cref="CaptureFieldAsync"/> gives pictures; known once the source has started.</summary>
+    bool HasField => false;
+
+    /// <summary>
+    /// Takes one picture of the whole sensor, about twice as fine as a frame at zoom 1, for the stars away from the centre. A
+    /// pixel is saturated in it when any of the sensor's pixels in it is. The stream pauses for it, and goes on with the settings it had.
+    /// </summary>
+    /// <param name="settings">Exposure and sensitivity for this picture; the zoom is not looked at.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The picture, and the settings actually used.</returns>
+    /// <exception cref="Exception">Implementations throw when the camera fails, is not running or has no such pictures.</exception>
+    Task<FieldPicture> CaptureFieldAsync(CameraSettings settings, CancellationToken cancellationToken = default) =>
+        Task.FromException<FieldPicture>(new NotSupportedException());
 
     /// <summary>Stops capturing and finishes the frame stream.</summary>
     /// <returns>A task that completes when the camera is released.</returns>

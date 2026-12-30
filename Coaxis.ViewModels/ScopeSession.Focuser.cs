@@ -174,6 +174,7 @@ public sealed partial class ScopeSession
         {
             calibrator = null; // its measurements must all be made at one focus
             ResetEstimate(); // measure only frames taken after the move
+            ForgetField();
             defocus.Reset();
             calibrationMonitor.Restart(); // a star of another size gives another reading
             RefreshGuidance();
@@ -202,6 +203,7 @@ public sealed partial class ScopeSession
         calibrator = null;
         calibrationMonitor.Restart();
         ResetEstimate();
+        ForgetField();
         detector.Reset();
         RefreshGuidance();
     }

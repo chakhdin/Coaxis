@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: MIT
 
 using Coaxis.Core;
+using Coaxis.ViewModels.Drawing;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Coaxis.ViewModels.Panels;
@@ -28,7 +29,8 @@ public sealed class StatusViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.Estimate), nameof(ScopeSession.LatestResult), nameof(ScopeSession.AnalysisMode),
             nameof(ScopeSession.FramesPerSecond), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.RecordedFrames),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.Guidance), nameof(ScopeSession.Focus),
-            nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser), nameof(ScopeSession.Replay)) =>
+            nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser), nameof(ScopeSession.Replay),
+            nameof(ScopeSession.ShowsField), nameof(ScopeSession.Field), nameof(ScopeSession.FieldProblem)) =>
         ResetFocusCommand = Command(session.ResetFocus);
 
     /// <summary>True when there is a measurement for the mode on screen; otherwise <see cref="WaitingText"/> is shown.</summary>
@@ -87,6 +89,15 @@ public sealed class StatusViewModel : PanelViewModel
     /// </summary>
     public string? Note => Message is not null ? null : Session.Replay is { } name ? Texts.Format("StatusReplay", name)
         : NoteFor(Session.Mount, false) ?? FocuserViewModel.NoteFor(Session.Focuser) ?? NoteFor(Session.Mount, Session.UsesSimulatedStar);
+
+    /// <summary>What the field stars show, what they need or what they wait for; null while they are not measured.</summary>
+    public string? FieldStars => !Session.ShowsField || !Session.CanShowField || Session.LatestResult is null ? null
+        : Session.IsFieldWaiting ? Texts.Get("StatusFieldWaiting")
+        : Session.Field is not { } f ? Session.FieldProblem is { } problem ? Texts.Format("StatusFieldProblem", problem) : Texts.Get("StatusFieldMeasuring")
+        : f.Reading.Verdict == FieldVerdict.Usable ? Texts.Format("StatusFieldUsable", f.Reading.FieldStars.Count, OverlayScene.FieldGain)
+        : !f.IsExposureFound ? Texts.Get("StatusFieldExposing")
+        : f.Reading.Verdict == FieldVerdict.OneSided ? Texts.Get("StatusFieldOneSided")
+        : Texts.Format("StatusFieldTooFew", f.Reading.FieldStars.Count, FieldReading.FewestStars);
 
     /// <summary>What is wrong with the picture.</summary>
     public IReadOnlyList<string> Warnings => Keep(ref warnings, WarningsFor(Session.LatestResult?.Quality ?? AnalysisQuality.None));

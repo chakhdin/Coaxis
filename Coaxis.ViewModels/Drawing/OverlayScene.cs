@@ -49,6 +49,9 @@ public static class OverlayScene
     /// <summary>How many times longer than the shadow's offset the arrow is.</summary>
     private const double CoarseGain = 8;
 
+    /// <summary>How many times longer than a field star's stretch the line on each side of its middle is.</summary>
+    public const double FieldGain = 10;
+
     /// <summary>An arrow must be longer than this to be of use.</summary>
     private const double LeastArrow = 3;
 
@@ -84,6 +87,31 @@ public static class OverlayScene
             Circle(shapes, core, f.AnnulusOuter * layout.Scale, Shadow with { A = 179 }, 1, dashed: true);
             Point2 vector = smoothed?.Vector ?? new Point2(Math.Cos(f.AsymmetryAngle), Math.Sin(f.AsymmetryAngle)) * f.Asymmetry;
             Arrow(shapes, core, vector * (f.AnnulusOuter * 2 * layout.Scale), color);
+        }
+        return shapes;
+    }
+
+    /// <summary>
+    /// Works out the shapes for the field stars: a ring around each star, and across those that are used a line along the direction in which
+    /// it is stretched. Stars that are left out have a dashed ring.
+    /// </summary>
+    /// <param name="reading">The field stars.</param>
+    /// <param name="layout">Where the picture is.</param>
+    /// <returns>The shapes, all with finite numbers.</returns>
+    public static IReadOnlyList<OverlayShape> Build(FieldReading reading, PictureLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(reading);
+        var shapes = new List<OverlayShape>();
+        Cross(shapes, new Point2(layout.X + layout.Width / 2, layout.Y + layout.Height / 2), 12, Middle, 1);
+        FieldStar[] used = (reading.CenterStar is { } center ? reading.FieldStars.Append(center) : reading.FieldStars).ToArray();
+        foreach (FieldStar star in reading.All.Except(used)) Circle(shapes, layout.Map(star.Center), star.Radius * layout.Scale, Middle, 1.5, dashed: true);
+        foreach (FieldStar star in used)
+        {
+            Point2 middle = layout.Map(star.Center);
+            Circle(shapes, middle, star.Radius * layout.Scale, Ring, 1.5);
+            double angle = star.Stretch.Angle / 2;
+            Point2 arm = new Point2(Math.Cos(angle), Math.Sin(angle)) * (star.Stretch.Length * FieldGain * layout.Scale);
+            if (IsFinite(middle) && arm.Length > LeastArrow) shapes.Add(new OverlayLine(middle - arm, middle + arm, Yellow, 2.5));
         }
         return shapes;
     }

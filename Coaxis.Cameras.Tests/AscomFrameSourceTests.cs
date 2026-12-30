@@ -463,6 +463,64 @@ public class AscomFrameSourceTests
         await source.StopAsync();
     }
 
+    /// <summary>
+    /// A picture of the field shows the whole sensor with its own exposure and gain, also at 2x, with saturated colours marked. The
+    /// frames then go on as before.
+    /// </summary>
+    [Fact]
+    public async Task Field()
+    {
+        var camera = new FakeAscomCamera();
+        camera.Has("CameraXSize", 4144);
+        camera.Has("CameraYSize", 2822);
+        camera.Has("SensorType", 2);
+        var gains = new List<(int Width, int Gain)>();
+        camera.Picture = (w, h, gain) =>
+        {
+            lock (gains) gains.Add((w, gain));
+            var pixels = new int[w * h];
+            if (w == 4144) pixels[0] = 4000;
+            return new AscomImage(w, h, 1, pixels);
+        };
+        AscomFrameSource source = Source(camera);
+        await Assert.ThrowsAsync<CameraMissingException>(() => source.CaptureFieldAsync(CameraSettings.Default));
+        await using var frames = Read(await source.StartAsync(CameraSettings.Default with { Zoom = 2, Iso = 1000 }));
+        Assert.True(source.HasField);
+        await Next(frames);
+        FieldPicture field = await source.CaptureFieldAsync(CameraSettings.Default with { ExposureDuration = 9, Iso = 100, Zoom = 2 }).WaitAsync(Limit);
+        Assert.Equal((2072, 1411), (field.Image.Width, field.Image.Height));
+        Assert.Equal(new byte[] { 255, 0 }, field.Image.Pixels.Take(2));
+        Assert.Equal(CameraSettings.Default with { ExposureDuration = 5, Iso = 100 }, field.Settings);
+        Assert.Contains("StartExposure 5 True", camera.Sent);
+        await Next(frames, () => { lock (gains) return gains[^1].Width == 2072; });
+        Assert.Equal((1036, 705), ((await Next(frames)).Image.Width, frames.Current.Image.Height));
+        lock (gains)
+        {
+            Assert.Equal((4144, 0), Assert.Single(gains, g => g.Width == 4144));
+            Assert.All(gains.Where(g => g.Width != 4144), g => Assert.Equal((2072, 200), g));
+        }
+        await source.StopAsync();
+        Assert.False(camera.Overlapped);
+        await Assert.ThrowsAsync<CameraMissingException>(() => source.CaptureFieldAsync(CameraSettings.Default));
+    }
+
+    /// <summary>When a picture of the field fails, whoever asked for it is told, and the frames go on with their own gain.</summary>
+    [Fact]
+    public async Task AFailedFieldPictureDoesNotEndTheFrames()
+    {
+        var camera = new FakeAscomCamera();
+        camera.OnExposure = c => { if ((int)c.ValueOf("Gain") == 0) throw Refusal; };
+        AscomFrameSource source = Source(camera);
+        await using var frames = Read(await source.StartAsync(CameraSettings.Default with { Iso = 1000 }));
+        AscomException error = await Assert.ThrowsAsync<AscomException>(() => source.CaptureFieldAsync(CameraSettings.Default with { Iso = 100 }).WaitAsync(Limit));
+        Assert.Equal(Refusal.Message, error.Message);
+        await Next(frames);
+        await Next(frames);
+        Assert.Equal(200, camera.ValueOf("Gain"));
+        Assert.Null(source.LastError);
+        await source.StopAsync();
+    }
+
     /// <summary>Reads a stream.</summary>
     /// <param name="start">The started camera.</param>
     /// <returns>Its frames.</returns>

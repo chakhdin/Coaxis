@@ -71,6 +71,7 @@
                 </Grid>
                 <TextBlock local:Show.Text="{x:Bind Status.Note, Mode=OneWay}" Style="{StaticResource BodyText}" Foreground="{ThemeResource AppSecondaryText}" />
                 <TextBlock local:Show.Text="{x:Bind Status.Message, Mode=OneWay}" Style="{StaticResource WarningText}" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock local:Show.Text="{x:Bind Status.FieldStars, Mode=OneWay}" Style="{StaticResource BodyText}" AutomationProperties.LiveSetting="Polite" />
                 <TextBlock local:Show.Text="{x:Bind Status.SeeingAdvice, Mode=OneWay}" Style="{StaticResource BodyText}" />
                 <ItemsControl ItemsSource="{x:Bind Status.Warnings, Mode=OneWay}" IsTabStop="False">
                     <ItemsControl.ItemTemplate>

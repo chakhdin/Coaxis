@@ -46,6 +46,23 @@
                 </StackPanel>
             </StackPanel>
 
+            <StackPanel Spacing="8" Margin="0,8,0,0" Visibility="{x:Bind Camera.ShowsFieldChoice, Mode=OneWay}">
+                <TextBlock Text="{local:ResourceText Key=CameraFieldStars}" Style="{StaticResource SectionTitle}" />
+                <StackPanel Style="{StaticResource Card}">
+                    <CheckBox Content="{local:ResourceText Key=CameraMeasureField}" IsChecked="{x:Bind Camera.ShowsField, Mode=TwoWay}" />
+                    <StackPanel Spacing="8" Visibility="{x:Bind Camera.ShowsFieldExposure, Mode=OneWay}">
+                        <CheckBox Content="{local:ResourceText Key=CameraFieldAuto}" IsChecked="{x:Bind Camera.AutoFieldExposure, Mode=TwoWay}" />
+                        <TextBlock Text="{x:Bind Camera.FieldExposureText, Mode=OneWay}" Style="{StaticResource BodyText}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="{local:ResourceText Key=CameraFieldShorter}" Command="{x:Bind Camera.ShorterFieldExposureCommand}"
+                                    AutomationProperties.Name="{local:ResourceText Key=CameraFieldShorterName}" />
+                            <Button Content="{local:ResourceText Key=CameraFieldLonger}" Command="{x:Bind Camera.LongerFieldExposureCommand}"
+                                    AutomationProperties.Name="{local:ResourceText Key=CameraFieldLongerName}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
             <StackPanel Spacing="8" Margin="0,8,0,0" Visibility="{x:Bind Camera.ShowsOptics, Mode=OneWay}">
                 <TextBlock Text="{local:ResourceText Key=CameraOptics}" Style="{StaticResource SectionTitle}" />
                 <StackPanel Style="{StaticResource Card}">

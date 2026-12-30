@@ -60,6 +60,8 @@ public static class HelpContent
             Texts.Get("HelpTelescopeProfilesRcPrimary"),
             Texts.Get("HelpTelescopeProfilesRcShift"),
             Texts.Get("HelpTelescopeProfilesRcTouch"),
+            Texts.Get("HelpTelescopeProfilesRcField"),
+            Texts.Get("HelpTelescopeProfilesRcField2"),
             Texts.Get("HelpTelescopeProfiles3"),
             Texts.Get("HelpTelescopeProfiles4"),
         }),

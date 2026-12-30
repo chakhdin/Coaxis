@@ -35,6 +35,25 @@ public class PcCameraSourceTests
         Assert.Equal(3, zwo.Calls.Count);
     }
 
+    /// <summary>Pictures of the field come from the camera in use; a USB camera has none.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task FieldPicturesComeFromTheCameraInUse()
+    {
+        bool hasZwo = true;
+        var source = new PcCameraSource(() => hasZwo, new ZwoFrameSource(new FakeZwoDriver()), new Named());
+        Assert.False(source.HasField);
+        await Assert.ThrowsAsync<CameraMissingException>(() => source.CaptureFieldAsync(CameraSettings.Default));
+        await source.StartAsync(CameraSettings.Default);
+        Assert.True(source.HasField);
+        Assert.Equal(320, (await source.CaptureFieldAsync(CameraSettings.Default)).Image.Width);
+        hasZwo = false;
+        await source.StartAsync(CameraSettings.Default);
+        Assert.False(source.HasField);
+        await Assert.ThrowsAsync<NotSupportedException>(() => source.CaptureFieldAsync(CameraSettings.Default));
+        await source.StopAsync();
+    }
+
     /// <summary>Nothing works before a start, and stopping is harmless.</summary>
     /// <returns>A task.</returns>
     [Fact]

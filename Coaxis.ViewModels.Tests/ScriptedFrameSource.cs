@@ -79,6 +79,19 @@ internal sealed class ScriptedFrameSource : IFrameSource, ICameraErrorReporting
         return (Applied, Capabilities);
     }
 
+    /// <summary>Gives the pictures of the field; null for a camera without them.</summary>
+    public Func<CameraSettings, Task<LumaImage>>? Field { get; set; }
+
+    /// <inheritdoc/>
+    public bool HasField => Field is not null;
+
+    /// <inheritdoc/>
+    public async Task<FieldPicture> CaptureFieldAsync(CameraSettings settings, CancellationToken cancellationToken = default)
+    {
+        Record("field");
+        return new FieldPicture(await Field!(settings).WaitAsync(cancellationToken), Capabilities.Clamped(settings));
+    }
+
     /// <inheritdoc/>
     public Task StopAsync()
     {

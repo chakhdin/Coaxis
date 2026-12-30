@@ -99,6 +99,29 @@ public class ZwoFrameTests
         foreach (int downscale in new[] { 2, 4 }) Assert.All(ZwoFrameConverter.Luma(raw, 16, 16, downscale).Pixels, p => Assert.Equal(80, p));
     }
 
+    /// <summary>One saturated colour marks its block in a picture of the field; frames keep the average.</summary>
+    [Fact]
+    public void ASaturatedColourIsMarked()
+    {
+        var raw = new ushort[8 * 4];
+        raw[8 + 5] = 0xFFF0; // the full scale of a camera with 12 bits
+        Assert.Equal(new byte[] { 0, 0, 255, 0, 0, 0, 0, 0 }, ZwoFrameConverter.Luma(raw, 8, 4, 2, marksSaturation: true).Pixels);
+        Assert.Equal(new byte[] { 0, 0, 63, 0, 0, 0, 0, 0 }, ZwoFrameConverter.Luma(raw, 8, 4, 2).Pixels);
+    }
+
+    /// <summary>A picture of the field shows the whole sensor, in blocks with an even side.</summary>
+    /// <param name="width">The sensor's width.</param>
+    /// <param name="height">The sensor's height.</param>
+    /// <param name="downscale">The side of a block.</param>
+    [Theory]
+    [InlineData(1936, 1096, 2)]
+    [InlineData(4144, 2822, 2)]
+    [InlineData(6248, 4176, 2)]
+    [InlineData(8288, 5644, 4)]
+    [InlineData(9576, 6388, 4)]
+    public void TheFieldIsTheWholeSensor(int width, int height, int downscale) =>
+        Assert.Equal(new ZwoRegion(0, 0, width, height, downscale), ZwoRegion.Field(width, height));
+
     /// <summary>A buffer smaller than the frame is refused.</summary>
     [Fact]
     public void AShortBufferIsRefused() => Assert.Throws<ArgumentException>(() => ZwoFrameConverter.Luma(new ushort[31], 8, 4, 4));

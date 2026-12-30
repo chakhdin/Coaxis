@@ -32,11 +32,14 @@ public sealed class CameraViewModel : PanelViewModel
     public CameraViewModel(ScopeSession session)
         : base(session, nameof(ScopeSession.CameraSettings), nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AutoExposure),
             nameof(ScopeSession.CameraChoice), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Mount),
-            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Replay))
+            nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Replay), nameof(ScopeSession.Telescope), nameof(ScopeSession.AnalysisMode),
+            nameof(ScopeSession.ShowsField), nameof(ScopeSession.FieldSettings), nameof(ScopeSession.AutoFieldExposure))
     {
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
         FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));
         UsePluggedInCommand = Command(() => session.ChooseCamera(null), () => CanChoose && session.CameraChoice is not null);
+        LongerFieldExposureCommand = Command(() => session.ChangeFieldExposure(true), () => FieldExposure < Capabilities?.ExposureRange.Upper);
+        ShorterFieldExposureCommand = Command(() => session.ChangeFieldExposure(false), () => FieldExposure > Capabilities?.ExposureRange.Lower);
     }
 
     /// <summary>Whether to show how a camera is picked: not with the simulated star.</summary>
@@ -112,9 +115,7 @@ public sealed class CameraViewModel : PanelViewModel
     public string SensitivityTitle => UsesGain ? Texts.Get("CameraGain") : Texts.Get("CameraIso");
 
     /// <summary>The gain or ISO.</summary>
-    public string SensitivityText => !double.IsFinite(Settings.Iso) ? Display.None
-        : UsesGain ? ZWOGain.Gain(Settings.Iso).ToString(CultureInfo.InvariantCulture)
-        : Display.Number(Math.Round(Settings.Iso, MidpointRounding.AwayFromZero), 0);
+    public string SensitivityText => TextOf(Settings.Iso);
 
     /// <summary>Whether the camera has more than one sensitivity.</summary>
     public bool HasSensitivitySlider => ShowsExposure && SensitivityMinimum < SensitivityMaximum;
@@ -187,6 +188,40 @@ public sealed class CameraViewModel : PanelViewModel
     /// <summary>"1.00".</summary>
     public string LensPositionText => Display.Number(Settings.LensPosition, 2);
 
+    /// <summary>Whether the field stars can be measured.</summary>
+    public bool ShowsFieldChoice => Session.CanShowField;
+
+    /// <summary>Whether the field stars are measured.</summary>
+    public bool ShowsField
+    {
+        get => Session.ShowsField;
+        set => Session.SetShowsField(value);
+    }
+
+    /// <summary>Whether the exposure of the field stars is shown.</summary>
+    public bool ShowsFieldExposure => ShowsField && ShowsExposure && Session.FieldSettings is not null;
+
+    /// <summary>"Exposure 0.5 s, gain 120", for the field stars.</summary>
+    public string FieldExposureText => Session.FieldSettings is not { } s ? Display.None
+        : UsesGain ? Texts.Format("CameraFieldGain", Display.Exposure(s.ExposureDuration), TextOf(s.Iso))
+        : Texts.Format("CameraFieldIso", Display.Exposure(s.ExposureDuration), TextOf(s.Iso));
+
+    /// <summary>Whether the app chooses the exposure of the field stars.</summary>
+    public bool AutoFieldExposure
+    {
+        get => Session.AutoFieldExposure;
+        set { if (value != Session.AutoFieldExposure) Session.SetAutoFieldExposure(value); }
+    }
+
+    /// <summary>Doubles the exposure of the field stars.</summary>
+    public IRelayCommand LongerFieldExposureCommand { get; }
+
+    /// <summary>Halves the exposure of the field stars.</summary>
+    public IRelayCommand ShorterFieldExposureCommand { get; }
+
+    /// <summary>The exposure of the field stars, seconds; null before the first picture.</summary>
+    private double? FieldExposure => ShowsFieldExposure ? Session.FieldSettings?.ExposureDuration : null;
+
     /// <summary>What the camera can do; null until it runs.</summary>
     private CameraCapabilities? Capabilities => Session.CameraCapabilities;
 
@@ -220,6 +255,13 @@ public sealed class CameraViewModel : PanelViewModel
         if (found.Count == 1) SelectedCamera = found[0];
         Refresh();
     }
+
+    /// <summary>A gain or ISO as the camera counts it.</summary>
+    /// <param name="iso">The ISO equivalent.</param>
+    /// <returns>The text.</returns>
+    private string TextOf(double iso) => !double.IsFinite(iso) ? Display.None
+        : UsesGain ? ZWOGain.Gain(iso).ToString(CultureInfo.InvariantCulture)
+        : Display.Number(Math.Round(iso, MidpointRounding.AwayFromZero), 0);
 
     /// <summary>A slider position for a value.</summary>
     /// <param name="value">The value.</param>

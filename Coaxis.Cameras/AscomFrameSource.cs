@@ -71,6 +71,17 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
     }
 
     /// <inheritdoc/>
+    public bool HasField => true;
+
+    /// <inheritdoc/>
+    public Task<FieldPicture> CaptureFieldAsync(CameraSettings settings, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return run?.TakeFieldAsync(settings, cancellationToken)
+            ?? Task.FromException<FieldPicture>(new CameraMissingException(Texts.Get("CameraNotRunning")));
+    }
+
+    /// <inheritdoc/>
     public async Task StopAsync()
     {
         run?.End(); // the frames end at once, also while another call is still busy
@@ -120,6 +131,12 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
         /// <summary>The settings to use from the next exposure on, or null.</summary>
         private Change? waiting;
 
+        /// <summary>The picture of the field to take next, or null.</summary>
+        private FieldRequest? field;
+
+        /// <summary>Whether the camera may still have the gain of a picture of the field. Only used by the loop that takes the pictures.</summary>
+        private bool hasFieldGain;
+
         /// <summary>Whether the frames have ended.</summary>
         private bool hasEnded;
 
@@ -142,6 +159,12 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
         /// <param name="Settings">The settings, as the camera has them.</param>
         /// <param name="Done">Completes when they are in use.</param>
         private sealed record Change(CameraSettings Settings, TaskCompletionSource Done);
+
+        /// <summary>A picture of the whole field that was asked for.</summary>
+        /// <param name="Settings">Its settings, as the camera has them.</param>
+        /// <param name="Cancelled">Cancelled when it is no longer wanted.</param>
+        /// <param name="Done">Completes with the picture.</param>
+        private sealed record FieldRequest(CameraSettings Settings, CancellationToken Cancelled, TaskCompletionSource<FieldPicture> Done);
 
         /// <summary>Completes when the camera is let go. Never faults.</summary>
         public Task Closed { get; }
@@ -173,6 +196,23 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
             return (settings, camera.Capabilities);
         }
 
+        /// <summary>Takes a picture of the whole field after the exposure that is under way. It replaces one that still waits.</summary>
+        /// <param name="wanted">The settings asked for.</param>
+        /// <param name="cancellationToken">Cancels it.</param>
+        /// <returns>The picture.</returns>
+        public async Task<FieldPicture> TakeFieldAsync(CameraSettings wanted, CancellationToken cancellationToken)
+        {
+            var request = new FieldRequest(camera.Fit(wanted with { Zoom = 1 }), cancellationToken, new TaskCompletionSource<FieldPicture>(TaskCreationOptions.RunContinuationsAsynchronously));
+            _ = request.Done.Task.ContinueWith(static t => t.Exception, TaskScheduler.Default); // whoever asked may have stopped waiting
+            lock (gate)
+            {
+                if (hasEnded) throw new CameraMissingException(Texts.Get("CameraNotRunning"));
+                field?.Done.TrySetCanceled(CancellationToken.None);
+                field = request;
+            }
+            return await request.Done.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         /// <summary>Ends the frames at once; the camera is let go soon after.</summary>
         public void End()
         {
@@ -182,6 +222,8 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
                 hasEnded = true;
                 waiting?.Done.TrySetException(new CameraMissingException(Texts.Get("CameraNotRunning")));
                 waiting = null;
+                field?.Done.TrySetException(new CameraMissingException(Texts.Get("CameraNotRunning")));
+                field = null;
                 frames.Writer.TryComplete();
             }
             stop.Cancel();
@@ -199,6 +241,8 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
                     await UseWaitingAsync().ConfigureAwait(false);
                     try
                     {
+                        await TakeWaitingFieldAsync().ConfigureAwait(false);
+                        await RestoreGainAsync().ConfigureAwait(false);
                         CapturedFrame frame = await camera.TakeAsync(used, stop.Token).ConfigureAwait(false);
                         failures = 0;
                         lock (gate)
@@ -219,6 +263,36 @@ public sealed class AscomFrameSource(Func<CancellationToken, Task<IAscomDevice>>
             catch (Exception e) { Fail(e); } // reported by the source; nobody awaits this task for its result
             finally { End(); }
             await camera.CloseAsync().ConfigureAwait(false);
+        }
+
+        /// <summary>Takes the picture of the field that was asked for, if any.</summary>
+        /// <returns>A task. Fails when the picture cannot be taken, also for whoever asked for it.</returns>
+        private async Task TakeWaitingFieldAsync()
+        {
+            FieldRequest? next;
+            lock (gate) (next, field) = (field, null);
+            if (next is null || next.Cancelled.IsCancellationRequested) return;
+            hasFieldGain = true;
+            try
+            {
+                await camera.UseGainAsync(next.Settings, stop.Token).ConfigureAwait(false);
+                LumaImage image = await camera.TakeFieldAsync(next.Settings, stop.Token).ConfigureAwait(false);
+                next.Done.TrySetResult(new FieldPicture(image, next.Settings));
+            }
+            catch (Exception e)
+            {
+                next.Done.TrySetException(e);
+                throw;
+            }
+        }
+
+        /// <summary>Gives the camera the gain of the frames again after a picture of the field.</summary>
+        /// <returns>A task. Fails when the camera refuses it; it is tried again before the next exposure.</returns>
+        private async Task RestoreGainAsync()
+        {
+            if (!hasFieldGain) return;
+            await camera.UseGainAsync(used, stop.Token).ConfigureAwait(false);
+            hasFieldGain = false;
         }
 
         /// <summary>Gives the camera the waiting settings, if any. A refusal goes to whoever asked for them.</summary>

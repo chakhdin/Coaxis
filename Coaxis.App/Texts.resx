@@ -563,4 +563,25 @@
   <data name="SettingsNoteReplay" xml:space="preserve">
     <value>The recording takes the place of the live star until you tap Stop Replay. The mount and the focuser are disconnected.</value>
   </data>
+  <data name="CameraFieldStars" xml:space="preserve">
+    <value>Field Stars</value>
+  </data>
+  <data name="CameraMeasureField" xml:space="preserve">
+    <value>Measure field stars</value>
+  </data>
+  <data name="CameraFieldAuto" xml:space="preserve">
+    <value>Auto exposure for field stars</value>
+  </data>
+  <data name="CameraFieldShorter" xml:space="preserve">
+    <value>Shorter</value>
+  </data>
+  <data name="CameraFieldLonger" xml:space="preserve">
+    <value>Longer</value>
+  </data>
+  <data name="CameraFieldShorterName" xml:space="preserve">
+    <value>Shorter exposure for field stars</value>
+  </data>
+  <data name="CameraFieldLongerName" xml:space="preserve">
+    <value>Longer exposure for field stars</value>
+  </data>
 </root>

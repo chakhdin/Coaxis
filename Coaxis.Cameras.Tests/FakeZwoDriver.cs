@@ -50,6 +50,9 @@ internal sealed class FakeZwoDriver(int width = 640, int height = 360, int maxGa
     /// <summary>The exposures set.</summary>
     public List<(double Seconds, int Gain)> Exposures { get; } = new();
 
+    /// <summary>The region and the exposure of each frame that was read.</summary>
+    public List<(ZwoRegion Region, double Seconds, int Gain)> Taken { get; } = new();
+
     /// <summary>The longest wait of the last read.</summary>
     public double LastTimeout { get; private set; }
 
@@ -101,6 +104,7 @@ internal sealed class FakeZwoDriver(int width = 640, int height = 360, int maxGa
         {
             Reads++;
             LastTimeout = timeout;
+            Taken.Add((Regions[^1], Exposures[^1].Seconds, Exposures[^1].Gain));
             if (Reads >= FailingRead) throw ReadError;
         }
         Array.Fill(buffer, (ushort)0x8000);

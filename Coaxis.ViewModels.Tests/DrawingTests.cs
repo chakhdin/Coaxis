@@ -97,6 +97,23 @@ public class DrawingTests
         Assert.Equal(12, (arrow[1].To - arrow[1].From).Length, 6);
     }
 
+    /// <summary>Each field star that is used gets a ring and a line along its long axis; the others get a dashed ring only.</summary>
+    [Fact]
+    public void FieldStarsShowTheirLongAxis()
+    {
+        var stretched = new FieldStar(new Point2(10, 25), 8, new Point2(0, 0.5), 100, FieldStarProblem.None); // twice 45 degrees
+        var round = new FieldStar(new Point2(90, 25), 8, default, 100, FieldStarProblem.None);
+        var cut = new FieldStar(new Point2(2, 2), 8, default, 100, FieldStarProblem.CutOff);
+        IReadOnlyList<OverlayShape> shapes = OverlayScene.Build(new FieldReading(100, 50, new[] { stretched, round, cut }), Layout);
+        OverlayCircle[] rings = shapes.OfType<OverlayCircle>().ToArray();
+        Assert.Equal(new[] { true, false, false }, rings.Select(r => r.Dashed));
+        Assert.All(rings, r => Assert.Equal(32, r.Radius));
+        OverlayLine line = Assert.Single(shapes.OfType<OverlayLine>(), l => l.Width == 2.5);
+        Point2 middle = Layout.Map(stretched.Center), arm = new Point2(Math.Sqrt(0.5), Math.Sqrt(0.5)) * (0.5 * OverlayScene.FieldGain * 4);
+        Assert.Equal(0, (line.To - (middle + arm)).Length, 6);
+        Assert.Equal(0, (line.From - (middle - arm)).Length, 6);
+    }
+
     /// <summary>The smoothed offset is preferred, but only in its own mode; the arrow is green when the error is too small to measure.</summary>
     [Fact]
     public void TheArrowFollowsTheSmoothedReading()

@@ -339,6 +339,7 @@ public sealed partial class ScopeSession
         Task<bool> mountStopped = coordinator.DisconnectAsync();
         Task focuserStopped = focusing.DisconnectAsync(); // at worst it ends its move and stands still by itself
         Attempt(starsCancel.Cancel);
+        Attempt(() => fieldCancel?.Cancel());
         Attempt(logger.EndSession);
         Attempt(Stop);
         _ = SetRecordingAsync(false); // it cannot throw here; only the files count, not the counter on screen
@@ -393,6 +394,7 @@ public sealed partial class ScopeSession
         if (wasIdle != MountIsIdle)
         {
             ResetEstimate(); // measure only frames taken after the move
+            ForgetField();
             RefreshGuidance();
         }
         if (!ReferenceEquals(coordinator.Log, MountLog)) UpdateMountLog();
@@ -465,6 +467,7 @@ public sealed partial class ScopeSession
     /// <returns>Where it is, or null when it was not found in time.</returns>
     internal async Task<StarFix?> MeasureStarAsync()
     {
+        if (!fieldCapture.IsCompleted) await FieldCaptureEnded(); // no frames come before that
         if (IsClosing) return null;
         var waiter = (From: framesDequeued + FreshFrames, Done: new TaskCompletionSource<StarFix?>(TaskCreationOptions.RunContinuationsAsynchronously));
         starWaiters.Add(waiter);

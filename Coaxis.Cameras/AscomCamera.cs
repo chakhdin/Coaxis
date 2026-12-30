@@ -179,9 +179,24 @@ internal sealed partial class AscomCamera
     /// <param name="settings">Settings from <see cref="Fit"/>; the gain is not looked at.</param>
     /// <param name="cancellationToken">Cancels it.</param>
     /// <returns>The picture, with the time at which its exposure ended.</returns>
-    public async Task<CapturedFrame> TakeAsync(CameraSettings settings, CancellationToken cancellationToken)
+    public Task<CapturedFrame> TakeAsync(CameraSettings settings, CancellationToken cancellationToken) =>
+        TakeAsync(settings, sensor.Region(settings.Zoom), false, cancellationToken);
+
+    /// <summary>Takes a picture of the whole field.</summary>
+    /// <param name="settings">Settings from <see cref="Fit"/> with a zoom of 1; the gain is not looked at.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The picture.</returns>
+    public async Task<LumaImage> TakeFieldAsync(CameraSettings settings, CancellationToken cancellationToken) =>
+        (await TakeAsync(settings, sensor.Field, true, cancellationToken).ConfigureAwait(false)).Image;
+
+    /// <summary>Takes a picture of a part of the sensor.</summary>
+    /// <param name="settings">Its exposure and zoom.</param>
+    /// <param name="wanted">The part.</param>
+    /// <param name="marksSaturation">See <see cref="AscomFrameConverter.Luma"/>.</param>
+    /// <param name="cancellationToken">Cancels it.</param>
+    /// <returns>The picture, with the time at which its exposure ended.</returns>
+    private async Task<CapturedFrame> TakeAsync(CameraSettings settings, ZwoRegion wanted, bool marksSaturation, CancellationToken cancellationToken)
     {
-        ZwoRegion wanted = sensor.Region(settings.Zoom);
         double start;
         try { start = await ExposeAsync(readsParts ? wanted : sensor.Region(1), settings.ExposureDuration, cancellationToken).ConfigureAwait(false); }
         catch (AscomException e) when (!IsLoss(e) && readsParts && wanted.Width < sensor.Width)
@@ -206,7 +221,7 @@ internal sealed partial class AscomCamera
         bool cuts = wanted.Width < sensor.Width && (!readsParts || (image.Width == sensor.Width && image.Height == sensor.Height));
         ZwoRegion part = cuts ? ZwoRegion.Centered(image.Width, image.Height, settings.Zoom) with { Downscale = wanted.Downscale }
             : new ZwoRegion(0, 0, image.Width, image.Height, wanted.Downscale);
-        return new CapturedFrame(AscomFrameConverter.Luma(image, part, white), end);
+        return new CapturedFrame(AscomFrameConverter.Luma(image, part, white, marksSaturation), end);
     }
 
     /// <summary>Gets the camera ready for another exposure after one failed.</summary>

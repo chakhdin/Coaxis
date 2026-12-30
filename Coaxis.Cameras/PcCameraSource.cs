@@ -49,5 +49,13 @@ public sealed class PcCameraSource(Func<bool> hasZwo, IFrameSource zwo, IFrameSo
         ?? Task.FromException<(CameraSettings, CameraCapabilities)>(new CameraMissingException(Texts.Get("CameraNotRunning")));
 
     /// <inheritdoc/>
+    public bool HasField => active?.HasField == true;
+
+    /// <inheritdoc/>
+    public Task<FieldPicture> CaptureFieldAsync(CameraSettings settings, CancellationToken cancellationToken = default) =>
+        active?.CaptureFieldAsync(settings, cancellationToken)
+        ?? Task.FromException<FieldPicture>(new CameraMissingException(Texts.Get("CameraNotRunning")));
+
+    /// <inheritdoc/>
     public Task StopAsync() => active?.StopAsync() ?? Task.CompletedTask;
 }

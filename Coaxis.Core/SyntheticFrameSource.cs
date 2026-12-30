@@ -135,6 +135,9 @@ public sealed class SyntheticFrameSource : IFrameSource
     /// <summary>How much the seeing changes a star's shape, compared with how much it moves the star.</summary>
     private const double ShapeSeeing = 0.3;
 
+    /// <summary>How many times finer the picture of the whole field is than a frame at zoom 1.</summary>
+    private const int FieldScale = 2;
+
     /// <summary>Longest wait between frames, seconds; longer (or infinite) intervals are cut to this. Swift has no limit.</summary>
     private const double MaxIntervalSeconds = 3600;
 
@@ -302,6 +305,44 @@ public sealed class SyntheticFrameSource : IFrameSource
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>True for an RC: an SCT has only the centre star.</remarks>
+    public bool HasField
+    {
+        get { lock (gate) return scene.Rc is not null; }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>The frames go on meanwhile, because nothing is moved for the picture.</remarks>
+    public async Task<FieldPicture> CaptureFieldAsync(CameraSettings settings, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        CameraSettings used = Capabilities.Clamped(settings) with { Zoom = 1, Lens = CameraLens.Wide };
+        await Task.Delay(TimeSpan.FromSeconds(used.ExposureDuration), cancellationToken).ConfigureAwait(false);
+        return await Task.Run(() => new FieldPicture(RenderField(used), used), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Draws the whole field of an RC as it is now.</summary>
+    /// <param name="used">Settings within <see cref="Capabilities"/>.</param>
+    /// <returns>The picture.</returns>
+    /// <exception cref="NotSupportedException">When the scene is an SCT.</exception>
+    internal LumaImage RenderField(CameraSettings used)
+    {
+        SceneSettings s;
+        List<FieldRenderer.Star> stars;
+        ulong seed;
+        double edgeWidth = EdgeWidth(used) * FieldScale;
+        lock (gate)
+        {
+            s = scene;
+            if (s.Rc is not { } rc) throw new NotSupportedException();
+            stars = RcStars(rc, s.Width * FieldScale, s.Height * FieldScale, FieldScale, Brightness(used), s.SeeingJitter * FieldScale);
+            seed = rng.Next();
+        }
+        // Drawn without the lock, so that the frames do not wait. Each pixel averages a quarter as much of the sensor, so it has twice the noise.
+        return FieldRenderer.Render(s.Width * FieldScale, s.Height * FieldScale, stars, Background, edgeWidth, Noise(s, used) * FieldScale, seed);
+    }
+
     /// <summary>Stops rendering and ends the stream (a frame already sent can still be read). Harmless when stopped.</summary>
     /// <returns>A task that completes when the frame loop has finished.</returns>
     public async Task StopAsync()
@@ -401,10 +442,12 @@ public sealed class SyntheticFrameSource : IFrameSource
             double lensScale = s.Lens == CameraLens.Telephoto ? 2.0 : 1.0;
             double zoom = s.Zoom * lensScale;
             // The same light spread over a larger disk when zoomed in.
-            double brightness = 170 * (s.ExposureDuration * s.Iso) / (400.0 / 30) / (zoom * zoom);
-            double edgeWidth = 1.5 + 25 * Math.Abs(1 - s.LensPosition);
-            double noise = scene.Noise * Math.Sqrt(s.Iso / 400);
-            var image = scene.Rc is { } rc ? RenderRc(rc, zoom, brightness, edgeWidth, noise) : RenderSct(zoom, brightness, edgeWidth, noise);
+            double brightness = Brightness(s) / (zoom * zoom);
+            double edgeWidth = EdgeWidth(s);
+            double noise = Noise(scene, s);
+            var image = scene.Rc is { } rc
+                ? FieldRenderer.Render(scene.Width, scene.Height, RcStars(rc, scene.Width, scene.Height, zoom, brightness, scene.SeeingJitter), Background, edgeWidth, noise, rng.Next())
+                : RenderSct(zoom, brightness, edgeWidth, noise);
             frameIndex = unchecked(frameIndex + 1);
             double timestamp = (double)frameIndex / scene.FramesPerSecond;
             double interval = SwiftMath.Max(1 / scene.FramesPerSecond, s.ExposureDuration);
@@ -413,6 +456,25 @@ public sealed class SyntheticFrameSource : IFrameSource
             return (new CapturedFrame(image, timestamp), interval);
         }
     }
+
+    /// <summary>The sky's level.</summary>
+    private static double Background => new StarRenderer.Defocused().Background;
+
+    /// <summary>The brightness of the centre star's ring at zoom 1 and a <see cref="SceneSettings.Defocus"/> of 1.</summary>
+    /// <param name="s">The camera's settings.</param>
+    /// <returns>The brightness, levels.</returns>
+    private static double Brightness(CameraSettings s) => 170 * (s.ExposureDuration * s.Iso) / (400.0 / 30);
+
+    /// <summary>How soft the camera's own focus makes the edges.</summary>
+    /// <param name="s">The camera's settings.</param>
+    /// <returns>The softness, pixels.</returns>
+    private static double EdgeWidth(CameraSettings s) => 1.5 + 25 * Math.Abs(1 - s.LensPosition);
+
+    /// <summary>The read noise of a frame.</summary>
+    /// <param name="scene">The scene.</param>
+    /// <param name="s">The camera's settings.</param>
+    /// <returns>Its sigma, levels.</returns>
+    private static double Noise(SceneSettings scene, CameraSettings s) => scene.Noise * Math.Sqrt(s.Iso / 400);
 
     /// <summary>Draws the star of an SCT. Call with <see cref="gate"/> held.</summary>
     /// <param name="zoom">The scale of the picture.</param>
@@ -448,18 +510,19 @@ public sealed class SyntheticFrameSource : IFrameSource
     }
 
     /// <summary>
-    /// Draws the centre star and the field stars of an RC. The seeing moves and deforms each star by itself, because their light
+    /// Places the centre star and the field stars of an RC. The seeing moves and deforms each star by itself, because their light
     /// comes through different air. Call with <see cref="gate"/> held.
     /// </summary>
     /// <param name="rc">The telescope.</param>
+    /// <param name="width">The picture's width, pixels.</param>
+    /// <param name="height">The picture's height, pixels.</param>
     /// <param name="zoom">The scale of the picture.</param>
     /// <param name="brightness">The centre star's brightness at a <see cref="SceneSettings.Defocus"/> of 1, levels.</param>
-    /// <param name="edgeWidth">Edge softness, pixels.</param>
-    /// <param name="noise">Read noise sigma, levels.</param>
-    /// <returns>The picture.</returns>
-    private LumaImage RenderRc(RcTelescope rc, double zoom, double brightness, double edgeWidth, double noise)
+    /// <param name="seeing">RMS movement of a star, pixels of the picture.</param>
+    /// <returns>The stars.</returns>
+    private List<FieldRenderer.Star> RcStars(RcTelescope rc, int width, int height, double zoom, double brightness, double seeing)
     {
-        var middle = new Point2((double)(scene.Width - 1) / 2, (double)(scene.Height - 1) / 2);
+        var middle = new Point2((double)(width - 1) / 2, (double)(height - 1) / 2);
         double halfDiagonal = new Point2(scene.Width, scene.Height).Length / 2;
         Point2 shadowOffset = (rc.Coma + rc.SecondaryOffset * scene.Defocus) * zoom;
         var stars = new List<FieldRenderer.Star>();
@@ -476,14 +539,14 @@ public sealed class SyntheticFrameSource : IFrameSource
                 scene.OuterRadius * zoom,
                 FocusedRadius * zoom));
         }
-        return FieldRenderer.Render(scene.Width, scene.Height, stars, new StarRenderer.Defocused().Background, edgeWidth, noise, rng.Next());
+        return stars;
 
         // A random vector. Param share: its size compared with the star's movement. Returns: the vector, pixels.
         Point2 Seeing(double share)
         {
             double x = rng.NextGaussian();
             double y = rng.NextGaussian();
-            return new Point2(x, y) * (scene.SeeingJitter * share);
+            return new Point2(x, y) * (seeing * share);
         }
     }
 }

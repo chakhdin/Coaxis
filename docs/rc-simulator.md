@@ -21,6 +21,7 @@ The code is `RcTelescope` (the optics), `FieldRenderer` (the picture) and `Synth
 - **Star shift**: when the user has said that the focuser moves with the primary screws, a turn of one also moves all stars, in the direction of the coma it causes and five times as far. The number is chosen to be seen, not measured on a telescope.
 - **Seeing** moves each star, its shadow and its astigmatism at random, each star by itself. **Noise** is added to every pixel. The seed of both can be set: the same seed gives the same pictures.
 - Focus, zoom, exposure and the mount work as for the simulated SCT.
+- **Picture of the whole field**, for measuring the field stars: twice as fine as a frame at zoom 1, so all lengths in it are twice as long, and with twice the noise, because each of its pixels averages a quarter as much of the sensor. It has its own exposure, and the frames go on while it is taken. A real camera stops its frames for it.
 
 It follows that removing coma with the primary and then balancing the astigmatism with the secondary leaves less than a third of the error in each round, and that the other order makes it grow. This agrees with [IFI].
 

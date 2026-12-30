@@ -1207,4 +1207,41 @@
   <data name="HelpTelescopeProfilesRcShift" xml:space="preserve">
     <value>The primary screws also move the star, mostly when the focuser moves with them. The app learns by how much during the screw calibration. If a turn would move the star out of the picture, it gives only a part of the turn and then asks you to recenter the star.</value>
   </data>
+  <data name="StatusFieldWaiting" xml:space="preserve">
+    <value>The field stars are measured once the telescope and the focuser stand still and no screw calibration is running.</value>
+  </data>
+  <data name="StatusFieldMeasuring" xml:space="preserve">
+    <value>Measuring the field stars…</value>
+  </data>
+  <data name="StatusFieldExposing" xml:space="preserve">
+    <value>Looking for an exposure that shows enough field stars…</value>
+  </data>
+  <data name="StatusFieldProblem" xml:space="preserve">
+    <value>The field stars could not be measured: {0}</value>
+    <comment>{0} is the camera's reason, a whole sentence.</comment>
+  </data>
+  <data name="StatusFieldUsable" xml:space="preserve">
+    <value>{0} field stars measured. Each line shows the direction in which the star is stretched, {1} times enlarged.</value>
+    <comment>{0} is 5 to 8.</comment>
+  </data>
+  <data name="StatusFieldTooFew" xml:space="preserve">
+    <value>Too few field stars: {0} of at least {1} can be measured. Try a longer exposure under Camera, or a field with more bright stars.</value>
+  </data>
+  <data name="StatusFieldOneSided" xml:space="preserve">
+    <value>The field stars are all on one side of the center. Try a longer exposure under Camera, or another field.</value>
+  </data>
+  <data name="CameraFieldGain" xml:space="preserve">
+    <value>{0}, gain {1}</value>
+    <comment>{0} is an exposure such as 0.5 s.</comment>
+  </data>
+  <data name="CameraFieldIso" xml:space="preserve">
+    <value>{0}, ISO {1}</value>
+    <comment>{0} is an exposure such as 0.5 s.</comment>
+  </data>
+  <data name="HelpTelescopeProfilesRcField" xml:space="preserve">
+    <value>**Field stars**, away from the center, show what the star in the center cannot. Turn on **Measure field stars** under Camera. Every few seconds the app then takes a picture of the whole sensor, shows it in place of the live star, and draws a line across each field star in the direction in which it is stretched by astigmatism. This works with ZWO cameras, ASCOM and Alpaca cameras and the simulated star, not with other USB cameras.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRcField2" xml:space="preserve">
+    <value>Remove the coma first: with the shadow close to the rim, the stars cannot be measured. The app uses up to eight field stars and needs at least five that surround the center: fewer always seem to agree, and stars on one side don't show what is balanced. Stars that overlap, are cut off, too bright or too faint are left out and have a dashed ring. The app chooses the exposure and gain for these pictures. If there are too few stars, tap **Longer** to double the exposure, or choose a field with more bright stars, such as one in the Milky Way. For now the app only shows the astigmatism; it gives no instructions for the secondary screws.</value>
+  </data>
 </root>

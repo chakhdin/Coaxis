@@ -77,7 +77,7 @@ public static class CircleFit
                     for (int k = 0; k < 3; k++) m[i][k] += j[i] * j[k];
                 }
             }
-            var delta = Solve3(m, new[] { -g[0], -g[1], -g[2] });
+            var delta = Solve(m, new[] { -g[0], -g[1], -g[2] });
             if (delta is null) break;
             a += delta[0]; b += delta[1]; r += delta[2];
             if (Math.Abs(delta[0]) + Math.Abs(delta[1]) + Math.Abs(delta[2]) < 1e-6) break;
@@ -119,34 +119,35 @@ public static class CircleFit
         return new CircleFitResult(circle, Math.Sqrt(sq / inliers.Count), inliers.Count);
     }
 
-    /// <summary>Solves a 3x3 linear system by Gaussian elimination with partial pivoting.</summary>
-    /// <param name="a">The 3x3 coefficient matrix (rows of 3); not modified.</param>
-    /// <param name="b">The right-hand side, 3 values; not modified.</param>
+    /// <summary>Solves a linear system by Gaussian elimination with partial pivoting.</summary>
+    /// <param name="a">The coefficient matrix, as rows; square; not modified.</param>
+    /// <param name="b">The right-hand side, one value per row; not modified.</param>
     /// <returns>The solution, or null when a pivot is smaller than 1e-12 (singular system).</returns>
-    internal static double[]? Solve3(double[][] a, double[] b)
+    internal static double[]? Solve(double[][] a, double[] b)
     {
         var m = a.Select(row => (double[])row.Clone()).ToArray();
         var v = (double[])b.Clone();
-        for (int col = 0; col < 3; col++)
+        int n = v.Length;
+        for (int col = 0; col < n; col++)
         {
             int pivot = col;
-            for (int row = col + 1; row < 3; row++)
+            for (int row = col + 1; row < n; row++)
                 if (Math.Abs(m[row][col]) > Math.Abs(m[pivot][col])) pivot = row;
             if (!(Math.Abs(m[pivot][col]) > SingularTolerance)) return null;
             (m[col], m[pivot]) = (m[pivot], m[col]);
             (v[col], v[pivot]) = (v[pivot], v[col]);
-            for (int row = col + 1; row < 3; row++)
+            for (int row = col + 1; row < n; row++)
             {
                 double f = m[row][col] / m[col][col];
-                for (int k = col; k < 3; k++) m[row][k] -= f * m[col][k];
+                for (int k = col; k < n; k++) m[row][k] -= f * m[col][k];
                 v[row] -= f * v[col];
             }
         }
-        var x = new double[3];
-        for (int row = 2; row >= 0; row--)
+        var x = new double[n];
+        for (int row = n - 1; row >= 0; row--)
         {
             double s = v[row];
-            for (int k = row + 1; k < 3; k++) s -= m[row][k] * x[k];
+            for (int k = row + 1; k < n; k++) s -= m[row][k] * x[k];
             x[row] = s / m[row][row];
         }
         return x;

@@ -117,6 +117,7 @@ public sealed partial class ScopeSession
         ForgetFirstSide();
         calibrationMonitor.Restart();
         ResetEstimate();
+        ForgetField();
         detector.Reset();
         RefreshGuidance();
     }

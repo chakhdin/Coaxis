@@ -186,6 +186,57 @@ public class ZwoFrameSourceTests
         Assert.False(driver.Overlapped);
     }
 
+    /// <summary>A picture of the field shows the whole sensor with its own exposure, also at 2x; then the frames go on as before.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task Field()
+    {
+        var driver = new FakeZwoDriver(4144, 2822);
+        var source = new ZwoFrameSource(driver);
+        await Assert.ThrowsAsync<CameraMissingException>(() => source.CaptureFieldAsync(CameraSettings.Default));
+        await using var frames = Read(await source.StartAsync(CameraSettings.Default with { Zoom = 2, Iso = 1000 }));
+        Assert.True(source.HasField);
+        await Next(frames);
+        FieldPicture field = await source.CaptureFieldAsync(CameraSettings.Default with { ExposureDuration = 9, Iso = 100, Zoom = 2 }).WaitAsync(Limit);
+        Assert.Equal((2072, 1411), (field.Image.Width, field.Image.Height));
+        Assert.Equal(CameraSettings.Default with { ExposureDuration = 5, Iso = 100 }, field.Settings); // the longest there is
+        await Next(frames, () => driver.Ask(d => d.Taken[^1].Gain == 200));
+        CapturedFrame live = await Next(frames);
+        Assert.Equal((1036, 705), (live.Image.Width, live.Image.Height));
+        var taken = driver.Ask(d => d.Taken.ToArray());
+        ZwoRegion part = ZwoRegion.Centered(4144, 2822, 2);
+        Assert.Equal((new ZwoRegion(0, 0, 4144, 2822, 2), 5.0, 0), Assert.Single(taken, t => t.Region != part));
+        Assert.All(taken.Where(t => t.Region == part), t => Assert.Equal((CameraSettings.Default.ExposureDuration, 200), (t.Seconds, t.Gain)));
+        await source.StopAsync();
+        Assert.False(driver.Overlapped);
+        await Assert.ThrowsAsync<CameraMissingException>(() => source.CaptureFieldAsync(CameraSettings.Default));
+    }
+
+    /// <summary>A picture of the field ends with the camera, whether that is stopped or fails, and when it is no longer wanted.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task AFieldPictureIsAlwaysAnswered()
+    {
+        var driver = new FakeZwoDriver { Gated = true };
+        var source = new ZwoFrameSource(driver);
+        await source.StartAsync(CameraSettings.Default);
+        using var cancel = new CancellationTokenSource();
+        Task<FieldPicture> cancelled = source.CaptureFieldAsync(CameraSettings.Default, cancel.Token);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(Limit));
+        Task<FieldPicture> stopped = source.CaptureFieldAsync(CameraSettings.Default);
+        await source.StopAsync();
+        await Assert.ThrowsAsync<CameraMissingException>(() => stopped.WaitAsync(Limit));
+
+        driver = new FakeZwoDriver { FailingRead = 1, ReadError = new CameraMissingException("gone"), Gated = true };
+        source = new ZwoFrameSource(driver);
+        await source.StartAsync(CameraSettings.Default);
+        Task<FieldPicture> failed = source.CaptureFieldAsync(CameraSettings.Default);
+        driver.Release();
+        await Assert.ThrowsAsync<CameraMissingException>(() => failed.WaitAsync(Limit));
+        await source.StopAsync();
+    }
+
     /// <summary>Reads a stream.</summary>
     /// <param name="start">The started camera.</param>
     /// <returns>Its frames.</returns>

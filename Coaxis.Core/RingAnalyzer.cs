@@ -185,9 +185,20 @@ public static class RingAnalyzer
     /// <returns>The largest component (the first found on a tie), or null when no pixel is above the threshold.</returns>
     internal static Component? LargestComponent(LumaImage img, double threshold)
     {
+        Component? best = null;
+        foreach (Component comp in Components(img, threshold))
+            if (comp.Pixels.Count > (best?.Pixels.Count ?? 0)) best = comp;
+        return best;
+    }
+
+    /// <summary>All 8-connected components of pixels above <paramref name="threshold"/>, in the order of their first pixels.</summary>
+    /// <param name="img">The image.</param>
+    /// <param name="threshold">Pixels strictly above this level belong to components.</param>
+    /// <returns>The components, found one by one as they are asked for.</returns>
+    internal static IEnumerable<Component> Components(LumaImage img, double threshold)
+    {
         int w = img.Width, h = img.Height;
         var visited = new bool[w * h];
-        Component? best = null;
         var stack = new Stack<int>();
         for (int start = 0; start < w * h; start++)
         {
@@ -220,9 +231,8 @@ public static class RingAnalyzer
                     }
                 }
             }
-            if (comp.Pixels.Count > (best?.Pixels.Count ?? 0)) best = comp;
+            yield return comp;
         }
-        return best;
     }
 
     /// <summary>The component plus its enclosed holes.</summary>

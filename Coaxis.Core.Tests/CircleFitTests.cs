@@ -96,12 +96,12 @@ public class CircleFitTests
         Assert.Equal(20, fit.Value.InlierCount);
     }
 
-    /// <summary>Solve3 returns null for a singular matrix and solves a regular one.</summary>
+    /// <summary>Solve returns null for a singular matrix and solves a regular one.</summary>
     [Fact]
-    public void Solve3_HandlesSingularAndRegular()
+    public void Solve_HandlesSingularAndRegular()
     {
-        Assert.Null(CircleFit.Solve3(new[] { new[] { 1.0, 2, 3 }, new[] { 2.0, 4, 6 }, new[] { 1.0, 1, 1 } }, new[] { 1.0, 2, 3 }));
-        var x = CircleFit.Solve3(new[] { new[] { 2.0, 0, 0 }, new[] { 0.0, 3, 0 }, new[] { 0.0, 0, 4 } }, new[] { 2.0, 6, 12 });
+        Assert.Null(CircleFit.Solve(new[] { new[] { 1.0, 2, 3 }, new[] { 2.0, 4, 6 }, new[] { 1.0, 1, 1 } }, new[] { 1.0, 2, 3 }));
+        var x = CircleFit.Solve(new[] { new[] { 2.0, 0, 0 }, new[] { 0.0, 3, 0 }, new[] { 0.0, 0, 4 } }, new[] { 2.0, 6, 12 });
         Assert.NotNull(x);
         Assert.Equal(new[] { 1.0, 2.0, 3.0 }, x);
     }

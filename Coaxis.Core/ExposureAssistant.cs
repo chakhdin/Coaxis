@@ -51,7 +51,18 @@ public static class ExposureAssistant
             if (!(Math.Abs(raw - 1) > cfg.Deadband)) return null;
             factor = new ClosedRange(0.5, 2).Clamp(raw);
         }
+        var s = Scaled(current, caps, factor, cfg);
+        return s == current ? null : s;
+    }
 
+    /// <summary>Makes the picture brighter or darker.</summary>
+    /// <param name="current">The settings in use.</param>
+    /// <param name="caps">What the camera supports.</param>
+    /// <param name="factor">How many times brighter; positive.</param>
+    /// <param name="cfg">Tuning values.</param>
+    /// <returns>The settings that come nearest to it.</returns>
+    internal static CameraSettings Scaled(CameraSettings current, CameraCapabilities caps, double factor, Configuration cfg)
+    {
         var s = current;
         double maxExp = Math.Min(cfg.MaxExposure, caps.ExposureRange.Upper);
         double preferredIso = Math.Max(cfg.PreferredIso, caps.IsoRange.Lower);
@@ -73,7 +84,7 @@ public static class ExposureAssistant
         }
         s = caps.Clamped(s);
         if (caps.IsoSteps is { Count: > 0 } steps) s = OnStep(s, steps, new ClosedRange(Math.Min(caps.ExposureRange.Lower, maxExp), maxExp));
-        return s == current ? null : s;
+        return s;
     }
 
     /// <summary>

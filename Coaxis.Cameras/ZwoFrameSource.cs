@@ -68,6 +68,21 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
     }
 
     /// <inheritdoc/>
+    public bool HasField => true;
+
+    /// <inheritdoc/>
+    public Task<FieldPicture> CaptureFieldAsync(CameraSettings settings, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        lock (gate)
+        {
+            if (info is null || capture is null) return Task.FromException<FieldPicture>(new CameraMissingException(Texts.Get("CameraNotRunning")));
+            CameraSettings used = CapabilitiesOf(info).Clamped(settings) with { Zoom = 1 };
+            return capture.TakeFieldAsync(new FieldRequest(used, ZwoRegion.Field(info.SensorWidth, info.SensorHeight), ExposureFor(used), cancellationToken));
+        }
+    }
+
+    /// <inheritdoc/>
     public async Task StopAsync()
     {
         await lifecycle.WaitAsync().ConfigureAwait(false);
@@ -143,6 +158,17 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
         lock (gate) capture = null;
     }
 
+    /// <summary>A picture of the whole field that was asked for.</summary>
+    /// <param name="Settings">Its settings.</param>
+    /// <param name="Region">The part of the sensor.</param>
+    /// <param name="Exposure">Seconds, and gain in 0.1 dB.</param>
+    /// <param name="Cancelled">Cancelled when it is no longer wanted.</param>
+    private sealed record FieldRequest(CameraSettings Settings, ZwoRegion Region, (double Seconds, int Gain) Exposure, CancellationToken Cancelled)
+    {
+        /// <summary>Completes with the picture.</summary>
+        public TaskCompletionSource<FieldPicture> Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
     /// <summary>One run of the camera, from its start until it is closed.</summary>
     private sealed class Capture
     {
@@ -159,11 +185,17 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
         /// <summary>Completes when the camera is closed.</summary>
         private readonly TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        /// <summary>Guards <see cref="wanted"/>.</summary>
+        /// <summary>Guards <see cref="wanted"/>, <see cref="field"/> and <see cref="hasEnded"/>.</summary>
         private readonly object gate = new();
 
         /// <summary>What the thread should use from the next frame on.</summary>
         private (ZwoRegion Region, (double Seconds, int Gain) Exposure) wanted;
+
+        /// <summary>The picture of the field to take next, or null.</summary>
+        private FieldRequest? field;
+
+        /// <summary>Whether the thread takes no more pictures.</summary>
+        private bool hasEnded;
 
         /// <summary>Backs <see cref="Error"/>.</summary>
         private volatile Exception? error;
@@ -193,6 +225,24 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
             lock (gate) wanted = (region, exposure);
         }
 
+        /// <summary>Takes a picture of the whole field after the frame that is under way. It replaces one that still waits.</summary>
+        /// <param name="request">What to take.</param>
+        /// <returns>The picture.</returns>
+        public Task<FieldPicture> TakeFieldAsync(FieldRequest request)
+        {
+            lock (gate)
+            {
+                if (hasEnded) request.Done.SetException(new CameraMissingException(Texts.Get("CameraNotRunning")));
+                else
+                {
+                    field?.Done.TrySetCanceled(CancellationToken.None);
+                    field = request;
+                }
+            }
+            _ = request.Done.Task.ContinueWith(static t => t.Exception, TaskScheduler.Default); // whoever asked may have stopped waiting
+            return request.Done.Task.WaitAsync(request.Cancelled);
+        }
+
         /// <summary>Ends the frames at once, then waits until the camera is closed.</summary>
         /// <returns>A task.</returns>
         public Task StopAsync()
@@ -213,7 +263,17 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
                 while (!stop.IsCancellationRequested)
                 {
                     (ZwoRegion Region, (double Seconds, int Gain) Exposure) next;
-                    lock (gate) next = wanted;
+                    FieldRequest? picture;
+                    lock (gate) (next, picture, field) = (wanted, field, null);
+                    if (picture is { Cancelled.IsCancellationRequested: false })
+                    {
+                        TakeField(picture);
+                        // Setting the region starts the video anew, so that no frame with the field's exposure follows.
+                        driver.SetExposure(next.Exposure.Seconds, next.Exposure.Gain);
+                        driver.SetRegion(next.Region);
+                        if (next.Region != region) buffer = new ushort[next.Region.Width * next.Region.Height];
+                        (region, exposure) = next;
+                    }
                     if (next.Region != region)
                     {
                         driver.SetRegion(next.Region);
@@ -233,9 +293,39 @@ public sealed class ZwoFrameSource(IZwoDriver driver) : IFrameSource, ICameraErr
             catch (Exception e) { error = e; } // reported by the source; nothing may escape from a thread
             finally
             {
+                lock (gate)
+                {
+                    hasEnded = true;
+                    field?.Done.TrySetException(new CameraMissingException(Texts.Get("CameraNotRunning")));
+                }
                 driver.Close();
                 frames.Writer.TryComplete();
                 closed.TrySetResult();
+            }
+        }
+
+        /// <summary>Takes a picture of the whole field.</summary>
+        /// <param name="request">What to take. It is always answered.</param>
+        private void TakeField(FieldRequest request)
+        {
+            try
+            {
+                driver.SetExposure(request.Exposure.Seconds, request.Exposure.Gain);
+                driver.SetRegion(request.Region); // last, because it starts the video anew: no frame with the old exposure is left
+                var pixels = new ushort[request.Region.Width * request.Region.Height];
+                while (!stop.IsCancellationRequested && !request.Cancelled.IsCancellationRequested)
+                {
+                    if (!driver.ReadFrame(pixels, request.Exposure.Seconds * 2 + 0.5, stop.Token)) continue;
+                    LumaImage image = ZwoFrameConverter.Luma(pixels, request.Region.Width, request.Region.Height, request.Region.Downscale, marksSaturation: true);
+                    request.Done.TrySetResult(new FieldPicture(image, request.Settings));
+                    return;
+                }
+                request.Done.TrySetCanceled(CancellationToken.None);
+            }
+            catch (Exception e)
+            {
+                request.Done.TrySetException(e);
+                throw; // the camera has failed, not only this picture
             }
         }
     }
