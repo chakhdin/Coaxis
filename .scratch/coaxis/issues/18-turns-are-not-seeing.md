@@ -51,3 +51,23 @@ A turn of a screw no longer counts as wobble of the air, also when nobody told t
 - Record a simulated session with several turns about every 2 seconds, let it run 5 s or more after "Collimated", and replay it: the replay does not say "Seeing too poor to judge" or "Poor" because of the turns, and ends with "Collimated".
 - On a real star: turn a screw at once, slowly and in jerks. The uncertainty settles within seconds, and the seeing is not called poor because of the turn. On a night of poor seeing it is still called poor.
 - The changed help topic on seeing fits.
+
+30/12/2026, comment:
+Review of coaxis/18. The criteria, story 46 with the spec's paragraph on "Collimated", and the coding standards were checked against the diff. The old and the new code were also compared in simulated sessions (636 combinations of turn, frame rate and air).
+
+Found and fixed (no change in behaviour):
+- No test covered the inside of focus, which the ticket names. The session with turns that is replayed now runs once on each side.
+- No test covered a screw turned too far and back. Four cases were added; all four fail with the code before this ticket.
+- Slow turns in a row were not tested on a fast camera. One case at 30 frames a second was added, with turns longer than the 40 frames that are searched. It also passes with the old code, so it only guards against a later change.
+- The comments on `Capacity` said "kept", but more values are now kept than used. The comment on `LongestTurn` counted one frame too few.
+
+Found, not fixed:
+- Turns of 3 seconds with pauses of only 1.5 seconds, at 2.5 frames a second and in rougher air (wobble of 1 % of the radius), can still be called poor: "Poor" 5 % and "too poor to judge" 5 % of the time in the worst case, before 21 % and 7 %. A pause then has fewer than the four frames that a rest needs, and with fewer, air would be taken for turns.
+- In calm air that changes slowly, "Collimated" can stand for less time than before: with a wobble that keeps 85 % from frame to frame, 23 % instead of 29 % of the time at 30 frames a second without any turn. The closing comment gives a milder case.
+
+No "Collimated" was found that the finish rule does not allow. When the shadow swings away for 2 seconds and back, the verdict stays, because the rule asks for 3 seconds; that was so before.
+
+Checked: the solution builds without warnings, and all 1552 tests that run on Linux pass. `Coaxis.App` was not changed.
+
+**Needs manual verification** (besides the list above)
+- On a real star with long exposures or in a replay: turn a screw slowly several times with pauses under 2 seconds. "Seeing too poor to judge" appears at most briefly and goes away after the last turn.

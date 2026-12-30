@@ -105,7 +105,7 @@ public sealed class SeeingMonitor
     /// </summary>
     private const int RestSize = 4;
 
-    /// <summary>The most frames from the start of a turn to its end: 4 seconds at 10 frames a second.</summary>
+    /// <summary>The most frames between the two groups at rest: a turn of 4 seconds at 10 frames a second.</summary>
     private const int LongestTurn = 40;
 
     /// <summary>
@@ -146,7 +146,7 @@ public sealed class SeeingMonitor
     private SeeingRating? rating;
 
     /// <summary>Creates a monitor.</summary>
-    /// <param name="capacity">Differences kept (about 2 to 4 s of frames); at least <paramref name="minimumSamples"/>. Default 40.</param>
+    /// <param name="capacity">Differences used, the newest (about 2 to 4 s of frames); at least <paramref name="minimumSamples"/>. Default 40.</param>
     /// <param name="minimumSamples">Differences needed before rating; positive. Default 12.</param>
     /// <param name="maxGap">Consecutive usable frames further apart than this, in seconds, are not compared. Default 1.5.</param>
     /// <exception cref="ArgumentOutOfRangeException">When <paramref name="minimumSamples"/> is not positive or <paramref name="capacity"/> is smaller than it.</exception>
@@ -159,7 +159,7 @@ public sealed class SeeingMonitor
         MaxGap = maxGap;
     }
 
-    /// <summary>Differences kept (about 2 to 4 s of frames).</summary>
+    /// <summary>Differences used, the newest (about 2 to 4 s of frames).</summary>
     public int Capacity { get; set; }
 
     /// <summary>Differences needed before rating.</summary>

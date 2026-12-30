@@ -230,6 +230,7 @@ public class FinishRuleTests
     [InlineData(10, 0.04, 6, 0.8, 0, 0)]
     [InlineData(30, 0.1, 8, 2.4, 0, 0)]
     [InlineData(30, 0.2, 1, 2, 1, 0)]
+    [InlineData(30, 0.08, 6, 4, 1.5, 0)] // longer than the frames that are searched for a turn
     public void TurnsNobodyToldOfAreNotSeeing(double fps, double size, int count, double every, double lasts, double memory)
     {
         const double wobble = 0.006;
@@ -244,6 +245,27 @@ public class FinishRuleTests
             Assert.InRange(steps[^1].Uncertainty!.Value, 0.5 * wobble, 1.8 * wobble);
             Assert.Equal(CollimationVerdict.Collimated, steps[^1].Verdict);
             Assert.True(steps.FindIndex(s => s.Verdict == CollimationVerdict.Collimated) >= fps * (end + 3));
+        }
+    }
+
+    /// <summary>A screw that is turned too far and back, again and again, does not count as seeing either.</summary>
+    /// <param name="fps">Frames a second.</param>
+    /// <param name="memory">How much neighboring frames share.</param>
+    [Theory]
+    [InlineData(2.5, 0)]
+    [InlineData(2.5, 0.6)]
+    [InlineData(10, 0)]
+    [InlineData(10, 0.6)]
+    public void TurningBackIsNotSeeing(double fps, double memory)
+    {
+        const double wobble = 0.006;
+        Func<int, double> error = frame => frame / fps is >= 20 and < 40 && (int)((frame / fps - 20) / 2) % 2 == 0 ? 0.08 : 0;
+        for (ulong seed = 1; seed <= 8; seed++)
+        {
+            List<Step> steps = Follow(Measured(error, wobble, (int)(60 * fps), memory, seed), fps);
+            Assert.All(steps, s => Assert.NotEqual(CollimationVerdict.SeeingTooPoor, s.Verdict));
+            Assert.All(steps, s => Assert.NotEqual(SeeingRating.Poor, s.Rating));
+            Assert.Equal(CollimationVerdict.Collimated, steps[^1].Verdict);
         }
     }
 

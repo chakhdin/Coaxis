@@ -223,16 +223,17 @@ public class SctReplayTests
     /// a second. Both end with "collimated".
     /// </summary>
     /// <param name="lasts">Seconds that a turn takes.</param>
+    /// <param name="side">The side of focus.</param>
     [Theory]
-    [InlineData(0)]
-    [InlineData(1.5)]
-    public Task TurnsAreNotPoorSeeingInAReplay(double lasts) => Run(async f =>
+    [InlineData(0, FocusSide.Outside)]
+    [InlineData(1.5, FocusSide.Inside)]
+    public Task TurnsAreNotPoorSeeingInAReplay(double lasts, FocusSide side) => Run(async f =>
     {
         const double Rest = 15, Every = 2.4; // seconds
         const int Tail = 50; // frames after the verdict: with 2.5 frames a second instead of 10, the replay takes up to 4 seconds longer
         // Where the shadow is before, between and after the turns, pixels of a ring with a radius of 60.
         Point2[] stops = { new(16, 0), new(10, 7), new(3, 1), new(8, -6), new(0, -7), new(-6, 0), new(0, 0) };
-        f.Side = FocusSide.Outside;
+        f.Side = side;
         ScopeSession s = await f.StartAsync();
         var seen = new List<string>();
         s.PropertyChanged += (_, e) =>
