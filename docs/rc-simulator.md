@@ -18,6 +18,7 @@ The code is `RcTelescope` (the optics), `FieldRenderer` (the picture) and `Synth
 - **Astigmatism** at a place `q` is `D (q² - 2 c q) + K`, with vectors multiplied as complex numbers. `D` is the design's own astigmatism, `c` the point of balance, and `K` the same astigmatism over the whole field, as from a pinched mirror. It stretches the ring along its axis outside focus, and across it inside focus.
 - **Offset secondary**: a secondary that sits off the axis moves the shadow in proportion to the distance from focus, to opposite sides inside and outside. That is not coma.
 - **Screws**: each screw adds its own tilt to its mirror, in proportion to the turn. The effect of every screw can be set. By default the three screws of a mirror are 120 degrees apart and tilt it by 16 pixels per turn; those of the primary follow the other way round, because they are seen from behind.
+- **Shadow growth**: spherical aberration, as from a wrong distance between the mirrors, makes the shadow larger on one side of focus and smaller on the other. It is zero unless a test sets it.
 - **Star shift**: when the user has said that the focuser moves with the primary screws, a turn of one also moves all stars, in the direction of the coma it causes and five times as far. The number is chosen to be seen, not measured on a telescope.
 - **Seeing** moves each star, its shadow and its astigmatism at random, each star by itself. **Noise** is added to every pixel. The seed of both can be set: the same seed gives the same pictures.
 - Focus, zoom, exposure and the mount work as for the simulated SCT.
@@ -31,6 +32,6 @@ It follows that removing coma with the primary and then balancing the astigmatis
 - That coma and the point of balance move in the same direction for both mirrors is taken from [B]. The direction on a real telescope depends on the camera, and the app must not rely on it.
 - Coma moves only the shadow. A real one also deforms the ring a little and makes one side brighter.
 - The effect of a tilt is linear, and its small effect on the astigmatism in the centre of the field is left out.
-- Left out altogether: field curvature, sensor tilt, spherical aberration and mirror spacing, a reducer or flattener, vignetting, diffraction, the spider, and the movement of the baffle's shadow over the field.
+- Left out altogether: field curvature, sensor tilt, spherical aberration apart from the size of the shadow, locking screws (when the app asks for them, Done changes nothing), a reducer or flattener, vignetting, diffraction, the spider, and the movement of the baffle's shadow over the field.
 - Turning a screw does not move the star, except where the focuser moves with the primary screws. A real star moves with every turn of either mirror.
 - The field stars are up to 0.75 half-diagonals from the centre. Those above and below it are at 0.4, because the frame ends there. They are fainter than the centre star, so that the analysis of a single star finds that one.

@@ -532,7 +532,7 @@ public sealed class SyntheticFrameSource : IFrameSource
             stars.Add(new FieldRenderer.Star(
                 middle + place * zoom + Seeing(1),
                 scene.OuterRadius * scene.Defocus * zoom,
-                scene.InnerRadius / scene.OuterRadius,
+                scene.InnerRadius / scene.OuterRadius * (scene.Defocus < 0 ? 1 - rc.ShadowGrowth : 1 + rc.ShadowGrowth),
                 shadowOffset + Seeing(ShapeSeeing),
                 rc.AstigmatismAt(place / halfDiagonal) * zoom + Seeing(ShapeSeeing),
                 brightness * star.Brightness,

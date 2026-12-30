@@ -71,13 +71,26 @@ public class SecondaryOffsetTests
         Assert.Equal(0.05, new SecondaryOffset(default, 0.03).UncertaintyOfComa(0.04), 12);
     }
 
+    /// <summary>A shadow whose size differs clearly between the sides puts the distance between the mirrors in doubt; the size alone does not.</summary>
+    /// <param name="inside">The shadow's share of the ring inside focus; 0 when it is not known.</param>
+    /// <param name="outside">The same outside focus.</param>
+    /// <param name="doubtful">Whether the distance is in doubt.</param>
+    [Theory]
+    [InlineData(0.45, 0.45, false)]
+    [InlineData(0.43, 0.47, false)]
+    [InlineData(0.40, 0.50, true)]
+    [InlineData(0.50, 0.40, true)]
+    [InlineData(0, 0.45, false)]
+    public void AWrongDistanceBetweenTheMirrorsIsNoticed(double inside, double outside, bool doubtful) =>
+        Assert.Equal(doubtful, SecondaryOffset.Between(new(default, 60, 0.01, inside), new(default, 60, 0.01, outside)).IsSpacingDoubtful);
+
     /// <summary>The result is saved with the screw calibration and turns with the picture; a screw calibration without it is written as before.</summary>
     [Fact]
     public void ItIsKeptWithTheScrewCalibration()
     {
         var vectors = new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(1, 2), [ScrewID.B] = new(-2, 0), [ScrewID.C] = new(1, -2) };
         var plain = new ScrewCalibration(AnalysisMode.Coarse, vectors, DateTimeOffset.UnixEpoch, Mirror.Primary, FocusSide.Inside);
-        ScrewCalibration full = plain with { SecondaryOffset = new SecondaryOffset(new Point2(0.1, 0.2), 0.01), StarShifts = vectors };
+        ScrewCalibration full = plain with { SecondaryOffset = new SecondaryOffset(new Point2(0.1, 0.2), 0.01) { ShadowGrowth = 0.2 }, StarShifts = vectors };
         Assert.NotEqual(plain, full);
         string json = JsonSerializer.Serialize(full, AnalysisResultJson.Options);
         Assert.Equal(full, JsonSerializer.Deserialize<ScrewCalibration>(json, AnalysisResultJson.Options));

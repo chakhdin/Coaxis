@@ -174,7 +174,7 @@ public class ProfileTests
     public void Load_KeepsTelescopeTypesAndCalibrationsPerMirror()
     {
         var store = MakeStore();
-        var rc = new Telescope(TelescopeType.Rc, Answer.Yes, Answer.No);
+        var rc = new Telescope(TelescopeType.Rc, Answer.Yes, Answer.No, Answer.Yes);
         store.Create("RC10", telescope: rc);
         var onPrimary = Calibration with { Mirror = Mirror.Primary, Responses = new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(3, 0) } };
         store.Active = store.Active with { Calibrations = new[] { Calibration, onPrimary, onPrimary with { Mode = AnalysisMode.Fine } } };
@@ -195,7 +195,7 @@ public class ProfileTests
     {
         var profile = new SetupProfile("RC10", new[] { Calibration with { Mirror = Mirror.Primary } }, telescope: new Telescope(TelescopeType.Rc, Answer.No));
         string json = JsonSerializer.Serialize(profile, SwiftJson.Options);
-        Assert.Contains("\"telescope\":{\"type\":\"rc\",\"focuserMovesWithPrimary\":\"no\",\"hasReducerOrFlattener\":\"unknown\"}", json);
+        Assert.Contains("\"telescope\":{\"type\":\"rc\",\"focuserMovesWithPrimary\":\"no\",\"hasReducerOrFlattener\":\"unknown\",\"primaryHasLocks\":\"unknown\"}", json);
         Assert.Contains("\"mirror\":\"primary\"", json);
     }
 

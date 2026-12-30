@@ -80,7 +80,7 @@
     <value>Under Telescope in Settings you can change the type later. If the telescope has screw calibrations, the app asks first, because those that do not fit the other type are deleted. A profile made before there was a choice is an SCT.</value>
   </data>
   <data name="HelpTelescopeProfilesRc" xml:space="preserve">
-    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. An RC has two steps: the **primary step** removes the coma of the star in the center with the primary screws, and the **secondary step** balances the astigmatism of the stars around it with the secondary screws. The star in the center alone does not prove that the telescope is collimated. With an RC profile, **Simulated Star** shows an RC: turn it on in Settings to try this indoors.</value>
+    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, whether the primary has locking screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. An RC has two steps: the **primary step** removes the coma of the star in the center with the primary screws, and the **secondary step** balances the astigmatism of the stars around it with the secondary screws. The star in the center alone does not prove that the telescope is collimated. With an RC profile, **Simulated Star** shows an RC: turn it on in Settings to try this indoors.</value>
   </data>
   <data name="HelpTelescopeProfiles3" xml:space="preserve">
     <value>To go back to a telescope, choose it in **Profile**. Everything you set up for it comes back.</value>
@@ -92,7 +92,7 @@
     <value>History</value>
   </data>
   <data name="HelpHistory1" xml:space="preserve">
-    <value>Each time you collimate, the app records how far off the telescope was when you started (its first reading) and the reading when it reached **Collimated**, each with its uncertainty and a picture of the star.</value>
+    <value>Each time you collimate, the app records how far off the telescope was when you started (its first reading) and the reading when it reached **Collimated**, each with its uncertainty and a picture of the star. For an RC, both readings are the coma of the star in the center.</value>
   </data>
   <data name="HelpHistory2" xml:space="preserve">
     <value>Open it in Settings › Telescope › **History**. The chart shows the error on arrival from one session to the next, so you can see how fast the telescope drifts. Compare sessions with similar seeing: poor seeing makes a scope look worse than it is.</value>
@@ -359,8 +359,9 @@
   <data name="GuidanceHintPickScrewPrimary" xml:space="preserve">
     <value>Pick any primary screw as A. B and C follow clockwise as you look at the back of the scope.</value>
   </data>
-  <data name="GuidanceCollimatedRc" xml:space="preserve">
-    <value>The star in the center looks right. That alone does not prove that an RC is collimated: go on to the secondary step, which uses the stars away from the center.</value>
+  <data name="GuidancePrimaryDone" xml:space="preserve">
+    <value>Round {0}: the star in the center looks right. That alone does not prove that an RC is collimated: go on to the secondary step, which uses the stars away from the center.</value>
+    <comment>{0} is the number of the round, from 1.</comment>
   </data>
   <data name="GuidanceCautionReducer" xml:space="preserve">
     <value>A reducer or flattener is fitted, so the results are less certain.</value>
@@ -1249,12 +1250,13 @@
     <comment>The astigmatism of the stars around the center is balanced.</comment>
   </data>
   <data name="GuidanceBalanced" xml:space="preserve">
-    <value>The secondary step is done. Turning the secondary can bring back coma, so go back to the primary step and check the star in the center.</value>
+    <value>Round {0}: the secondary step is done. Turning the secondary can bring back coma, so go back to the primary step and check the star in the center. Round {1} begins there; two or three rounds are usual.</value>
+    <comment>{0} is the number of this round, {1} that of the next.</comment>
   </data>
   <data name="GuidanceSeeingTooPoorField" xml:space="preserve">
     <value>What is left is hidden by the wobble of the air. Wait for steadier air; the app keeps measuring.</value>
   </data>
-  <data name="GuidanceCollimatedRcNoField" xml:space="preserve">
+  <data name="GuidancePrimaryDoneNoField" xml:space="preserve">
     <value>The star in the center looks right. That alone does not prove that an RC is collimated: the stars away from the center must be checked too. For that, use Coarse mode and a camera that gives pictures of the whole sensor.</value>
   </data>
   <data name="GuidanceHintField" xml:space="preserve">
@@ -1304,6 +1306,68 @@
     <value>When the primary step is done, tap **Secondary Step**. The app then measures the field stars and guides the secondary screws, which need a screw calibration of their own. **Off balance** says how far the astigmatism is from being even around the center. The lines need not vanish: they must balance on opposite sides. Astigmatism that is the same over the whole field does not count, because the secondary screws cannot remove it.</value>
   </data>
   <data name="HelpTelescopeProfilesRcSecondary2" xml:space="preserve">
-    <value>A measurement takes at least two pictures. Turn a screw only when the app says that the measurement is ready, one screw at a time, and tap **Done** after each turn: only pictures taken after that count. Turning the secondary can bring back coma, so tap **Primary Step** afterwards and check the star in the center again.</value>
+    <value>A measurement takes at least two pictures. Turn a screw only when the app says that the measurement is ready, one screw at a time, and tap **Done** after each turn: only pictures taken after that count.</value>
+  </data>
+  <data name="GuidanceCollimatedRc" xml:space="preserve">
+    <value>Both steps passed in round {0}: the coma in the center and the imbalance of the field stars are too small to matter. You're done.</value>
+    <comment>{0} is the number of the round, from 1.</comment>
+  </data>
+  <data name="GuidanceTitlePrimaryDone" xml:space="preserve">
+    <value>The primary step is done</value>
+  </data>
+  <data name="GuidanceTitleLoosenLocks" xml:space="preserve">
+    <value>Loosen the locking screws</value>
+    <comment>Also shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="GuidanceTitleTightenLocks" xml:space="preserve">
+    <value>Tighten the locking screws</value>
+    <comment>Also shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="GuidanceTitleStalled" xml:space="preserve">
+    <value>No further progress</value>
+    <comment>Also shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="GuidanceHintLoosenLocks" xml:space="preserve">
+    <value>Loosen the locking screws of the primary just enough for the adjusting screws to turn, then tap Done. The app then measures again.</value>
+  </data>
+  <data name="GuidanceHintLockingMoved" xml:space="preserve">
+    <value>Locking has moved the mirror, so there is coma again. Loosen the locking screws of the primary, then tap Done and adjust again.</value>
+  </data>
+  <data name="GuidanceHintTightenLocks" xml:space="preserve">
+    <value>The coma is gone. Tighten the locking screws of the primary a little at a time, in turn, so that the mirror moves as little as possible. Then tap Done. The app measures again, and only that measurement counts.</value>
+  </data>
+  <data name="GuidanceHintStalledRounds" xml:space="preserve">
+    <value>Round {0} begins no better than the rounds before, so more turns will not help. Likely causes: a loose mirror or screw, a tube or focuser that bends, screws that spring back, or unsteady air. Find the cause first. Keep Going continues all the same.</value>
+    <comment>{0} is the number of the round.</comment>
+  </data>
+  <data name="GuidanceHintStalledLocking" xml:space="preserve">
+    <value>Each time you lock the primary, about as much coma comes back. Likely causes: locking screws tightened unevenly or too much, a loose adjusting screw, or a mirror cell with play. Find the cause first. Keep Going continues all the same.</value>
+  </data>
+  <data name="GuidanceCautionLocksUnknown" xml:space="preserve">
+    <value>If the primary has locking screws, say so under Telescope in Settings. The app then says when to loosen and tighten them.</value>
+  </data>
+  <data name="GuidanceFaultEverywhere" xml:space="preserve">
+    <value>All stars are stretched the same way, by {0} of their radius. The collimation screws cannot remove that. Likely causes: a pinched mirror, or a telescope that shakes or does not track well.</value>
+    <comment>{0} is a percentage.</comment>
+  </data>
+  <data name="GuidanceFaultSpacing" xml:space="preserve">
+    <value>The shadow is not the same size on both sides of focus. The distance between the mirrors may be wrong. The app cannot set that right, so ask the maker of the telescope.</value>
+  </data>
+  <data name="StatusNoComa" xml:space="preserve">
+    <value>No coma</value>
+    <comment>The coma is too small to measure.</comment>
+  </data>
+  <data name="LargePrimaryDone" xml:space="preserve">
+    <value>Primary step done</value>
+    <comment>Shown very large: words of at most 13 letters, on at most 3 lines.</comment>
+  </data>
+  <data name="HelpTelescopeProfilesRcRounds" xml:space="preserve">
+    <value>The primary step and then the secondary step make one **round**. Turning the secondary brings back some coma, so the app then asks for another round: tap **Primary Step** and check the star in the center again. It says **Collimated** only when both steps pass in the same round without a turn of the secondary in between. Expect two or three rounds, and a short last one that only confirms the result.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRcLocks" xml:space="preserve">
+    <value>If the primary has locking screws, answer **Yes** to that question. The app then says when to loosen them, and when the coma is gone, when to tighten them. Tap **Done** each time. Tightening can move the mirror, so the app measures again, and only that measurement counts. If there is coma again, it asks you to loosen, adjust and tighten once more.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRcFaults" xml:space="preserve">
+    <value>When rounds or locking no longer bring the telescope closer, the app says **No further progress** and names likely causes. It also reports what no collimation screw can remove: the same astigmatism over the whole field, for example from a pinched mirror, and a shadow whose size differs between the two sides of focus, which can come from a wrong distance between the mirrors. That is only a warning: the app never guides a change of that distance.</value>
   </data>
 </root>

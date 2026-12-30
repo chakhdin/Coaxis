@@ -59,7 +59,7 @@ public sealed partial class ScopeSession
         UpdateActiveProfile(p => p with { Telescope = telescope });
         if (telescope.Type != before.Type)
         {
-            SetSecondaryStep(false);
+            EndRounds();
             calibrator = null; // it was for the other telescope's screws
             foreach (var (key, calibration) in calibrations.ToArray())
                 if (!telescope.CanUse(calibration)) calibrations.Remove(key);
@@ -69,6 +69,7 @@ public sealed partial class ScopeSession
         }
         MatchSimulatedStar();
         OnPropertyChanged(nameof(Telescope));
+        RefreshGuidance(); // for the answer about the locking screws
     }
 
     /// <summary>Deletes a profile and its history. Deleting the last one is refused in <see cref="StatusMessage"/>.</summary>
@@ -154,7 +155,7 @@ public sealed partial class ScopeSession
     private void LoadActiveProfile()
     {
         logger.StartSession(profileStore.ActiveID); // a new telescope: a new history entry
-        SetSecondaryStep(false);
+        EndRounds();
         calibrator = null;
         calibrationMonitor.DoubtAll(); // the camera goes from one telescope to another
         LoadCalibrations();

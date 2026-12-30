@@ -30,6 +30,7 @@ public sealed partial class TelescopeView : UserControl
         {
             Kind.SelectedIndex = (int)telescope.Type;
             FocuserMoves.SelectedIndex = (int)telescope.FocuserMovesWithPrimary;
+            Locks.SelectedIndex = (int)telescope.PrimaryHasLocks;
             Reducer.SelectedIndex = (int)telescope.HasReducerOrFlattener;
             Questions.Visibility = Show.If(telescope.Type == TelescopeType.Rc);
         }
@@ -41,7 +42,7 @@ public sealed partial class TelescopeView : UserControl
     /// <param name="e">Unused.</param>
     private void OnChoice(object sender, SelectionChangedEventArgs e)
     {
-        if (isUpdating || Kind.SelectedIndex < 0 || FocuserMoves.SelectedIndex < 0 || Reducer.SelectedIndex < 0) return;
-        Changed?.Invoke(new Telescope((TelescopeType)Kind.SelectedIndex, (Answer)FocuserMoves.SelectedIndex, (Answer)Reducer.SelectedIndex));
+        if (isUpdating || Kind.SelectedIndex < 0 || FocuserMoves.SelectedIndex < 0 || Locks.SelectedIndex < 0 || Reducer.SelectedIndex < 0) return;
+        Changed?.Invoke(new Telescope((TelescopeType)Kind.SelectedIndex, (Answer)FocuserMoves.SelectedIndex, (Answer)Reducer.SelectedIndex, (Answer)Locks.SelectedIndex));
     }
 }

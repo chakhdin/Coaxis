@@ -100,7 +100,7 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (mode == AnalysisMode) return;
-        SetSecondaryStep(false);
+        EndRounds();
         AnalysisMode = mode;
         calibrator = null; // calibrations are per mode
         calibrationMonitor.Restart();
@@ -123,6 +123,12 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (!CanCalibrateScrews || FocusSide is not { } side) return;
+        if (NeedsLooseLocks)
+        {
+            LoosenToCalibrate();
+            return;
+        }
+        if (IsSecondaryStep) rounds.SecondaryTurned(); // the turns to come may not cancel out
         calibrator = new ScrewCalibrator(GuidedMode, Mirror, side);
         AwaitsTurn = false;
         starShifts.Clear();
@@ -136,13 +142,18 @@ public sealed partial class ScopeSession
     }
 
     /// <summary>
-    /// The user finished turning the screw that the wizard asked for, or in the secondary step the one that it was told to turn; ignored at any other
-    /// time and while guidance is paused.
+    /// The user finished turning the screw that the wizard asked for, or in the secondary step the one that it was told to turn, or
+    /// did what was asked with the locking screws; ignored at any other time and while guidance is paused.
     /// </summary>
     public void ConfirmScrewTurned()
     {
         services.Ui.VerifyAccess();
         if (Guidance.IsPaused) return;
+        if (Guidance.Locks is not null)
+        {
+            ConfirmLocks();
+            return;
+        }
         if (calibrator is null) ConfirmSecondaryTurn();
         if (calibrator is not { Phase: { Kind: CalibrationPhaseKind.AwaitingTurn, Screw: { } screw } } wizard) return;
         (source as SyntheticFrameSource)?.TurnScrew(screw, wizard.Step, Mirror);
@@ -171,6 +182,8 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         calibrator = null;
+        if (IsLooseningToCalibrate) rounds.CancelLocks();
+        IsLooseningToCalibrate = false;
         if (IsSecondaryStep) SecondaryTurned(); // perhaps, without saying so
         else RefreshGuidance();
     }
@@ -212,7 +225,9 @@ public sealed partial class ScopeSession
         ResetEstimate(); // the pattern just changed
         ForgetField();
         AwaitsTurn = false;
-        if (IsSecondaryStep) RefreshGuidance(); // the frames that go on do not renew it
+        if (!IsSecondaryStep) return;
+        rounds.SecondaryTurned();
+        RefreshGuidance(); // the frames that go on do not renew it
     }
 
     /// <summary>Turns the collimated sound on or off.</summary>
@@ -302,9 +317,10 @@ public sealed partial class ScopeSession
         if (calibrator is null)
         {
             CompareSides(measured);
-            if (detector.Update(IsComaUnknown ? null : Estimate, Uncertainty, Elapsed, measured)) services.Feedback.Collimated(SoundCues);
+            if (detector.Update(IsComaUnknown ? null : Estimate, Uncertainty, Elapsed, measured)) AnnounceVerdict();
             calibrationMonitor.Observe(Estimate, measured, IsComaUnknown ? null : ActiveScrewCalibration, detector.IsCollimated,
                 services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0, Uncertainty);
+            FollowLocks();
         }
         LogHistory();
         RefreshGuidance();
@@ -354,7 +370,7 @@ public sealed partial class ScopeSession
             };
             return;
         }
-        g = g with { IsCollimated = detector.IsCollimated, IsSeeingTooPoor = detector.Verdict == CollimationVerdict.SeeingTooPoor };
+        g = g with { IsCollimated = IsCollimated, IsStepDone = IsStepDone, Locks = UsesLocks ? rounds.Locks : null, IsSeeingTooPoor = detector.Verdict == CollimationVerdict.SeeingTooPoor };
         if (g.IsPaused)
         {
             Guidance = g;
@@ -363,8 +379,9 @@ public sealed partial class ScopeSession
         bool hasVerdict = detector.Verdict != CollimationVerdict.None;
         if (!hasVerdict && calibration is not null) g = g with { CalibrationDoubt = DoubtAbout(calibration) };
         if (IsComaUnknown && calibration is not null && g.CalibrationDoubt is null) g = g with { Comparison = ComparisonStep() };
-        // An error that cannot be told from none gives no direction to turn in.
-        if (!hasVerdict && !IsErrorHidden && g.Comparison is null && g.FocusNeed == FocusNeed.None && g.CalibrationDoubt is null && calibration is not null
+        if (!hasVerdict && calibration is not null && g.CalibrationDoubt is null) g = g with { Stall = rounds.Stall };
+        // An error that cannot be told from none gives no direction to turn in. Locked screws cannot be turned.
+        if (!hasVerdict && g.Stall is null && !NeedsLooseLocks && !IsErrorHidden && g.Comparison is null && g.FocusNeed == FocusNeed.None && g.CalibrationDoubt is null && calibration is not null
             && IsMeasured && Estimate is { } e)
         {
             IReadOnlyList<ScrewInstruction> turns = Uncertainty is null

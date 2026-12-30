@@ -53,6 +53,18 @@ public enum LargeDisplayKind
 
     /// <summary>The star must be recentered before the next turn, which would move it out of the picture.</summary>
     Recenter,
+
+    /// <summary>A step of an RC is done, and the other one comes next.</summary>
+    StepDone,
+
+    /// <summary>The locking screws must be loosened before the next turn.</summary>
+    LoosenLocks,
+
+    /// <summary>The locking screws must be tightened before the measurement that counts.</summary>
+    TightenLocks,
+
+    /// <summary>The rounds of an RC, or the locking of its primary, no longer bring it closer.</summary>
+    Stalled,
 }
 
 /// <summary>Where the guidance is. A message of another step replaces the one shown at once.</summary>
@@ -115,6 +127,7 @@ internal sealed class SteadyDisplay
     public LargeMessage Update(LargeMessage next, IReadOnlyList<ScrewInstruction> turns, double now)
     {
         if (next.Step.Phase is not null || next.Step.WaitsForField || next.Kind is LargeDisplayKind.Collimated or LargeDisplayKind.SeeingTooPoor
+            or LargeDisplayKind.StepDone or LargeDisplayKind.LoosenLocks or LargeDisplayKind.TightenLocks or LargeDisplayKind.Stalled
             || (Shown is { Step: var before } && (before.Mode != next.Step.Mode || before.Mirror != next.Step.Mirror))) begun = null;
         if (next.Kind == LargeDisplayKind.Turn && next.Turn is null)
             next = next with { Turn = Rounded(turns.FirstOrDefault(t => t.Screw == begun?.Screw && t.Tighten == begun?.Tighten, turns[0])) };

@@ -191,4 +191,23 @@ public class FieldBalanceTests(ITestOutputHelper output)
         string json = System.Text.Json.JsonSerializer.Serialize(calibration, SwiftJson.Options);
         Assert.Equal(calibration, System.Text.Json.JsonSerializer.Deserialize<ScrewCalibration>(json, SwiftJson.Options));
     }
+
+    /// <summary>The same astigmatism over the whole field is reported when it is clearly more than what is of use, and not for a sound telescope that is out of balance.</summary>
+    /// <param name="x">The same astigmatism everywhere, pixels of the telescope.</param>
+    /// <param name="center">The point that the astigmatism is balanced around, half-diagonals.</param>
+    /// <param name="reported">Whether it is reported.</param>
+    [Theory]
+    [InlineData(0, 0, false)]
+    [InlineData(0, 0.3, false)]
+    [InlineData(2.4, 0, true)]
+    [InlineData(-2.4, 0.3, true)]
+    public void TheSameAstigmatismEverywhereIsReported(double x, double center, bool reported)
+    {
+        SyntheticFrameSource star = Star(Rc(new Point2(center, 0)) with { ConstantAstigmatism = new Point2(x, 0) });
+        var meter = new FieldBalanceMeter();
+        Assert.Null(meter.Everywhere);
+        for (int i = 0; i < 4; i++) Assert.True(meter.Add(Take(star)));
+        Assert.Equal(reported, meter.Everywhere is not null);
+        if (reported) Assert.InRange(meter.Everywhere!.Value, 0.03, 0.05); // 2.4 of 60 pixels
+    }
 }

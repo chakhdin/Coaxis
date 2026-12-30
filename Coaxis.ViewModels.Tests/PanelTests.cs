@@ -353,7 +353,9 @@ public class PanelTests
         await f.Feed(s, 15, new Point2(8, 0));
         Assert.Equal("Adjust the primary", vm.Title);
         await f.Feed(s, 60);
-        Assert.Equal(GuidancePanel.Collimated, vm.Panel);
+        Assert.Equal((GuidancePanel.StepDone, "The primary step is done"), (vm.Panel, vm.Title));
+        Assert.False(s.Guidance.IsCollimated);
+        Assert.False(vm.SwitchStepCommand.CanExecute(null)); // this camera gives no pictures of the field
         Assert.StartsWith("The star in the center looks right. That alone does not prove that an RC is collimated", vm.Hint);
     });
 
@@ -373,6 +375,7 @@ public class PanelTests
         }
         Assert.Null(vm.Caution);
         Assert.Equal("If a reducer or flattener is fitted, the results are less certain.", Caution(new Telescope(TelescopeType.Rc)));
+        Assert.Null(Caution(new Telescope(TelescopeType.Rc, HasReducerOrFlattener: Answer.No)));
         raised = 0;
         Assert.Equal("A reducer or flattener is fitted, so the results are less certain.",
             Caution(new Telescope(TelescopeType.Rc, HasReducerOrFlattener: Answer.Yes)));

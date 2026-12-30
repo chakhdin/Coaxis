@@ -843,13 +843,25 @@ public sealed record GuidanceState
         init => instructions = (value ?? throw new ArgumentNullException(nameof(value))).ToArray();
     }
 
-    /// <summary>The scope counts as collimated.</summary>
+    /// <summary>The scope counts as collimated. An RC does when both of its steps have passed in the same round.</summary>
     [JsonRequired]
     public bool IsCollimated { get; init; }
 
     /// <summary>The error is too small to measure, but the seeing is too poor to call that collimated (omitted from JSON when false).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsSeeingTooPoor { get; init; }
+
+    /// <summary>The primary or the secondary step of an RC has passed, but not yet both in the same round (omitted from JSON when false).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsStepDone { get; init; }
+
+    /// <summary>What to do with the locking screws of an RC's primary; there are no instructions meanwhile. Null when nothing (omitted from JSON).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LockStep? Locks { get; init; }
+
+    /// <summary>What no longer gets better on an RC, so that there are no instructions; null otherwise (omitted from JSON).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RcStall? Stall { get; init; }
 
     /// <summary>Guidance waits until the mount stands still; there are no instructions meanwhile (omitted from JSON when false).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -875,7 +887,8 @@ public sealed record GuidanceState
         && CalibrationStep.Equals(other.CalibrationStep) && MeasurementProgress.Equals(other.MeasurementProgress)
         && Instructions.SequenceEqual(other.Instructions) && IsCollimated == other.IsCollimated && CalibrationDoubt == other.CalibrationDoubt
         && IsSeeingTooPoor == other.IsSeeingTooPoor && IsPaused == other.IsPaused && FocusNeed == other.FocusNeed
-        && Comparison == other.Comparison && StarRoom == other.StarRoom;
+        && Comparison == other.Comparison && StarRoom == other.StarRoom
+        && IsStepDone == other.IsStepDone && Locks == other.Locks && Stall == other.Stall;
 
     /// <summary>Hash consistent with <see cref="Equals(GuidanceState?)"/>.</summary>
     /// <returns>The hash code.</returns>

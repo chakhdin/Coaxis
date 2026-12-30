@@ -87,7 +87,7 @@ public sealed partial class ScopeSession
         if (IsReplaying || !measured || !IsComaUnknown || FocusSide is not { } side || SizeNeed != FocusNeed.None
             || ActiveScrewCalibration is not { } calibration || DoubtAbout(calibration) is not null) return;
         if (firstSide?.Side == side || !IsSteadyEnough || Estimate is not { } e || Uncertainty is not { } uncertainty) return;
-        var reading = new SideReading(e.Vector, e.Radius, uncertainty);
+        var reading = new SideReading(e.Vector, e.Radius, uncertainty, LatestResult?.Coarse is { } c ? c.Inner.Radius / c.Outer.Radius : 0);
         if (firstSide is not { } first) firstSide = (side, reading);
         else
         {

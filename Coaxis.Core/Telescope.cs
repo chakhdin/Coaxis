@@ -48,7 +48,9 @@ public enum Answer
 /// <param name="Type">The kind of telescope.</param>
 /// <param name="FocuserMovesWithPrimary">RC only: whether the primary's screws also tilt the focuser.</param>
 /// <param name="HasReducerOrFlattener">RC only: whether a reducer or flattener is fitted.</param>
-public readonly record struct Telescope(TelescopeType Type, Answer FocuserMovesWithPrimary = Answer.Unknown, Answer HasReducerOrFlattener = Answer.Unknown)
+/// <param name="PrimaryHasLocks">RC only: whether the primary has locking screws besides the adjusting screws.</param>
+public readonly record struct Telescope(TelescopeType Type, Answer FocuserMovesWithPrimary = Answer.Unknown, Answer HasReducerOrFlattener = Answer.Unknown,
+    Answer PrimaryHasLocks = Answer.Unknown)
 {
     /// <summary>The mirror adjusted by the star in the centre of the field: the primary of an RC, the secondary of an SCT.</summary>
     [JsonIgnore]

@@ -69,6 +69,12 @@ public sealed partial class ScopeSession
         if (on == IsSecondaryStep || (on && !CanShowField)) return;
         if (on)
         {
+            passedComa = IsStepDone && Estimate is { } coma && Uncertainty is { } known ? (coma, known, Seeing?.Rating) : null;
+            rounds.BeginSecondary(IsStepDone);
+        }
+        else rounds.BeginNextRound();
+        if (on)
+        {
             showedFieldBefore = ShowsField;
             SetShowsField(true);
         }
@@ -98,6 +104,7 @@ public sealed partial class ScopeSession
     /// <summary>A screw of the secondary may have been turned: forgets every picture from before, also one that is being taken.</summary>
     private void SecondaryTurned()
     {
+        rounds.SecondaryTurned();
         AwaitsTurn = false;
         ForgetField();
         ResetEstimate();
@@ -116,7 +123,11 @@ public sealed partial class ScopeSession
             return;
         }
         bool wasReady = Guidance.Instructions.Count > 0;
-        if (!balance.Add(pattern)) detector.Reset(); // a screw was turned; the next pictures show how far
+        if (!balance.Add(pattern))
+        {
+            detector.Reset(); // a screw was turned; the next pictures show how far
+            rounds.SecondaryTurned();
+        }
         Estimate = CurrentEstimate();
         if (calibrator is { } wizard)
         {
@@ -126,9 +137,12 @@ public sealed partial class ScopeSession
         else
         {
             // As long as more pictures make it surer, there is no new verdict, and one that was given stands.
-            if (IsBalanceKnownTo(MeasurementUncertainty.FieldLimit / 2) && detector.Update(Estimate, JudgedUncertainty, Elapsed)) services.Feedback.Collimated(SoundCues);
+            if (IsBalanceKnownTo(MeasurementUncertainty.FieldLimit / 2) && detector.Update(Estimate, JudgedUncertainty, Elapsed)) AnnounceVerdict();
             calibrationMonitor.Observe(Estimate, true, ActiveScrewCalibration, detector.IsCollimated, services.Time.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0, Uncertainty);
+            if (IsMeasured && ActiveScrewCalibration is { } calibration && DoubtAbout(calibration) is null)
+                rounds.Arrived(detector.Verdict != CollimationVerdict.None || IsErrorHidden ? null : Estimate?.Error);
         }
+        LogHistory();
         RefreshGuidance();
         if (!wasReady && Guidance.Instructions.Count > 0) services.Feedback.Step(); // the measurement is ready
     }

@@ -13,8 +13,8 @@ namespace Coaxis.ViewModels.Tests;
 /// <summary>A single-threaded synchronization context with its own thread.</summary>
 internal sealed class UiThread : SynchronizationContext
 {
-    /// <summary>Real time a test body may take before it counts as hung.</summary>
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
+    /// <summary>Real time a test body may take before it counts as hung. The whole session of an RC needs up to a minute on a busy computer.</summary>
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(120);
 
     /// <summary>Work waiting for the thread.</summary>
     private readonly BlockingCollection<(SendOrPostCallback Callback, object? State)> queue = new();

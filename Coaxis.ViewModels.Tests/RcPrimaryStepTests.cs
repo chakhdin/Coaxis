@@ -88,7 +88,7 @@ public class RcPrimaryStepRoomTests
         {
             wasLimited |= user.Session.Guidance.StarRoom == StarRoom.Limited;
             if (user.Panel.Panel == GuidancePanel.Instructions) Assert.True(user.Session.LatestResult!.IsUsable, $"at {star.Scene.StarOffset}");
-            return user.Panel.Panel == GuidancePanel.Collimated;
+            return user.Panel.Panel == GuidancePanel.StepDone;
         });
         Assert.True(wasLimited);
         Assert.True(user.RoomMissed > 0, "the star never had to be recentered");
@@ -137,10 +137,10 @@ public class SideComparisonTests
         vm.OtherSideCommand.Execute(null);
         Assert.Equal(FocusSide.Inside, s.FocusSide);
         await f.Feed(s, 60, offset * -1);
-        Assert.Equal((GuidancePanel.Collimated, "Coma"), (vm.Panel, status.ReadingTitle));
+        Assert.Equal((GuidancePanel.StepDone, "Coma", "No coma"), (vm.Panel, status.ReadingTitle, status.ReadingState));
         s.SetFocusSide(FocusSide.Outside);
         await f.Feed(s, 60, offset);
-        Assert.Equal(GuidancePanel.Collimated, vm.Panel);
+        Assert.Equal(GuidancePanel.StepDone, vm.Panel);
 
         await s.FlushAsync();
         Point2 Kept() => Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations).SecondaryOffset!.Shift;
@@ -157,7 +157,7 @@ public class SideComparisonTests
         var coma = new Point2(6, 0);
         ScopeSession s = await Start(f, Saved);
         await f.Feed(s, 80);
-        Assert.False(s.Guidance.IsCollimated || s.IsWithinUncertainty);
+        Assert.False(s.Guidance.IsStepDone || s.IsWithinUncertainty);
         await SessionGuidanceTests.CompareSides(f, s, coma, coma * -1);
         await f.Feed(s, 10, coma * 2);
         Assert.NotEmpty(s.Guidance.Instructions);
@@ -241,6 +241,8 @@ public class SideComparisonTests
         Assert.Equal((GuidancePanel.Uncalibrated, null), (vm.Panel, vm.Caution));
         s.SetTelescope(new Telescope(TelescopeType.Rc, Answer.Yes, Answer.No));
         await f.Feed(s, 1);
+        Assert.Equal(Warning + "\nIf the primary has locking screws, say so under Telescope in Settings. The app then says when to loosen and tighten them.", vm.Caution);
+        s.SetTelescope(new Telescope(TelescopeType.Rc, Answer.Yes, Answer.No, Answer.No));
         Assert.Equal((GuidancePanel.Uncalibrated, Warning), (vm.Panel, vm.Caution));
         s.StartScrewCalibration();
         await f.Feed(s, 10);

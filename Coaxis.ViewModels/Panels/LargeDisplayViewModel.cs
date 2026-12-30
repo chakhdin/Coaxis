@@ -65,7 +65,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     /// <summary>"Tighten", "Loosen", or a few words that say why there is no turn.</summary>
     public string Headline => Kind == LargeDisplayKind.Paused && Session.Focuser.IsBusy ? Texts.Get("LargePausedFocuser")
         : Kind == LargeDisplayKind.Doubtful && Session.Guidance.CalibrationDoubt == CalibrationDoubt.Unexpected ? Texts.Get("LargeUnexpected")
-        : Session.IsSecondaryStep && Kind == LargeDisplayKind.Collimated ? Texts.Get("LargeBalanced")
+        : Session.IsSecondaryStep && Kind == LargeDisplayKind.StepDone ? Texts.Get("LargeBalanced")
         : Session.IsSecondaryStep && Kind == LargeDisplayKind.NotMeasured && message.Problem == AnalysisQuality.None ? Texts.Get("LargeFieldProblem") : HeadlineFor(message);
 
     /// <summary>"1/8 turn", or null without a turn.</summary>
@@ -133,6 +133,10 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         LargeDisplayKind.TooClose => GuidanceViewModel.FocusTitle(FocusNeed.TooClose),
         LargeDisplayKind.TooFar => GuidanceViewModel.FocusTitle(FocusNeed.TooFar),
         LargeDisplayKind.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        LargeDisplayKind.StepDone => Texts.Get("LargePrimaryDone"),
+        LargeDisplayKind.LoosenLocks => Texts.Get("GuidanceTitleLoosenLocks"),
+        LargeDisplayKind.TightenLocks => Texts.Get("GuidanceTitleTightenLocks"),
+        LargeDisplayKind.Stalled => Texts.Get("GuidanceTitleStalled"),
         LargeDisplayKind.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         LargeDisplayKind.Doubtful => Texts.Get("GuidanceTitleGotWorse"),
         LargeDisplayKind.Failed => Texts.Get("GuidanceTitleUncalibrated"),
@@ -176,7 +180,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         GuidancePanel panel = Guidance.Panel;
         isGuiding = panel switch
         {
-            GuidancePanel.Calibrating or GuidancePanel.Instructions => true,
+            GuidancePanel.Calibrating or GuidancePanel.Instructions or GuidancePanel.Locks => true,
             // Whether the camera has moved is asked before guidance starts, a wrong response during it.
             GuidancePanel.Doubtful => state.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected,
             // The question about the side of focus needs the panel's longer explanation, as does their comparison.
@@ -184,7 +188,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             // A picture or a star that is lost comes back.
             GuidancePanel.Camera or GuidancePanel.Star => isGuiding || state is { IsCalibrated: true, CalibrationDoubt: null, FocusNeed: FocusNeed.None },
             // Centering the star, or finding it collimated already or the seeing too poor, does not start guidance.
-            GuidancePanel.Paused or GuidancePanel.Collimated or GuidancePanel.SeeingTooPoor => isGuiding,
+            GuidancePanel.Paused or GuidancePanel.Collimated or GuidancePanel.SeeingTooPoor or GuidancePanel.StepDone or GuidancePanel.Stalled => isGuiding,
             _ => false,
         };
         var step = new LargeDisplayStep(state.Mode, state.Mirror, panel, state.CalibrationPhase, Session.LatestResult is not null,
@@ -204,6 +208,9 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             case GuidancePanel.Focus when Session.Guidance.FocusNeed == FocusNeed.TooFar: return new LargeMessage(step, LargeDisplayKind.TooFar);
             case GuidancePanel.Focus when Session.Guidance.FocusNeed == FocusNeed.TooClose: return new LargeMessage(step, LargeDisplayKind.TooClose);
             case GuidancePanel.Collimated: return new LargeMessage(step, LargeDisplayKind.Collimated);
+            case GuidancePanel.StepDone: return new LargeMessage(step, LargeDisplayKind.StepDone);
+            case GuidancePanel.Locks: return new LargeMessage(step, Session.Guidance.Locks == LockStep.Loosen ? LargeDisplayKind.LoosenLocks : LargeDisplayKind.TightenLocks);
+            case GuidancePanel.Stalled: return new LargeMessage(step, LargeDisplayKind.Stalled);
             case GuidancePanel.SeeingTooPoor: return new LargeMessage(step, LargeDisplayKind.SeeingTooPoor);
             case GuidancePanel.Doubtful: return new LargeMessage(step, LargeDisplayKind.Doubtful);
         }

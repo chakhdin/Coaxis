@@ -261,7 +261,7 @@ public class RcSecondaryStepTests
     });
 
     /// <summary>
-    /// The primary step that is done offers the secondary step, which calls its own result balanced, not collimated, and leads back.
+    /// The primary step that is done offers the secondary step. When that passes without a turn, the telescope is collimated.
     /// </summary>
     [Fact]
     public Task TheStepsLeadToEachOther() => SessionUser.Run(async f =>
@@ -292,14 +292,14 @@ public class RcSecondaryStepTests
         Assert.Equal("Collimation (Coarse)", settings.CollimationTitle);
         Assert.False(user.Panel.SwitchStepCommand.CanExecute(null)); // the star in the centre comes first
 
-        await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
-        Assert.Equal(("Collimated", "Secondary Step", "Coma"), (user.Panel.Title, user.Panel.SwitchStepLabel, status.ReadingTitle));
+        await user.Follow(() => user.Panel.Panel == GuidancePanel.StepDone);
+        Assert.Equal(("The primary step is done", "Secondary Step", "Coma"), (user.Panel.Title, user.Panel.SwitchStepLabel, status.ReadingTitle));
         Assert.EndsWith("go on to the secondary step, which uses the stars away from the center.", user.Panel.Hint);
         user.Panel.SwitchStepCommand.Execute(null);
         Assert.True(user.Session.IsSecondaryStep);
         await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
-        Assert.Equal(("The field stars are balanced", "Off balance", "Balanced"), (user.Panel.Title, status.ReadingTitle, status.ReadingState));
-        Assert.Contains("go back to the primary step", user.Panel.Hint);
+        Assert.Equal(("Collimated", "Off balance", "Collimated"), (user.Panel.Title, status.ReadingTitle, status.ReadingState));
+        Assert.StartsWith("Both steps passed in round 2", user.Panel.Hint); // going back from the secondary step began it
         Assert.Equal((0, "Primary Step"), (user.Turns, user.Panel.SwitchStepLabel));
         Assert.True(user.Panel.SwitchStepCommand.CanExecute(null));
         user.Session.Stop();

@@ -48,6 +48,15 @@ public enum GuidancePanel
 
     /// <summary>The two sides of focus are compared.</summary>
     Comparison,
+
+    /// <summary>The locking screws of an RC's primary must be loosened or tightened.</summary>
+    Locks,
+
+    /// <summary>A step of an RC is done, and the other one comes next.</summary>
+    StepDone,
+
+    /// <summary>The rounds of an RC, or the locking of its primary, no longer bring it closer.</summary>
+    Stalled,
 }
 
 /// <summary>One screw to turn.</summary>
@@ -111,23 +120,23 @@ public sealed class GuidanceViewModel : PanelViewModel
             nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AwaitsTurn))
     {
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
-        KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide);
+        KeepCommand = Command(Keep, () => Panel == GuidancePanel.Stalled || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide));
         InsideCommand = Command(() => session.SetFocusSide(FocusSide.Inside), () => AsksSide);
         OutsideCommand = Command(() => session.SetFocusSide(FocusSide.Outside), () => AsksSide);
         DefocusCommand = Command(() => session.Defocus(), () => session.CanDefocus
             && (Panel == GuidancePanel.Focus || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt == CalibrationDoubt.OtherSide)));
         OtherSideCommand = Command(session.GoToOtherSide, () => Panel == GuidancePanel.Comparison
             && Guidance.Comparison == SideComparison.GoToOtherSide && (!session.Focuser.IsConnected || session.CanDefocus));
-        DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating ? Phase!.Kind == CalibrationPhaseKind.AwaitingTurn
-            : Panel == GuidancePanel.Instructions && Session.AwaitsTurn && !CanApply);
+        DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Locks || (Panel == GuidancePanel.Calibrating ? Phase!.Kind == CalibrationPhaseKind.AwaitingTurn
+            : Panel == GuidancePanel.Instructions && Session.AwaitsTurn && !CanApply));
         RepeatCommand = Command(session.RepeatScrewTurn, () => Guidance.UnfeltScrew is not null);
         CalibrateMountCommand = Command(session.CalibrateMount, CanCalibrateMount);
         SkipMountCommand = Command(session.SkipMountCalibration, CanCalibrateMount);
-        CancelCommand = Command(session.CancelScrewCalibration, () => Phase is not null);
+        CancelCommand = Command(session.CancelScrewCalibration, () => Phase is not null || (Panel == GuidancePanel.Locks && session.IsLooseningToCalibrate));
         SwitchToFineCommand = Command(() => session.SetAnalysisMode(AnalysisMode.Fine),
             () => Panel == GuidancePanel.Collimated && Guidance.Mode == AnalysisMode.Coarse);
         SwitchStepCommand = Command(() => session.SetSecondaryStep(!session.IsSecondaryStep), () => session.IsSecondaryStep
-            ? Phase is null && !Guidance.IsPaused : Panel == GuidancePanel.Collimated && session.CanShowField);
+            ? Phase is null && !Guidance.IsPaused : Panel == GuidancePanel.StepDone && session.CanShowField);
         ApplyCommand = Add(new RelayCommand<ScrewStep>(
             step => { if (step is not null) session.SimulateScrewTurn(step.Instruction); }, step => step is not null && CanApply));
     }
@@ -135,7 +144,9 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Which panel is shown.</summary>
     public GuidancePanel Panel => Guidance.IsPaused ? GuidancePanel.Paused
         : Phase is not null ? GuidancePanel.Calibrating
+        : Guidance.Locks is not null ? GuidancePanel.Locks
         : Guidance.IsCollimated ? GuidancePanel.Collimated
+        : Guidance.IsStepDone ? GuidancePanel.StepDone
         : Guidance.IsSeeingTooPoor ? GuidancePanel.SeeingTooPoor
         : Session.LatestResult is null ? GuidancePanel.Camera
         : Guidance.FocusNeed is FocusNeed.TooClose or FocusNeed.TooFar ? GuidancePanel.Focus
@@ -146,6 +157,7 @@ public sealed class GuidanceViewModel : PanelViewModel
         : Session.OffersMountCalibration && (!Guidance.IsCalibrated || Guidance.CalibrationDoubt == CalibrationDoubt.MayHaveMoved) ? GuidancePanel.MountCalibration
         : Guidance.CalibrationDoubt is not null ? GuidancePanel.Doubtful
         : Guidance.Comparison is not null ? GuidancePanel.Comparison
+        : Guidance.Stall is not null ? GuidancePanel.Stalled
         : Guidance.IsCalibrated ? GuidancePanel.Instructions : GuidancePanel.Uncalibrated;
 
     /// <summary>The panel's title.</summary>
@@ -153,7 +165,10 @@ public sealed class GuidanceViewModel : PanelViewModel
     {
         GuidancePanel.Paused => Session.Focuser.IsBusy ? Texts.Get("GuidanceTitlePausedFocuser") : Texts.Get("GuidanceTitlePaused"),
         GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
-        GuidancePanel.Collimated => Session.IsSecondaryStep ? Texts.Get("GuidanceTitleBalanced") : Texts.Get("GuidanceTitleCollimated"),
+        GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        GuidancePanel.StepDone => Session.IsSecondaryStep ? Texts.Get("GuidanceTitleBalanced") : Texts.Get("GuidanceTitlePrimaryDone"),
+        GuidancePanel.Locks => Guidance.Locks == LockStep.Loosen ? Texts.Get("GuidanceTitleLoosenLocks") : Texts.Get("GuidanceTitleTightenLocks"),
+        GuidancePanel.Stalled => Texts.Get("GuidanceTitleStalled"),
         GuidancePanel.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         GuidancePanel.Focus => FocusTitle(Guidance.FocusNeed),
         GuidancePanel.Camera => Texts.Get("GuidanceTitleCamera"),
@@ -211,9 +226,12 @@ public sealed class GuidanceViewModel : PanelViewModel
             CalibrationPhaseKind.MeasuringResponse => FieldWait,
             _ => null,
         },
-        GuidancePanel.Collimated when Session.IsSecondaryStep => Texts.Get("GuidanceBalanced"),
-        GuidancePanel.Collimated when Session.Telescope.Type == TelescopeType.Rc =>
-            Session.CanShowField ? Texts.Get("GuidanceCollimatedRc") : Texts.Get("GuidanceCollimatedRcNoField"),
+        GuidancePanel.Collimated when Session.IsSecondaryStep => Texts.Format("GuidanceCollimatedRc", Session.Round),
+        GuidancePanel.StepDone when Session.IsSecondaryStep => Texts.Format("GuidanceBalanced", Session.Round, Session.Round + 1),
+        GuidancePanel.StepDone => Session.CanShowField ? Texts.Format("GuidancePrimaryDone", Session.Round) : Texts.Get("GuidancePrimaryDoneNoField"),
+        GuidancePanel.Locks => Guidance.Locks == LockStep.Tighten ? Texts.Get("GuidanceHintTightenLocks")
+            : Session.HasLockingMoved ? Texts.Get("GuidanceHintLockingMoved") : Texts.Get("GuidanceHintLoosenLocks"),
+        GuidancePanel.Stalled => Guidance.Stall == RcStall.Locking ? Texts.Get("GuidanceHintStalledLocking") : Texts.Format("GuidanceHintStalledRounds", Session.Round),
         GuidancePanel.Collimated => CollimatedHint(Guidance.Mode),
         GuidancePanel.SeeingTooPoor when Session.IsSecondaryStep => Texts.Get("GuidanceSeeingTooPoorField"),
         GuidancePanel.SeeingTooPoor => Guidance.Mode == AnalysisMode.Coarse
@@ -241,13 +259,32 @@ public sealed class GuidanceViewModel : PanelViewModel
             : Texts.Get("GuidanceHintArrowFine"),
     };
 
-    /// <summary>What to be careful about, or null: what never to touch on an RC, and why its results are less certain than usual.</summary>
-    public string? Caution => !WarnsOfOtherScrews ? ReducerCaution
-        : ReducerCaution is { } reducer ? Texts.Get("GuidanceCautionScrews") + "\n" + reducer : Texts.Get("GuidanceCautionScrews");
+    /// <summary>
+    /// What to be careful about, one line each, or null: what never to touch on an RC, the locking screws that the user has not said anything about, faults that the
+    /// screws cannot remove, and why the results are less certain than usual.
+    /// </summary>
+    public string? Caution
+    {
+        get
+        {
+            string[] lines = new[]
+            {
+                WarnsOfOtherScrews ? Texts.Get("GuidanceCautionScrews") : null,
+                Panel == GuidancePanel.Uncalibrated && Mirror == Mirror.Primary && Session.Telescope.PrimaryHasLocks == Answer.Unknown ? Texts.Get("GuidanceCautionLocksUnknown") : null,
+                ReportsFaults && Session.AstigmatismEverywhere is { } everywhere ? Texts.Format("GuidanceFaultEverywhere", Display.Percent(everywhere)) : null,
+                ReportsFaults && Session.IsSpacingDoubtful ? Texts.Get("GuidanceFaultSpacing") : null,
+                ReducerCaution,
+            }.OfType<string>().ToArray();
+            return lines.Length == 0 ? null : string.Join("\n", lines);
+        }
+    }
+
+    /// <summary>Whether to report the faults that the screws cannot remove: once turning them has done what it can.</summary>
+    private bool ReportsFaults => Panel is GuidancePanel.StepDone or GuidancePanel.Collimated or GuidancePanel.Stalled;
 
     /// <summary>Whether to say which screws never to touch: from before the first turn for as long as the app asks for turns.</summary>
     private bool WarnsOfOtherScrews => Session.Telescope.Type == TelescopeType.Rc && Panel is GuidancePanel.Uncalibrated or GuidancePanel.Calibrating
-        or GuidancePanel.Doubtful or GuidancePanel.Comparison or GuidancePanel.Instructions;
+        or GuidancePanel.Doubtful or GuidancePanel.Comparison or GuidancePanel.Instructions or GuidancePanel.Locks;
 
     /// <summary>Why the results are less certain than usual, or null: an RC has, or may have, a reducer or flattener.</summary>
     private string? ReducerCaution => Session.Telescope switch
@@ -302,7 +339,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     public string RepeatLabel => Texts.Format("GuidanceRepeat", Guidance.UnfeltScrew?.Label());
 
     /// <summary>The text of the button for <see cref="KeepCommand"/>.</summary>
-    public string KeepLabel => Guidance.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected ? Texts.Get("GuidanceKeepGoing") : Texts.Get("GuidanceNotMoved");
+    public string KeepLabel => Panel == GuidancePanel.Stalled || Guidance.CalibrationDoubt is CalibrationDoubt.GotWorse or CalibrationDoubt.Unexpected ? Texts.Get("GuidanceKeepGoing") : Texts.Get("GuidanceNotMoved");
 
     /// <summary>The text of the button for <see cref="OtherSideCommand"/>.</summary>
     public string OtherSideLabel => Session.MovesToOtherSide ? Texts.Get("GuidanceGoToOtherSide") : Texts.Get("GuidanceOnOtherSide");
@@ -322,7 +359,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Goes on without that.</summary>
     public IRelayCommand SkipMountCommand { get; }
 
-    /// <summary>Goes on with a calibration that may not fit.</summary>
+    /// <summary>Goes on with a calibration that may not fit, or although nothing gets better any more.</summary>
     public IRelayCommand KeepCommand { get; }
 
     /// <summary>The user says that the star is inside focus.</summary>
@@ -340,7 +377,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Goes on to the secondary step of an RC once the primary step is done, or back to the primary step.</summary>
     public IRelayCommand SwitchStepCommand { get; }
 
-    /// <summary>The user has turned the screw, in the wizard or in the secondary step: only pictures from now on count.</summary>
+    /// <summary>The user has turned the screw, in the wizard or in the secondary step, or the locking screws: only pictures from now on count.</summary>
     public IRelayCommand DoneCommand { get; }
 
     /// <summary>Ends the wizard.</summary>
@@ -404,6 +441,13 @@ public sealed class GuidanceViewModel : PanelViewModel
 
     /// <summary>The wizard's step, or null.</summary>
     private CalibrationPhase? Phase => Guidance.CalibrationPhase;
+
+    /// <summary>Does what <see cref="KeepCommand"/> says.</summary>
+    private void Keep()
+    {
+        if (Panel == GuidancePanel.Stalled) Session.KeepGoing();
+        else Session.KeepScrewCalibration();
+    }
 
     /// <summary>Whether the mount calibration can start: it is offered, and the mount stands still.</summary>
     /// <returns>True when it can.</returns>

@@ -58,9 +58,10 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>True when the error is too small to measure (shown in green).</summary>
     public bool IsWithinUncertainty => HasReading && Session.IsWithinUncertainty;
 
-    /// <summary>"Collimated" ("Balanced" in the secondary step), or "Almost there…" until it has held; null when the error can be measured or the seeing is too poor.</summary>
-    public string? ReadingState => !IsWithinUncertainty ? null : !Session.Guidance.IsCollimated ? Texts.Get("StatusAlmost")
-        : Session.IsSecondaryStep ? Texts.Get("StatusBalanced") : Texts.Get("StatusCollimated");
+    /// <summary>"Collimated", for a step of an RC that is done "No coma" or "Balanced", or "Almost there…" until it has held; null when the error can be measured or the seeing is too poor.</summary>
+    public string? ReadingState => !IsWithinUncertainty ? null : Session.Guidance.IsCollimated ? Texts.Get("StatusCollimated")
+        : !Session.Guidance.IsStepDone ? Texts.Get("StatusAlmost")
+        : Session.IsSecondaryStep ? Texts.Get("StatusBalanced") : Texts.Get("StatusNoComa");
 
     /// <summary>How far the measurements agree, 0 to 1.</summary>
     public double Steadiness => CurrentEstimate is { Confidence: var c } && double.IsFinite(c) ? Math.Clamp(c, 0, 1) : 0;

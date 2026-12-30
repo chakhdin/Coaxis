@@ -22,6 +22,11 @@
                 <ComboBoxItem Content="{local:ResourceText Key=TelescopeNo}" />
                 <ComboBoxItem Content="{local:ResourceText Key=TelescopeYes}" />
             </ComboBox>
+            <ComboBox x:Name="Locks" Header="{local:ResourceText Key=TelescopeLocks}" HorizontalAlignment="Stretch" SelectionChanged="OnChoice">
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeUnknown}" />
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeNo}" />
+                <ComboBoxItem Content="{local:ResourceText Key=TelescopeYes}" />
+            </ComboBox>
             <ComboBox x:Name="Reducer" Header="{local:ResourceText Key=TelescopeReducer}" HorizontalAlignment="Stretch" SelectionChanged="OnChoice">
                 <ComboBoxItem Content="{local:ResourceText Key=TelescopeUnknown}" />
                 <ComboBoxItem Content="{local:ResourceText Key=TelescopeNo}" />

@@ -114,14 +114,14 @@ internal sealed class SessionUser : IDisposable
         await user.Open(hasMount, hasFocuser);
         user.Session.CreateProfile("RC10", new Telescope(TelescopeType.Rc, rc.StarShift > 0 ? Answer.Yes : Answer.No, Answer.No));
         await WaitFor(() => user.Session.CameraCapabilities is not null, "the camera");
-        await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
+        await user.Follow(() => user.Panel.Panel == GuidancePanel.StepDone);
 
         var left = new Rest(star.Scene.Rc!.Coma.Length / (star.Scene.OuterRadius * Math.Abs(star.Scene.Defocus)), user.Session.Uncertainty!.Value);
         Assert.True(left.Coma < Math.Min(0.02, 1.5 * left.Uncertainty), $"left with {left} after {user.Turns} turns");
         Assert.Equal(rc.Secondary, star.Scene.Rc.Secondary);
         Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);
         GuidancePanel[] steps = user.Seen.Where(p => p is not (GuidancePanel.Paused or GuidancePanel.Focus or GuidancePanel.Camera)).Distinct().ToArray();
-        Assert.Equal(new[] { GuidancePanel.MountCalibration, GuidancePanel.Uncalibrated, GuidancePanel.Calibrating, GuidancePanel.Comparison, GuidancePanel.Instructions, GuidancePanel.Collimated }
+        Assert.Equal(new[] { GuidancePanel.MountCalibration, GuidancePanel.Uncalibrated, GuidancePanel.Calibrating, GuidancePanel.Comparison, GuidancePanel.Instructions, GuidancePanel.StepDone }
             .Where(p => hasMount || p != GuidancePanel.MountCalibration), steps);
         user.Session.Stop();
     });
@@ -141,7 +141,7 @@ internal sealed class SessionUser : IDisposable
         SyntheticFrameSource star = FieldStar(rc);
         using var user = new SessionUser(f, star);
         await user.OpenSecondaryStep(hasMount);
-        await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
+        await user.Follow(() => user.Panel.Panel == GuidancePanel.StepDone);
 
         double left = OffBalance(star), uncertainty = user.Session.Uncertainty!.Value;
         Assert.True(left < 0.015, $"left with {left} ± {uncertainty} after {user.Turns} turns"); // the limit of 0.9 %, and what a measurement can be off
@@ -152,8 +152,8 @@ internal sealed class SessionUser : IDisposable
         ScrewCalibration made = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
         Assert.Equal((Mirror.Secondary, AnalysisMode.Field), (made.Mirror, made.Mode));
         int turns = user.Turns, frames = user.Frames;
-        await user.Follow(() => user.Frames == frames + 100); // nothing more to do for 50 seconds
-        Assert.Equal(turns, user.Turns);
+        while (user.Frames < frames + 100) await user.Frame(); // the verdict holds for 50 seconds
+        Assert.Equal((turns, GuidancePanel.StepDone), (user.Turns, user.Panel.Panel));
         user.Session.Stop();
     });
 
@@ -184,18 +184,28 @@ internal sealed class SessionUser : IDisposable
     /// <returns>A task that completes in the secondary step.</returns>
     public async Task OpenSecondaryStep(bool hasMount = false)
     {
+        await OpenRc(new Telescope(TelescopeType.Rc, Answer.No, Answer.No, Answer.No), hasMount);
+        Session.SetFocusSide(FocusSide.Outside);
+        Session.SetSecondaryStep(true);
+        Assert.True(Session.IsSecondaryStep);
+    }
+
+    /// <summary>Opens the app with an RC and a camera that gives pictures of the field.</summary>
+    /// <param name="telescope">What the user says about a new RC; not used when the profile is one already.</param>
+    /// <param name="hasMount">Whether a mount is connected.</param>
+    /// <param name="hasFocuser">Whether a motor focuser is connected.</param>
+    /// <returns>A task that completes when the camera sends frames.</returns>
+    public async Task OpenRc(Telescope telescope, bool hasMount = false, bool hasFocuser = false)
+    {
         f.Camera.Field = settings =>
         {
             Task<LumaImage> picture = Task.Run(() => Star.RenderField(settings));
             fieldPicture = picture;
             return picture;
         };
-        await Open(hasMount);
-        if (Session.Telescope.Type != TelescopeType.Rc) Session.CreateProfile("RC10", new Telescope(TelescopeType.Rc, Answer.No, Answer.No));
+        await Open(hasMount, hasFocuser);
+        if (Session.Telescope.Type != TelescopeType.Rc) Session.CreateProfile("RC10", telescope);
         await WaitFor(() => Session.CameraCapabilities is not null, "the camera");
-        Session.SetFocusSide(FocusSide.Outside);
-        Session.SetSecondaryStep(true);
-        Assert.True(Session.IsSecondaryStep);
     }
 
     /// <summary>What is left at the end, as shares of the ring's radius.</summary>
@@ -222,6 +232,20 @@ internal sealed class SessionUser : IDisposable
 
     /// <summary>The turns made since the last screw calibration, for turning back.</summary>
     private readonly Stack<(ScrewID Screw, double Turns)> made = new();
+
+    /// <summary>
+    /// The small part of the sensor around the centre star that the live pictures show, as with a real camera; null when they show the whole
+    /// scene. Drawing the field stars only in the pictures of the field saves most of a long session's time.
+    /// </summary>
+    private SyntheticFrameSource? live;
+
+    /// <summary>Has the live pictures show only the centre star.</summary>
+    /// <returns>This user.</returns>
+    public SessionUser WithSmallLivePicture()
+    {
+        live = new SyntheticFrameSource(Star.Scene);
+        return this;
+    }
 
     /// <summary>The way the user turns the focuser by hand: 1 is out.</summary>
     private int travel = -1;
@@ -272,6 +296,18 @@ internal sealed class SessionUser : IDisposable
     /// <summary>Whether the user brings the star back only when the app asks, instead of whenever it is far from the middle.</summary>
     public bool IsPatient { get; init; }
 
+    /// <summary>What tightening the locking screws does to the primary: the change of its tilt, for the number of times that they were tightened before.</summary>
+    public Func<int, Point2>? Locking { get; init; }
+
+    /// <summary>How often the user has tightened the locking screws.</summary>
+    public int Locked { get; private set; }
+
+    /// <summary>Called when the user goes from one step of an RC to the other.</summary>
+    public Action? StepChanged { get; init; }
+
+    /// <summary>Whether the locking screws of the primary are tight.</summary>
+    private bool isLocked = true;
+
     /// <summary>The frames sent.</summary>
     public int Frames { get; private set; }
 
@@ -285,7 +321,7 @@ internal sealed class SessionUser : IDisposable
         {
             Star.MoveStar(delta);
             return Task.CompletedTask;
-        }, clock: f.MountClock);
+        }, live is null ? 0.25 : 0.06, clock: f.MountClock); // its calibration must keep the star in the picture
         f.Focuser = () => new SimulatedFocuser(Star, f.MountClock);
         Session = await f.CreateAsync();
         Session.SetObservingMode(ObservingMode.Night);
@@ -313,8 +349,14 @@ internal sealed class SessionUser : IDisposable
     {
         f.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
         await fieldPicture; // drawing one takes longer than a frame
-        await Star.ApplyAsync(f.Camera.Applied!);
-        await f.FeedOne(Session, Star.RenderFrame()!.Value.Frame.Image);
+        SyntheticFrameSource shown = live ?? Star;
+        if (live is not null)
+        {
+            SyntheticFrameSource.SceneSettings scene = Star.Scene;
+            live.SetScene(scene with { Width = 240, Height = 180, Rc = scene.Rc! with { FieldStars = Array.Empty<RcFieldStar>() } });
+        }
+        await shown.ApplyAsync(f.Camera.Applied!);
+        await f.FeedOne(Session, shown.RenderFrame()!.Value.Frame.Image);
         Frames++;
         if (rest > 0) rest--;
         if (Seen.Count == 0 || Seen[^1] != Panel.Panel) Seen.Add(Panel.Panel);
@@ -372,6 +414,19 @@ internal sealed class SessionUser : IDisposable
                 break;
             case GuidancePanel.Focus when Panel.Title == "Too close to focus": Star.SetDefocus(Star.Scene.Defocus - 0.05); break; // the ring grows inside focus
             case GuidancePanel.MountCalibration when Panel.CalibrateMountCommand.CanExecute(null): Panel.CalibrateMountCommand.Execute(null); break;
+            case GuidancePanel.StepDone:
+                Assert.True(Panel.SwitchStepCommand.CanExecute(null), Panel.Hint);
+                Assert.True(Locking is null || isLocked, "a step ended with loose locking screws");
+                Panel.SwitchStepCommand.Execute(null);
+                StepChanged?.Invoke();
+                break;
+            case GuidancePanel.Locks:
+                bool tightens = Panel.Title == "Tighten the locking screws";
+                Assert.NotEqual(tightens, isLocked);
+                if (tightens) TiltPrimary(Locking!(Locked++));
+                isLocked = tightens;
+                Panel.DoneCommand.Execute(null);
+                break;
             case GuidancePanel.Uncalibrated: Panel.CalibrateCommand.Execute(null); break;
             case GuidancePanel.Doubtful when Panel.KeepLabel == "It Hasn't Moved": Panel.KeepCommand.Execute(null); break;
             case GuidancePanel.Doubtful when hasNoShadow && made.TryPop(out var last): // "turn the last screw back"
@@ -397,13 +452,23 @@ internal sealed class SessionUser : IDisposable
         }
     }
 
+    /// <summary>Tilts the primary, as locking it can do.</summary>
+    /// <param name="change">The change of its tilt, pixels of shadow movement.</param>
+    private void TiltPrimary(Point2 change)
+    {
+        RcTelescope rc = Star.Scene.Rc!;
+        Star.SetScene(Star.Scene with { Rc = rc with { Primary = rc.Primary with { Tilt = rc.Primary.Tilt + change } } });
+    }
+
     /// <summary>Turns a screw about as far as told.</summary>
     /// <param name="screw">The screw.</param>
     /// <param name="turns">How far.</param>
     private void Turn(ScrewID screw, double turns)
     {
+        Mirror mirror = Star.Scene.Rc is null || Session.IsSecondaryStep ? Mirror.Secondary : Mirror.Primary;
+        Assert.False(Locking is not null && isLocked && mirror == Mirror.Primary, "the locking screws are tight");
         double done = turns * (1 + 0.05 * Math.Clamp(hand.NextGaussian(), -2, 2));
-        Star.TurnScrew(screw, done, Star.Scene.Rc is null || Session.IsSecondaryStep ? Mirror.Secondary : Mirror.Primary);
+        Star.TurnScrew(screw, done, mirror);
         if (Star.Scene.Rc is null) Star.MoveStar(Star.Scene.ScrewResponses[screw] * (done * StarShift));
     }
 

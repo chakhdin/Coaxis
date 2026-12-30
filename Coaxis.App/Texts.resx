@@ -420,6 +420,9 @@
   <data name="TelescopeFocuserMoves" xml:space="preserve">
     <value>Does the focuser move with the primary screws?</value>
   </data>
+  <data name="TelescopeLocks" xml:space="preserve">
+    <value>Does the primary have locking screws?</value>
+  </data>
   <data name="TelescopeReducer" xml:space="preserve">
     <value>Is a reducer or flattener fitted?</value>
   </data>

@@ -115,6 +115,21 @@ public sealed class FieldBalanceMeter
     /// <summary>The uncertainty of <see cref="Current"/>, as a share of the stars' radius; null without a picture.</summary>
     public double? Uncertainty => pictures.Count == 0 ? null : UncertaintyPixels / Radius;
 
+    /// <summary>
+    /// The astigmatism that is the same over the whole field, as a share of the stars' radius, when it is surely more than
+    /// <see cref="MeasurementUncertainty.FieldLimit"/>; null otherwise. <see cref="Uncertainty"/> covers it too: stars that surround the centre show it better
+    /// than the imbalance, which is found from their distances.
+    /// </summary>
+    public double? Everywhere
+    {
+        get
+        {
+            if (Uncertainty is not { } uncertainty) return null;
+            double share = (pictures.Aggregate(default(Point2), (sum, p) => sum + p.Everywhere) / pictures.Count).Length / Radius;
+            return share - uncertainty > MeasurementUncertainty.FieldLimit ? share : null;
+        }
+    }
+
     /// <summary>The middle radius of the stars, pixels.</summary>
     private double Radius => Stats.Median(pictures.Select(p => p.Radius).ToArray());
 

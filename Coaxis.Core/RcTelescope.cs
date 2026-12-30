@@ -107,6 +107,12 @@ public sealed record RcTelescope
     public Point2 ConstantAstigmatism { get; init; }
 
     /// <summary>
+    /// How much larger the shadow is outside focus than on average, as a share of its size, and as much smaller inside: what the spherical
+    /// aberration of a wrong distance between the mirrors does. No screw changes it. Default zero.
+    /// </summary>
+    public double ShadowGrowth { get; init; }
+
+    /// <summary>
     /// How far the primary's screws move the stars, compared with the shadow: more than zero when the focuser moves with them.
     /// Default zero.
     /// </summary>
