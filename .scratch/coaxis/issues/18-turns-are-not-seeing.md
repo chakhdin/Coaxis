@@ -13,9 +13,41 @@ Spec: `.scratch/coaxis/spec.md`.
 
 **Blocked by:** 09, 10
 
-**Status:** ready-for-agent
+**Status:** needs-verification
 
-- [ ] A test that fails before the change shows the problem at 2 to 3 frames a second, with turns the app is not told of.
-- [ ] Tests cover sudden, slow and repeated turns, slow and fast cameras, and poor air during and after a turn.
-- [ ] The tests of tickets 09 and 10 pass unchanged, or the closing comment says why one had to change.
+- [x] A test that fails before the change shows the problem at 2 to 3 frames a second, with turns the app is not told of.
+- [x] Tests cover sudden, slow and repeated turns, slow and fast cameras, and poor air during and after a turn.
+- [x] The tests of tickets 09 and 10 pass unchanged, or the closing comment says why one had to change.
 - [ ] Needs manual verification: record a simulated session, replay it, and compare the verdicts; and a real star.
+
+## Comments
+
+30/12/2026, closed:
+A turn of a screw no longer counts as wobble of the air, also when nobody told the app of it: live, in a replay and in the recording report.
+
+**What was wrong**
+- It is not only the replay: in a simulated live session at 10 frames a second, the old code also called the seeing poor after turns it was not told of. So it can be expected on a real star, which was not tried.
+- The cause is mostly the comparison of groups of five frames. With turns a few seconds apart, most of the last 40 values held a jump. Slow turns also spoiled the frame-to-frame scatter.
+
+**How it works now**
+- `SeeingMonitor` looks for a clear move from one level to another: four frames at rest before, four after, and up to 40 steps between them. What was measured in between is left out. What was measured before the turn stays, as when the app is told of a turn.
+- A move only counts when the distance is at least 5 times the wobble at both ends, and more when it takes many frames. The way may be at most twice the distance, because poor air goes back and forth. The limits were chosen by simulation; the reasons are with the constants.
+- The finish rule and its limits are unchanged. The help text on seeing no longer says that jerks make the uncertainty too large.
+
+**Tests**
+- 16 cases of turns nobody told of (at once, slow, repeated, in small parts; 0.5 to 30 frames a second). 11 of them fail with the old code, among them those at 2 to 3 frames a second.
+- 10 cases of poor air that comes with a turn or is there all along.
+- A session with turns, live and replayed, which fails with the old code.
+- The tests of tickets 09 and 10 pass unchanged; only their helper `Follow` got a frame rate and the rating. The solution builds without warnings, and all 1547 tests that run on Linux pass.
+
+**Known limits**
+- A recording that ends 2 s after "Collimated" still does not end with that verdict, because it has too few frames. The reading is the median of 15 frames. At 2.5 frames a second it needs about 3 s to follow a turn, live about 1 s, and then come the 3 s of the finish rule. In the test, 4 s after the live verdict was enough and 2 s was not. The replay says no verdict until then, not "Seeing too poor to judge".
+- If the screws are turned before 26 frames at rest have been seen, the uncertainty stays "?" until there are enough. The old code showed one that was wrong.
+- When the air gets worse at the moment of a turn, "Poor" can come a few frames later than before (about 6 s at one frame every 2 s, under 1 s at 3 frames a second in independent wobble), because the old code counted the turn itself as poor air.
+- In air that changes slowly from frame to frame, a wander is now and then taken for a turn. In a simulated case "Collimated" stood for 81% of the time instead of 82%.
+- Turns small compared with the wobble are not found. They make the uncertainty a little larger, but were not called poor in the simulations.
+
+**Needs manual verification** (Coaxis.App was not changed)
+- Record a simulated session with several turns about every 2 seconds, let it run 5 s or more after "Collimated", and replay it: the replay does not say "Seeing too poor to judge" or "Poor" because of the turns, and ends with "Collimated".
+- On a real star: turn a screw at once, slowly and in jerks. The uncertainty settles within seconds, and the seeing is not called poor because of the turn. On a night of poor seeing it is still called poor.
+- The changed help topic on seeing fits.

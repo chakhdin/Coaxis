@@ -18,26 +18,29 @@ public class FinishRuleTests
     /// <param name="Verdict">The verdict.</param>
     /// <param name="Error">The smoothed error; null when there is none.</param>
     /// <param name="Uncertainty">Its uncertainty; null while it is not known.</param>
-    private sealed record Step(CollimationVerdict Verdict, double? Error, double? Uncertainty);
+    /// <param name="Rating">How the seeing is rated; null while it is not known.</param>
+    private sealed record Step(CollimationVerdict Verdict, double? Error, double? Uncertainty, SeeingRating? Rating);
 
-    /// <summary>Measures frames as the app does, 10 a second.</summary>
+    /// <summary>Measures frames as the app does.</summary>
     /// <param name="frames">The analysed frames.</param>
+    /// <param name="fps">Frames a second.</param>
     /// <returns>What it says after each.</returns>
-    private static List<Step> Follow(IEnumerable<AnalysisResult> frames)
+    private static List<Step> Follow(IEnumerable<AnalysisResult> frames, double fps = 10)
     {
         var estimator = new RollingEstimator();
-        var seeing = new SeeingMonitor();
+        var seeing = new SeeingMonitor(maxGap: SeeingMonitor.SlowestFrames);
         var detector = new CollimationDetector();
         var steps = new List<Step>();
         foreach (AnalysisResult frame in frames)
         {
-            double time = steps.Count / 10.0;
+            double time = steps.Count / fps;
             estimator.Add(frame);
             seeing.Add(frame, time);
             RollingEstimator.Estimate? estimate = estimator.Current;
-            double? uncertainty = MeasurementUncertainty.Of(estimate, seeing.Reading(MeasurementUncertainty.SeeingReference(frame.Mode)));
+            SeeingReading? reading = seeing.Reading(MeasurementUncertainty.SeeingReference(frame.Mode));
+            double? uncertainty = MeasurementUncertainty.Of(estimate, reading);
             detector.Update(estimate, uncertainty, time, frame.IsUsable);
-            steps.Add(new Step(detector.Verdict, estimate?.Error, uncertainty));
+            steps.Add(new Step(detector.Verdict, estimate?.Error, uncertainty, reading?.Rating));
         }
         return steps;
     }
@@ -184,6 +187,97 @@ public class FinishRuleTests
         double still = Follow(Measured(_ => 0.2, 0.003, 100))[^1].Uncertainty!.Value;
         double turning = Follow(Measured(i => 0.4 - 0.003 * i, 0.003, 100))[^1].Uncertainty!.Value;
         Assert.InRange(turning / still, 0.7, 1.5);
+    }
+
+    /// <summary>The error while screws are turned, after 20 seconds at rest, until it is 0.</summary>
+    /// <param name="fps">Frames a second.</param>
+    /// <param name="size">How much a turn takes away, in ring radii.</param>
+    /// <param name="count">How many turns.</param>
+    /// <param name="every">Seconds from one turn to the next.</param>
+    /// <param name="lasts">Seconds that a turn takes; 0 for one made at once.</param>
+    /// <returns>The error at a frame.</returns>
+    private static Func<int, double> Turns(double fps, double size, int count, double every, double lasts) => frame =>
+        size * Enumerable.Range(0, count).Sum(i =>
+        {
+            double since = frame / fps - 20 - i * every;
+            return since < 0 ? 1 : since < lasts ? 1 - since / lasts : 0;
+        });
+
+    /// <summary>
+    /// Turns that nobody told the app of do not count as seeing: it is never called poor, and the uncertainty stays that of the
+    /// air. "Collimated" comes, but not before the error has been gone for as long as the finish rule asks.
+    /// </summary>
+    /// <param name="fps">Frames a second.</param>
+    /// <param name="size">How much a turn takes away, in ring radii.</param>
+    /// <param name="count">How many turns.</param>
+    /// <param name="every">Seconds from one turn to the next.</param>
+    /// <param name="lasts">Seconds that a turn takes.</param>
+    /// <param name="memory">How much neighboring frames share.</param>
+    [Theory]
+    [InlineData(0.5, 0.2, 1, 2, 0, 0)]
+    [InlineData(0.5, 0.1, 8, 2.4, 0, 0)]
+    [InlineData(0.5, 0.2, 1, 2, 8, 0)]
+    [InlineData(2, 0.08, 6, 4, 1.5, 0)]
+    [InlineData(2.5, 0.08, 6, 4, 1.5, 0)]
+    [InlineData(2.5, 0.2, 1, 2, 0, 0)]
+    [InlineData(3, 0.1, 8, 2.4, 0, 0)]
+    [InlineData(3, 0.1, 8, 2.4, 0, 0.4)]
+    [InlineData(3, 0.08, 6, 4, 1.5, 0)]
+    [InlineData(3, 0.04, 6, 0.8, 0, 0)]
+    [InlineData(10, 0.1, 8, 2.4, 0, 0)]
+    [InlineData(10, 0.1, 8, 2.4, 0, 0.6)]
+    [InlineData(10, 0.2, 1, 2, 3, 0)]
+    [InlineData(10, 0.04, 6, 0.8, 0, 0)]
+    [InlineData(30, 0.1, 8, 2.4, 0, 0)]
+    [InlineData(30, 0.2, 1, 2, 1, 0)]
+    public void TurnsNobodyToldOfAreNotSeeing(double fps, double size, int count, double every, double lasts, double memory)
+    {
+        const double wobble = 0.006;
+        double end = 20 + (count - 1) * every + lasts;
+        int frames = (int)(fps * (end + 10 + 60 / fps));
+        for (ulong seed = 1; seed <= 8; seed++)
+        {
+            List<Step> steps = Follow(Measured(Turns(fps, size, count, every, lasts), wobble, frames, memory, seed), fps);
+            Assert.All(steps, s => Assert.NotEqual(CollimationVerdict.SeeingTooPoor, s.Verdict));
+            Assert.All(steps, s => Assert.NotEqual(SeeingRating.Poor, s.Rating));
+            Assert.All(steps.Skip(26), s => Assert.True(s.Uncertainty is null or < 0.8 * MeasurementUncertainty.CoarseLimit));
+            Assert.InRange(steps[^1].Uncertainty!.Value, 0.5 * wobble, 1.8 * wobble);
+            Assert.Equal(CollimationVerdict.Collimated, steps[^1].Verdict);
+            Assert.True(steps.FindIndex(s => s.Verdict == CollimationVerdict.Collimated) >= fps * (end + 3));
+        }
+    }
+
+    /// <summary>Poor air is still called poor when it comes with a turn, and while screws are turned.</summary>
+    /// <param name="fps">Frames a second.</param>
+    /// <param name="count">How many turns.</param>
+    /// <param name="lasts">Seconds that a turn takes.</param>
+    /// <param name="before">The seeing before the first turn, in ring radii.</param>
+    [Theory]
+    [InlineData(0.5, 1, 0, 0.006)]
+    [InlineData(2.5, 1, 0, 0.006)]
+    [InlineData(2.5, 1, 2, 0.006)]
+    [InlineData(2.5, 8, 0, 0.006)]
+    [InlineData(2.5, 8, 0, 0.05)]
+    [InlineData(10, 1, 0, 0.006)]
+    [InlineData(10, 1, 2, 0.006)]
+    [InlineData(10, 8, 0, 0.006)]
+    [InlineData(10, 8, 0, 0.05)]
+    [InlineData(30, 8, 0, 0.006)]
+    public void PoorAirIsNotTakenForATurn(double fps, int count, double lasts, double before)
+    {
+        const double wobble = 0.05;
+        int first = (int)(20 * fps), wait = 32; // frames until most of those kept are new, and a few for chance
+        int frames = first + (int)(fps * (count * 2.4 + 10 + 60 / fps));
+        for (ulong seed = 1; seed <= 8; seed++)
+        {
+            Func<int, double> error = Turns(fps, 0.1, count, 2.4, lasts);
+            IEnumerable<AnalysisResult> calm = Measured(error, before, first, seed: seed);
+            IEnumerable<AnalysisResult> poor = Measured(i => error(i + first), wobble, frames - first, seed: seed + 100);
+            List<Step> steps = Follow(calm.Concat(poor), fps);
+            Assert.All(steps.Skip(first + wait), s => Assert.Equal(SeeingRating.Poor, s.Rating));
+            Assert.All(steps.Skip(first + wait), s => Assert.NotEqual(CollimationVerdict.Collimated, s.Verdict));
+            Assert.Equal(CollimationVerdict.SeeingTooPoor, steps[^1].Verdict);
+        }
     }
 
     /// <summary>A telescope that goes out of collimation loses the verdict within seconds.</summary>

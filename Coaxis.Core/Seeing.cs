@@ -66,7 +66,8 @@ public sealed record SeeingReading(AnalysisMode Mode, SeeingRating Rating, doubl
 /// <summary>
 /// Rates the seeing from the scatter between consecutive measurements, and from how much the medians of consecutive groups
 /// of frames disagree (see <see cref="SeeingReading.Wobble"/>).
-/// Both cancel a steady change, such as a screw being turned evenly, so that the wobble from the air is left.
+/// Both cancel a steady change, such as a screw being turned evenly, so that the wobble from the air is left. A change from
+/// one level to another, such as a turn that starts and ends, is found (see <see cref="FindTurn"/>) and left out.
 /// For independent Gaussian scatter sigma per axis, the length of a difference vector is Rayleigh distributed with scale sigma*sqrt(2), whose median is
 /// sigma*sqrt(4 ln 2), about 1.665 sigma. A class here (a mutable struct in Swift); not thread-safe.
 /// Deviation from Swift, which does not guard: results or times that are not finite are ignored.
@@ -98,20 +99,48 @@ public sealed class SeeingMonitor
     /// </summary>
     private static readonly double BendToScatter = 1 / (0.536 * Math.Sqrt(6) * Math.Sqrt(2 * Math.Log(2)));
 
+    /// <summary>
+    /// Frames at rest on each side of a turn. Fewer are too easily alike by chance; with more, turns 2 seconds apart would
+    /// not be told apart at 2 to 3 frames a second.
+    /// </summary>
+    private const int RestSize = 4;
+
+    /// <summary>The most frames from the start of a turn to its end: 4 seconds at 10 frames a second.</summary>
+    private const int LongestTurn = 40;
+
+    /// <summary>
+    /// How clear a change must be to count as a turn, see <see cref="Clearness"/>. An even change without a start or an end
+    /// has at most 3.6, however fast it is. In independent wobble, two groups of frames reach 5 once in 100000 times. With 4, slow
+    /// air was often taken for turns; with 6, slow turns in a row were still taken for poor air.
+    /// </summary>
+    private const double TurnClearness = 5;
+
+    /// <summary>
+    /// How much longer than the distance between its two levels the way of a turn may be. Air as calm as at both ends adds
+    /// about once the distance at most, or the turn is not clear; poor air goes back and forth.
+    /// </summary>
+    private const double LongestWay = 2;
+
     /// <summary>Mode of the stored differences; null when empty or after reset.</summary>
     private AnalysisMode? mode;
 
     /// <summary>The previous usable vector and its time.</summary>
     private (Point2 Vector, double Time)? last;
 
-    /// <summary>The most recent differences, oldest first.</summary>
-    private readonly List<double> differences = new();
+    /// <summary>The number of the newest frame.</summary>
+    private long frame;
 
-    /// <summary>The newest vectors without a gap, oldest first; at most three groups.</summary>
-    private readonly List<Point2> recent = new();
+    /// <summary>The most recent differences and the later frame of each, oldest first.</summary>
+    private readonly List<(long Frame, double Length)> differences = new();
 
-    /// <summary>The most recent disagreements between three groups, oldest first.</summary>
-    private readonly List<double> bends = new();
+    /// <summary>
+    /// The newest vectors without a gap, oldest first, each with the <see cref="Clearness"/> of the turn that lies between it
+    /// and the one before; 0 when there is none.
+    /// </summary>
+    private readonly List<(Point2 Vector, double Turn)> recent = new();
+
+    /// <summary>The most recent disagreements between three groups and the newest frame of each, oldest first.</summary>
+    private readonly List<(long Frame, double Length)> bends = new();
 
     /// <summary>The remembered rating, for hysteresis.</summary>
     private SeeingRating? rating;
@@ -165,27 +194,82 @@ public sealed class SeeingMonitor
         if (!result.IsUsable || !double.IsFinite(time) || Vector(result) is not { } v) return;
         if (!double.IsFinite(v.X) || !double.IsFinite(v.Y)) return;
         if (mode != result.Mode) { Reset(); mode = result.Mode; }
-        if (last is { } l && time - l.Time <= MaxGap && time > l.Time)
-        {
-            differences.Add((v - l.Vector).Length);
-            if (differences.Count > Capacity) differences.RemoveRange(0, differences.Count - Capacity);
-        }
+        frame++;
+        if (last is { } l && time - l.Time <= MaxGap && time > l.Time) Keep(differences, (v - l.Vector).Length);
         else recent.Clear();
         last = (v, time);
-        recent.Add(v);
-        if (recent.Count < 3 * GroupSize) return;
-        bends.Add((GroupMedian(0) - GroupMedian(1) * 2 + GroupMedian(2)).Length);
-        if (bends.Count > Capacity) bends.RemoveRange(0, bends.Count - Capacity);
-        recent.RemoveAt(0);
+        recent.Add((v, 0));
+        if (recent.Count > LongestTurn + 2 * RestSize) recent.RemoveAt(0);
+        FindTurn();
+        if (recent.Count < 3 * GroupSize || recent.Skip(recent.Count - 3 * GroupSize + 1).Any(r => r.Turn > 0)) return;
+        Keep(bends, (GroupMedian(0) - GroupMedian(1) * 2 + GroupMedian(2)).Length);
     }
 
-    /// <summary>The median of a group of <see cref="recent"/>.</summary>
+    /// <summary>Adds a value of the newest frame to a list. The list keeps more than is used, because a turn found later takes some away.</summary>
+    /// <param name="values">The list.</param>
+    /// <param name="length">The value.</param>
+    private void Keep(List<(long Frame, double Length)> values, double length)
+    {
+        values.Add((frame, length));
+        int most = Capacity + LongestTurn + 3 * GroupSize;
+        if (values.Count > most) values.RemoveRange(0, values.Count - most);
+    }
+
+    /// <summary>
+    /// Looks for a turn that ended just before the newest frames: the clearest change between them and an earlier group. What
+    /// was made of the frames in between is taken away.
+    /// </summary>
+    private void FindTurn()
+    {
+        int end = recent.Count - RestSize, start = 0; // the first frame after the turn, and the last one before it
+        double best = 0, way = 0;
+        (Point2 Mean, double Spread) after = Rest(end);
+        for (int s = end - 1; s >= RestSize - 1; s--)
+        {
+            way += (recent[s + 1].Vector - recent[s].Vector).Length;
+            (Point2 Mean, double Spread) before = Rest(s - RestSize + 1);
+            double clearness = Clearness(before, after, end - s);
+            if (clearness > best && way <= LongestWay * (after.Mean - before.Mean).Length) (best, start) = (clearness, s);
+        }
+        // A turn found before is found again, less clearly, with later frames.
+        if (best < TurnClearness || recent.Skip(start + 1).Take(end - start).Any(r => r.Turn >= best)) return;
+        for (int i = start + 1; i <= end; i++) recent[i] = recent[i] with { Turn = best };
+        long first = frame - (recent.Count - 1 - (start + 1)), final = frame - (recent.Count - 1 - end);
+        differences.RemoveAll(d => d.Frame >= first && d.Frame <= final);
+        bends.RemoveAll(b => b.Frame >= first && b.Frame - 3 * GroupSize + 2 <= final);
+    }
+
+    /// <summary>How clearly the pattern moved from one level to another between two groups of frames at rest.</summary>
+    /// <param name="before">The frames before.</param>
+    /// <param name="after">The frames after.</param>
+    /// <param name="steps">Steps from the last frame before to the first one after, at least 1.</param>
+    /// <returns>The distance in units of the spread inside the groups; less when an even change over all these frames explains a part of it.</returns>
+    private static double Clearness((Point2 Mean, double Spread) before, (Point2 Mean, double Spread) after, int steps)
+    {
+        double distance = (after.Mean - before.Mean).Length, spread = Math.Sqrt((before.Spread + after.Spread) / 2);
+        return distance > 0 ? distance * RestSize / (RestSize - 1 + steps) / spread : 0;
+    }
+
+    /// <summary>The level of <see cref="RestSize"/> frames of <see cref="recent"/>, and how far they are from it.</summary>
+    /// <param name="first">The first frame.</param>
+    /// <returns>The mean, and the mean square of the distances from it.</returns>
+    private (Point2 Mean, double Spread) Rest(int first)
+    {
+        if (first < 0) return default;
+        Point2 mean = default;
+        for (int i = first; i < first + RestSize; i++) mean += recent[i].Vector / RestSize;
+        double spread = 0;
+        for (int i = first; i < first + RestSize; i++) spread += Math.Pow((recent[i].Vector - mean).Length, 2) / RestSize;
+        return (mean, spread);
+    }
+
+    /// <summary>The median of one of the three newest groups of <see cref="recent"/>.</summary>
     /// <param name="group">0 for the oldest, to 2.</param>
     /// <returns>The median of each coordinate.</returns>
     private Point2 GroupMedian(int group)
     {
-        List<Point2> frames = recent.GetRange(group * GroupSize, GroupSize);
-        return new Point2(Stats.Median(frames.Select(f => f.X).ToArray()), Stats.Median(frames.Select(f => f.Y).ToArray()));
+        List<(Point2 Vector, double Turn)> frames = recent.GetRange(recent.Count - (3 - group) * GroupSize, GroupSize);
+        return new Point2(Stats.Median(frames.Select(f => f.Vector.X).ToArray()), Stats.Median(frames.Select(f => f.Vector.Y).ToArray()));
     }
 
     /// <summary>
@@ -197,14 +281,20 @@ public sealed class SeeingMonitor
     public SeeingReading? Reading(double reference)
     {
         if (mode is not { } m || differences.Count < MinimumSamples || !(reference > 0)) return null;
-        double scatter = Stats.Median(differences) / RayleighMedian;
+        double scatter = MedianOfNewest(differences) / RayleighMedian;
         // The larger one: the groups are fewer, so their median alone is sometimes too low by chance.
-        double? wobble = bends.Count < MinimumSamples ? null : Math.Max(scatter, Stats.Median(bends) * BendToScatter);
+        double? wobble = bends.Count < MinimumSamples ? null : Math.Max(scatter, MedianOfNewest(bends) * BendToScatter);
         double ratio = (wobble ?? scatter) / reference;
         var next = Rate(ratio, rating);
         rating = next;
         return new SeeingReading(m, next, scatter, ratio) { Wobble = wobble };
     }
+
+    /// <summary>The median of the newest values of a list, at most <see cref="Capacity"/>.</summary>
+    /// <param name="values">The list.</param>
+    /// <returns>The median.</returns>
+    private double MedianOfNewest(List<(long Frame, double Length)> values) =>
+        Stats.Median(values.TakeLast(Capacity).Select(v => v.Length).ToArray());
 
     /// <summary>Rates a ratio, holding the previous rating until the ratio is clearly past a boundary.</summary>
     /// <param name="ratio">Wobble divided by the reference.</param>

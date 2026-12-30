@@ -218,6 +218,50 @@ public class SctReplayTests
         s.Stop();
     });
 
+    /// <summary>
+    /// Turns that nobody told the app of are not taken for poor seeing, neither live nor in the replay, which has fewer frames
+    /// a second. Both end with "collimated".
+    /// </summary>
+    /// <param name="lasts">Seconds that a turn takes.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1.5)]
+    public Task TurnsAreNotPoorSeeingInAReplay(double lasts) => Run(async f =>
+    {
+        const double Rest = 15, Every = 2.4; // seconds
+        const int Tail = 50; // frames after the verdict: with 2.5 frames a second instead of 10, the replay takes up to 4 seconds longer
+        // Where the shadow is before, between and after the turns, pixels of a ring with a radius of 60.
+        Point2[] stops = { new(16, 0), new(10, 7), new(3, 1), new(8, -6), new(0, -7), new(-6, 0), new(0, 0) };
+        f.Side = FocusSide.Outside;
+        ScopeSession s = await f.StartAsync();
+        var seen = new List<string>();
+        s.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScopeSession.Seeing) && s.Seeing?.Rating == SeeingRating.Poor) seen.Add("poor");
+            if (e.PropertyName == nameof(ScopeSession.Guidance) && s.Guidance.IsSeeingTooPoor) seen.Add("too poor");
+        };
+        var air = new SplitMix64(4);
+        await s.SetRecordingAsync(true);
+        int after = 0;
+        for (int i = 0; after < Tail; i++)
+        {
+            Assert.True(i < 600, "never collimated");
+            double turns = Math.Max(0, (i / 10.0 - Rest) / (Every + lasts)); // whole ones, and the part of the time since the last
+            int made = Math.Min((int)turns, stops.Length - 1), next = Math.Min(made + 1, stops.Length - 1);
+            double part = lasts > 0 ? Math.Min(1, (turns - made) * (Every + lasts) / lasts) : 1;
+            Point2 shadow = i < Rest * 10 ? stops[0] : stops[made] + (stops[next] - stops[made]) * part;
+            await SessionGuidanceTests.FeedSeeing(f, s, air, 1, shadow, 0.3);
+            if (s.Guidance.IsCollimated) after++;
+        }
+        await s.SetRecordingAsync(false);
+        Assert.Empty(seen);
+        s.StartReplay(Assert.Single(await s.RecordingsAsync()));
+        await PlayToTheEnd(f, s);
+        Assert.Empty(seen);
+        Assert.True(s.Guidance.IsCollimated, $"{s.Estimate?.Error} +- {s.Uncertainty}");
+        s.Stop();
+    });
+
     /// <summary>A recording that cannot be read says so, and any change of the setup ends a replay.</summary>
     [Fact]
     public Task AReplayGivesWay() => Run(async f =>
