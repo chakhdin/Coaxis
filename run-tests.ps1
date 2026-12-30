@@ -7,6 +7,13 @@ param(
     [string]$Filter = ''
 )
 
+# The tests get a temp folder of their own, because other programs may clean the shared one while they run.
+$temp = Join-Path $PSScriptRoot "obj\test-temp\$PID"
+$null = New-Item -ItemType Directory -Force $temp
+$savedTemp = $env:TEMP
+$savedTmp = $env:TMP
+$env:TEMP = $env:TMP = $temp
+
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $runs = foreach ($name in 'Core', 'Cameras', 'ViewModels') {
     $arguments = @('test', "`"$PSScriptRoot\Coaxis.$name.Tests`"", '-c', $Configuration, '--no-build', '--nologo')
@@ -29,4 +36,7 @@ foreach ($run in $runs) {
         if ($exitCode -eq 0) { $exitCode = 1 }
     }
 }
+$env:TEMP = $savedTemp
+$env:TMP = $savedTmp
+Remove-Item -Recurse -Force $temp -ErrorAction SilentlyContinue
 exit $exitCode
