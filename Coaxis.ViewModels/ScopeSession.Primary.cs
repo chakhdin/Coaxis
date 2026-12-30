@@ -83,7 +83,7 @@ public sealed partial class ScopeSession
     /// <param name="measured">Whether the newest frame could be measured.</param>
     private void CompareSides(bool measured)
     {
-        // A recording brings the result with it. A calibration in doubt is asked about first.
+        // A recording brings the result with it. A screw calibration in doubt is asked about first.
         if (IsReplaying || !measured || !IsComaUnknown || FocusSide is not { } side || SizeNeed != FocusNeed.None
             || ActiveScrewCalibration is not { } calibration || DoubtAbout(calibration) is not null) return;
         if (firstSide?.Side == side || !IsSteadyEnough || Estimate is not { } e || Uncertainty is not { } uncertainty) return;

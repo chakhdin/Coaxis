@@ -71,7 +71,7 @@ public class SecondaryOffsetTests
         Assert.Equal(0.05, new SecondaryOffset(default, 0.03).UncertaintyOfComa(0.04), 12);
     }
 
-    /// <summary>The result is saved with the screw calibration and turns with the picture; a calibration without it is written as before.</summary>
+    /// <summary>The result is saved with the screw calibration and turns with the picture; a screw calibration without it is written as before.</summary>
     [Fact]
     public void ItIsKeptWithTheScrewCalibration()
     {

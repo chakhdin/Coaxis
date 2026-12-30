@@ -186,6 +186,7 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         calibrations.Remove((Mirror, AnalysisMode));
+        ForgetFirstSide(); // the comparison was for that screw calibration
         PersistCalibrations();
         RefreshGuidance();
     }

@@ -193,12 +193,13 @@ public class SideComparisonTests
         Assert.True(s.IsComaMeasured);
     });
 
-    /// <summary>A new screw calibration, another zoom or another telescope makes the first side useless.</summary>
+    /// <summary>A new or removed screw calibration, another zoom or a turned picture makes the first side useless.</summary>
     /// <param name="what">What changes.</param>
     [Theory]
     [InlineData("zoom")]
     [InlineData("picture")]
     [InlineData("calibration")]
+    [InlineData("removal")]
     public Task TheFirstSideIsForgotten(string what) => PanelTests.Run(async f =>
     {
         ScopeSession s = await Start(f, Saved);
@@ -206,6 +207,7 @@ public class SideComparisonTests
         Assert.Equal(FocusSide.Outside, s.MeasuredSide);
         if (what == "zoom") s.SetCameraSettings(s.CameraSettings with { Zoom = s.CameraSettings.Zoom + 1 });
         else if (what == "picture") s.RotateImage();
+        else if (what == "removal") s.ClearScrewCalibration();
         else s.StartScrewCalibration();
         Assert.Null(s.MeasuredSide);
         await f.Feed(s, 1);

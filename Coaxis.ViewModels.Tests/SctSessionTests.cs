@@ -177,7 +177,8 @@ public class SctReplayTests
         await WaitFor(() => s.CameraCapabilities is not null, "the camera");
         await s.SetRecordingAsync(true);
         await user.Follow(() => finishes ? user.Panel.Panel == GuidancePanel.Collimated : user.Turns > 0);
-        for (int i = 0; i < 40; i++) await user.Frame(); // without a further turn
+        // Without a further turn, until the replay, which has a quarter of the frames, has also forgotten the readings before the last one.
+        for (int i = 0; i < 100 || s.Uncertainty is null; i++) await user.Frame();
         await s.SetRecordingAsync(false);
         GuidanceState live = s.Guidance;
         double error = s.Estimate!.Error, uncertainty = s.Uncertainty!.Value;

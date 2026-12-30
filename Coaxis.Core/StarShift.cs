@@ -116,7 +116,7 @@ public static class StarShift
             // Whole sixteenths, as amounts are shown, and never rounded up.
             double shorter = Sixteenths(part);
             // Where recentering gives no room either, the smallest turn is the best that can be done.
-            if (shorter == 0 && Sixteenths(PartFrom(default, move)) == 0) shorter = Math.Min(1.0 / 16, Math.Abs(turn.Turns));
+            if (shorter == 0 && PartFrom(default, move) is < 1 and var fromMiddle && Sixteenths(fromMiddle) == 0) shorter = Math.Min(1.0 / 16, Math.Abs(turn.Turns));
             if (shorter > 0) possible.Add(turn with { Turns = Math.CopySign(shorter, turn.Turns) });
 
             // A part of the turn. Param share: how much of it, 0 to 1. Returns: turns, in whole sixteenths.

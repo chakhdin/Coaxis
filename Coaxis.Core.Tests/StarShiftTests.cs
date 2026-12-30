@@ -20,7 +20,7 @@ public class StarShiftTests
         return new(AnalysisMode.Coarse, AnalysisQuality.None, 400, 300, 10, 200, ring.Center, ring.Radius, 0, new CoarseMeasurement(ring, ring with { Radius = 15 }, default, 0, 0, 0.2, 0.2), null, null);
     }
 
-    /// <summary>A calibration whose screw A moves the star right by 200 pixels a turn, and B up by 400.</summary>
+    /// <summary>A screw calibration whose screw A moves the star right by 200 pixels a turn, and B up by 400.</summary>
     private static readonly ScrewCalibration Moves = new(AnalysisMode.Coarse, new Dictionary<ScrewID, Point2>(), Mirror.Primary)
     {
         StarShifts = new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(2 / 3.0, 0), [ScrewID.B] = new(0, -4 / 3.0) },
@@ -42,6 +42,7 @@ public class StarShiftTests
     [InlineData(148, -99, 0.3, 0.1, 0, 0, StarRoom.None)]
     [InlineData(170, 0, -0.1, 0, -0.1, 0, StarRoom.Enough)] // back into the picture
     [InlineData(0, 0, 0.01, 0, 0.01, 0, StarRoom.Enough)] // a tiny amount
+    [InlineData(148, 0, 0.05, 0, 0, 0, StarRoom.None)] // less than 1/16 turn, with room for it only from the middle
     public void TurnsKeepTheStarInThePicture(double x, double y, double a, double b, double possibleA, double possibleB, StarRoom room)
     {
         var turns = new[] { new ScrewInstruction(ScrewID.A, a), new ScrewInstruction(ScrewID.B, b) }.Where(t => t.Turns != 0).ToArray();

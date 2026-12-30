@@ -49,3 +49,17 @@ An RC profile now leads through the primary step: screw calibration of the prima
 - The warning about the central screw and the spider fits in the panel and on the large display, also together with the one about a reducer.
 - The new paragraphs in the help on telescope profiles.
 - The tests stay within the 180 seconds of the Windows gate.
+
+30/12/2026, comment:
+Review: the criteria that can be checked without Windows and the cited behaviour are met, and SCT guidance is unchanged. Findings:
+
+**Fixed**
+- A turn of less than 1/16 was given in full when it would move the star out of the picture, although recentering would have made room for it. The app now asks to recenter the star first (`StarShift.Limit`, with a test).
+- After the screw calibration was removed, the side of focus measured for the comparison was kept, so "Defocus the Star" still went to the other side. It is now forgotten (with a test).
+- The help said that the arrow on the image points to the thin side of the ring. On an RC it shows the coma alone after the comparison; the help now says so.
+- `AReplayGivesTheSameVerdict` failed now and then: in 2 of 6 runs of all view model tests, and in 1 of 6 runs of the test alone. The recording had too few frames after the last turn to replace the earlier readings, and once the live uncertainty was not known yet. The test now records longer and waits for the uncertainty. Since then it passed 12 of 12 runs, 4 at a time, and the full run. In 6 runs on the commit before this issue it did not fail, so the new speed of the tests may have made it more likely.
+- Comments: "calibration" on its own where the glossary asks for "screw calibration", and a test summary that named a case it did not have.
+
+**Not fixed, needs manual verification**
+- Run time on the Windows gate: the view model tests took between 39 and 101 s here from run to run, more than the 74 to 84 s noted above. Check that the gate stays within its 180 seconds.
+- `Coaxis.App` was only read, not built. The list above still applies.

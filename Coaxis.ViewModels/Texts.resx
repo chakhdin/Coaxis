@@ -113,7 +113,7 @@
     <value>Make the first adjustment, recenter the star if needed (the instructions pause while the mount moves), and wait for the reading to settle (the steadiness bar). Then follow the next instruction. Turns shrink as you get close.</value>
   </data>
   <data name="HelpFollowingTheInstructions3" xml:space="preserve">
-    <value>The yellow arrow on the image points toward the thin side of the ring. It turns green when the error is too small to measure, and the app chimes when that has lasted 3 seconds.</value>
+    <value>The yellow arrow on the image points toward the thin side of the ring. It turns green when the error is too small to measure, and the app chimes when that has lasted 3 seconds. On an RC, once the app has compared the two sides of focus, the arrow shows the coma alone, so it can point elsewhere than to the thin side.</value>
   </data>
   <data name="HelpFollowingTheInstructions4" xml:space="preserve">
     <value>**Collimated** means that the error left is too small to measure in the current seeing. The app always shows the measured value and its uncertainty, for example "1.2% ± 0.8%". The uncertainty is the wobble that the app measures on your star at this moment, so steadier air lets you collimate more closely. "A tiny amount" is a turn of less than 1/32.</value>
