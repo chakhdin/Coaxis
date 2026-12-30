@@ -42,10 +42,22 @@ public static class MeasurementUncertainty
     /// </summary>
     public const double FineLimit = 0.085;
 
+    /// <summary>
+    /// The same for the field stars: 0.9 % of a star's radius. Astigmatism that takes 20 % of the light from a star's peak is
+    /// 0.175 waves at the edge of the mirror. It stretches the star by 0.175 / N of the radius when it is defocused by N waves,
+    /// which is 0.9 % with the 20 waves of <see cref="CoarseLimit"/>.
+    /// </summary>
+    public const double FieldLimit = 0.009;
+
     /// <summary>The largest useful uncertainty.</summary>
     /// <param name="mode">The analysis mode.</param>
-    /// <returns><see cref="CoarseLimit"/> or <see cref="FineLimit"/>.</returns>
-    public static double Limit(AnalysisMode mode) => mode == AnalysisMode.Coarse ? CoarseLimit : FineLimit;
+    /// <returns><see cref="CoarseLimit"/>, <see cref="FineLimit"/> or <see cref="FieldLimit"/>.</returns>
+    public static double Limit(AnalysisMode mode) => mode switch
+    {
+        AnalysisMode.Coarse => CoarseLimit,
+        AnalysisMode.Fine => FineLimit,
+        _ => FieldLimit,
+    };
 
     /// <summary>What <see cref="SeeingMonitor.Reading"/> compares the wobble with, so that the seeing is poor from <see cref="Limit"/> on.</summary>
     /// <param name="mode">The analysis mode.</param>

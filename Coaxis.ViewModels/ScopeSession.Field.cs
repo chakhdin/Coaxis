@@ -72,15 +72,16 @@ public sealed partial class ScopeSession
     /// <summary>Whether the app chooses the exposure of the field stars.</summary>
     public bool AutoFieldExposure { get => autoFieldExposure; private set => SetProperty(ref autoFieldExposure, value); }
 
-    /// <summary>Whether the field stars wait: for the mount, the focuser or the screw calibration.</summary>
-    internal bool IsFieldWaiting => !IsStill || calibrator is not (null or { Phase.Kind: CalibrationPhaseKind.Failed });
+    /// <summary>Whether the field stars wait: for the mount, the focuser or the screw calibration, unless that measures them.</summary>
+    internal bool IsFieldWaiting => !IsStill || (calibrator is not (null or { Phase.Kind: CalibrationPhaseKind.Failed })
+        && !(IsSecondaryStep && calibrator.Phase.IsMeasuring));
 
-    /// <summary>Starts or stops measuring the field stars.</summary>
+    /// <summary>Starts or stops measuring the field stars. The secondary step needs them, so they stay on in it.</summary>
     /// <param name="on">Whether to measure them.</param>
     public void SetShowsField(bool on)
     {
         services.Ui.VerifyAccess();
-        if (on == ShowsField || (on && !CanShowField)) return;
+        if (on == ShowsField || (on ? !CanShowField : IsSecondaryStep)) return;
         fieldCancel?.Cancel();
         fieldCancel = on ? new CancellationTokenSource() : null;
         ForgetField();
@@ -126,7 +127,7 @@ public sealed partial class ScopeSession
 
     /// <summary>Takes a picture of the field and measures its stars.</summary>
     /// <param name="token">Ends it.</param>
-    /// <returns>False when another picture should follow soon: this one was dropped, or its exposure was not right.</returns>
+    /// <returns>False when another picture should follow soon: this one was dropped, its exposure was not right, or the secondary step needs more.</returns>
     /// <exception cref="OperationCanceledException">When <paramref name="token"/> is cancelled.</exception>
     private async Task<bool> MeasureFieldAsync(CancellationToken token)
     {
@@ -159,7 +160,9 @@ public sealed partial class ScopeSession
             }
             FieldProblem = null;
             Field = new FieldView(image, reading, next is null);
-            return next is null;
+            if (!IsSecondaryStep) return next is null;
+            MeasureBalance(reading);
+            return next is null && (IsMeasured || reading.Verdict != FieldVerdict.Usable); // the first pictures after a turn follow quickly
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

@@ -59,6 +59,7 @@ public sealed partial class ScopeSession
         UpdateActiveProfile(p => p with { Telescope = telescope });
         if (telescope.Type != before.Type)
         {
+            SetSecondaryStep(false);
             calibrator = null; // it was for the other telescope's screws
             foreach (var (key, calibration) in calibrations.ToArray())
                 if (!telescope.CanUse(calibration)) calibrations.Remove(key);
@@ -153,6 +154,7 @@ public sealed partial class ScopeSession
     private void LoadActiveProfile()
     {
         logger.StartSession(profileStore.ActiveID); // a new telescope: a new history entry
+        SetSecondaryStep(false);
         calibrator = null;
         calibrationMonitor.DoubtAll(); // the camera goes from one telescope to another
         LoadCalibrations();

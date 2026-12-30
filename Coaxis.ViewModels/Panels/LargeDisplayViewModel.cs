@@ -36,7 +36,7 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.LatestImage), nameof(ScopeSession.LatestResult),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar),
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.Replay),
-            nameof(ScopeSession.ScrewDrawings))
+            nameof(ScopeSession.ScrewDrawings), nameof(ScopeSession.IsSecondaryStep), nameof(ScopeSession.Field), nameof(ScopeSession.FieldProblem))
     {
         Guidance = new GuidanceViewModel(session);
         status = new StatusViewModel(session);
@@ -63,7 +63,9 @@ public sealed class LargeDisplayViewModel : PanelViewModel
 
     /// <summary>"Tighten", "Loosen", or a few words that say why there is no turn.</summary>
     public string Headline => Kind == LargeDisplayKind.Paused && Session.Focuser.IsBusy ? Texts.Get("LargePausedFocuser")
-        : Kind == LargeDisplayKind.Doubtful && Session.Guidance.CalibrationDoubt == CalibrationDoubt.Unexpected ? Texts.Get("LargeUnexpected") : HeadlineFor(message);
+        : Kind == LargeDisplayKind.Doubtful && Session.Guidance.CalibrationDoubt == CalibrationDoubt.Unexpected ? Texts.Get("LargeUnexpected")
+        : Session.IsSecondaryStep && Kind == LargeDisplayKind.Collimated ? Texts.Get("LargeBalanced")
+        : Session.IsSecondaryStep && Kind == LargeDisplayKind.NotMeasured && message.Problem == AnalysisQuality.None ? Texts.Get("LargeFieldProblem") : HeadlineFor(message);
 
     /// <summary>"1/8 turn", or null without a turn.</summary>
     public string? Amount => Turn?.AmountText;
@@ -72,19 +74,21 @@ public sealed class LargeDisplayViewModel : PanelViewModel
     public string? Detail => Kind switch
     {
         LargeDisplayKind.Turn when message.Step.Phase is null && Session.Guidance.StarRoom == StarRoom.Limited => Texts.Get("GuidanceAdviceInParts"),
-        LargeDisplayKind.Turn when message.Step.Phase is null => GuidanceViewModel.AdviceForBig(Turn!.Value)
+        LargeDisplayKind.Turn when message.Step.Phase is null && !Session.IsSecondaryStep => GuidanceViewModel.AdviceForBig(Turn!.Value)
             ?? (Guidance.Mirror == Mirror.Primary ? Texts.Get("GuidanceTitleAdjustPrimary") : null),
         LargeDisplayKind.Turn => Guidance.Hint,
         LargeDisplayKind.Stop or LargeDisplayKind.Settling => Texts.Get("LargeDetailCheck"),
         LargeDisplayKind.Measuring => Guidance.Hint ?? Guidance.Text,
+        LargeDisplayKind.NotMeasured when message.Problem == AnalysisQuality.None => Guidance.Hint,
         LargeDisplayKind.NotMeasured => StatusViewModel.WarningFor(message.Problem),
         LargeDisplayKind.NoPicture => Session.StatusMessage ?? status.WaitingText,
         LargeDisplayKind.Failed => Guidance.Text,
         _ => Guidance.Hint,
     };
 
-    /// <summary>"Shadow offset: 3.4% ± 0.5%", or the same for the coma or the rings; null while nothing is measured.</summary>
+    /// <summary>"Shadow offset: 3.4% ± 0.5%", or the same for the coma, the rings or the field stars; null while nothing is measured.</summary>
     public string? Reading => !status.HasReading ? null
+        : Session.IsSecondaryStep ? Texts.Format("LargeImbalance", Measured)
         : Session.IsComaMeasured ? Texts.Format("LargeComa", Measured)
         : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Format("LargeShadowOffset", Measured) : Texts.Format("LargeRingAsymmetry", Measured);
 
@@ -182,7 +186,8 @@ public sealed class LargeDisplayViewModel : PanelViewModel
             GuidancePanel.Paused or GuidancePanel.Collimated or GuidancePanel.SeeingTooPoor => isGuiding,
             _ => false,
         };
-        var step = new LargeDisplayStep(state.Mode, state.Mirror, panel, state.CalibrationPhase, Session.LatestResult is not null);
+        var step = new LargeDisplayStep(state.Mode, state.Mirror, panel, state.CalibrationPhase, Session.LatestResult is not null,
+            Session.IsSecondaryStep && !Session.IsMeasured);
         LargeMessage wanted = Wanted(step);
         return steady.Update(wanted, wanted.Kind == LargeDisplayKind.NotMeasured ? Array.Empty<ScrewInstruction>() : state.Instructions, Session.Time.GetElapsedTime(0).TotalSeconds);
     }
@@ -206,12 +211,16 @@ public sealed class LargeDisplayViewModel : PanelViewModel
         if (step.Phase is { Kind: CalibrationPhaseKind.AwaitingTurn, Screw: { } screw })
             return new LargeMessage(step, LargeDisplayKind.Turn, Turn: new ScrewInstruction(screw, Session.Guidance.CalibrationStep));
         // Before the instructions, which the session keeps for a while without new measurements.
-        if (!result.IsUsable) return new LargeMessage(step, LargeDisplayKind.NotMeasured,
+        if (Session.IsSecondaryStep)
+        {
+            if (!Session.IsMeasured && StatusViewModel.FieldObstacle(Session) is not null) return new LargeMessage(step, LargeDisplayKind.NotMeasured);
+        }
+        else if (!result.IsUsable) return new LargeMessage(step, LargeDisplayKind.NotMeasured,
             StatusViewModel.FirstProblem(result));
         if (Session.IsCalibrationUnsteady) return new LargeMessage(step, LargeDisplayKind.NotMeasured, AnalysisQuality.PoorFit);
         if (Session.Guidance.StarRoom == StarRoom.None) return new LargeMessage(step, LargeDisplayKind.Recenter);
         if (Session.Guidance.Instructions.Count > 0) return new LargeMessage(step, LargeDisplayKind.Turn);
-        bool isMeasured = step.Phase is null && Session.Estimate is { SampleCount: >= ScopeSession.InstructionSamples } e && e.Mode == step.Mode;
+        bool isMeasured = step.Phase is null && Session.IsMeasured;
         return new LargeMessage(step, isMeasured ? LargeDisplayKind.Settling : LargeDisplayKind.Measuring);
     }
 }

@@ -61,12 +61,13 @@ public enum LargeDisplayKind
 /// <param name="Panel">What the guidance panel shows.</param>
 /// <param name="Phase">The step of the screw calibration, or null.</param>
 /// <param name="HasPicture">Whether frames arrive.</param>
-internal readonly record struct LargeDisplayStep(AnalysisMode Mode, Mirror Mirror, GuidancePanel Panel, CalibrationPhase? Phase, bool HasPicture);
+/// <param name="WaitsForField">Whether the secondary step has no measurement yet, so that a turn that was made leaves the display at once.</param>
+internal readonly record struct LargeDisplayStep(AnalysisMode Mode, Mirror Mirror, GuidancePanel Panel, CalibrationPhase? Phase, bool HasPicture, bool WaitsForField = false);
 
 /// <summary>A message of the large display.</summary>
 /// <param name="Step">Where the guidance is.</param>
 /// <param name="Kind">What it says.</param>
-/// <param name="Problem">For <see cref="LargeDisplayKind.NotMeasured"/>: the one problem to name.</param>
+/// <param name="Problem">For <see cref="LargeDisplayKind.NotMeasured"/>: the one problem to name; none when it is about the field stars.</param>
 /// <param name="Turn">For <see cref="LargeDisplayKind.Turn"/>: the turn, in whole sixteenths, or less than <see cref="GuidanceSolver.TinyTurn"/>.</param>
 internal sealed record LargeMessage(LargeDisplayStep Step, LargeDisplayKind Kind, AnalysisQuality Problem = AnalysisQuality.None, ScrewInstruction? Turn = null);
 
@@ -98,7 +99,7 @@ internal sealed class SteadyDisplay
 
     /// <summary>
     /// The turn last shown, until it is done. After a pause or a gap in the measurements the display goes on with its
-    /// screw. Null when no turn was begun, and in the screw calibration.
+    /// screw. Null when no turn was begun, in the screw calibration, and while a new measurement of the field stars must show which screw is next.
     /// </summary>
     private ScrewInstruction? begun;
 
@@ -113,7 +114,7 @@ internal sealed class SteadyDisplay
     /// <returns>What to show.</returns>
     public LargeMessage Update(LargeMessage next, IReadOnlyList<ScrewInstruction> turns, double now)
     {
-        if (next.Step.Phase is not null || next.Kind is LargeDisplayKind.Collimated or LargeDisplayKind.SeeingTooPoor
+        if (next.Step.Phase is not null || next.Step.WaitsForField || next.Kind is LargeDisplayKind.Collimated or LargeDisplayKind.SeeingTooPoor
             || (Shown is { Step: var before } && (before.Mode != next.Step.Mode || before.Mirror != next.Step.Mirror))) begun = null;
         if (next.Kind == LargeDisplayKind.Turn && next.Turn is null)
             next = next with { Turn = Rounded(turns.FirstOrDefault(t => t.Screw == begun?.Screw && t.Tighten == begun?.Tighten, turns[0])) };

@@ -107,7 +107,8 @@ public sealed class GuidanceViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.Guidance), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.AnalysisMode),
             nameof(ScopeSession.Telescope), nameof(ScopeSession.Focuser), nameof(ScopeSession.FocusSide), nameof(ScopeSession.LatestResult),
             nameof(ScopeSession.Estimate), nameof(ScopeSession.Mount), nameof(ScopeSession.AutoRecenter), nameof(ScopeSession.OffersMountCalibration), nameof(ScopeSession.Replay),
-            nameof(ScopeSession.ScrewDrawings))
+            nameof(ScopeSession.ScrewDrawings), nameof(ScopeSession.IsSecondaryStep), nameof(ScopeSession.Field), nameof(ScopeSession.FieldProblem),
+            nameof(ScopeSession.CameraCapabilities))
     {
         CalibrateCommand = Command(session.StartScrewCalibration, () => session.CanCalibrateScrews);
         KeepCommand = Command(session.KeepScrewCalibration, () => Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt != CalibrationDoubt.OtherSide);
@@ -117,13 +118,16 @@ public sealed class GuidanceViewModel : PanelViewModel
             && (Panel == GuidancePanel.Focus || (Panel == GuidancePanel.Doubtful && Guidance.CalibrationDoubt == CalibrationDoubt.OtherSide)));
         OtherSideCommand = Command(session.GoToOtherSide, () => Panel == GuidancePanel.Comparison
             && Guidance.Comparison == SideComparison.GoToOtherSide && (!session.Focuser.IsConnected || session.CanDefocus));
-        DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating && Phase!.Kind == CalibrationPhaseKind.AwaitingTurn);
+        DoneCommand = Command(session.ConfirmScrewTurned, () => Panel == GuidancePanel.Calibrating ? Phase!.Kind == CalibrationPhaseKind.AwaitingTurn
+            : Session.IsSecondaryStep && !CanApply && Steps.Count > 0);
         RepeatCommand = Command(session.RepeatScrewTurn, () => Guidance.UnfeltScrew is not null);
         CalibrateMountCommand = Command(session.CalibrateMount, CanCalibrateMount);
         SkipMountCommand = Command(session.SkipMountCalibration, CanCalibrateMount);
         CancelCommand = Command(session.CancelScrewCalibration, () => Phase is not null);
         SwitchToFineCommand = Command(() => session.SetAnalysisMode(AnalysisMode.Fine),
             () => Panel == GuidancePanel.Collimated && Guidance.Mode == AnalysisMode.Coarse);
+        SwitchStepCommand = Command(() => session.SetSecondaryStep(!session.IsSecondaryStep), () => session.IsSecondaryStep
+            ? Phase is null && !Guidance.IsPaused : Panel == GuidancePanel.Collimated && session.CanShowField);
         ApplyCommand = Add(new RelayCommand<ScrewStep>(
             step => { if (step is not null) session.SimulateScrewTurn(step.Instruction); }, step => step is not null && CanApply));
     }
@@ -149,7 +153,7 @@ public sealed class GuidanceViewModel : PanelViewModel
     {
         GuidancePanel.Paused => Session.Focuser.IsBusy ? Texts.Get("GuidanceTitlePausedFocuser") : Texts.Get("GuidanceTitlePaused"),
         GuidancePanel.Calibrating => Texts.Get("GuidanceTitleCalibrating"),
-        GuidancePanel.Collimated => Texts.Get("GuidanceTitleCollimated"),
+        GuidancePanel.Collimated => Session.IsSecondaryStep ? Texts.Get("GuidanceTitleBalanced") : Texts.Get("GuidanceTitleCollimated"),
         GuidancePanel.SeeingTooPoor => Texts.Get("GuidanceTitleSeeingTooPoor"),
         GuidancePanel.Focus => FocusTitle(Guidance.FocusNeed),
         GuidancePanel.Camera => Texts.Get("GuidanceTitleCamera"),
@@ -195,7 +199,7 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
             CalibrationPhaseKind.MeasuringBaseline or CalibrationPhaseKind.MeasuringResponse when Obstacle is { } obstacle => obstacle,
-            CalibrationPhaseKind.MeasuringBaseline when Screw != ScrewID.A => null,
+            CalibrationPhaseKind.MeasuringBaseline when Screw != ScrewID.A => FieldWait,
             CalibrationPhaseKind.Failed when Guidance.UnfeltScrew is not null => Texts.Get("GuidanceHintRepeat"),
             CalibrationPhaseKind.MeasuringBaseline => Mirror == Mirror.Primary
                 ? Texts.Get("GuidanceHintPickScrewPrimary")
@@ -204,10 +208,14 @@ public sealed class GuidanceViewModel : PanelViewModel
                 ? Texts.Get("GuidanceHintSimulated")
                 : Mirror == Mirror.Primary && Session.Telescope.FocuserMovesWithPrimary == Answer.Yes ? Texts.Get("GuidanceHintRecenterFocuser")
                 : Texts.Get("GuidanceHintRecenter"),
+            CalibrationPhaseKind.MeasuringResponse => FieldWait,
             _ => null,
         },
-        GuidancePanel.Collimated when Session.Telescope.Type == TelescopeType.Rc => Texts.Get("GuidanceCollimatedRc"),
+        GuidancePanel.Collimated when Session.IsSecondaryStep => Texts.Get("GuidanceBalanced"),
+        GuidancePanel.Collimated when Session.Telescope.Type == TelescopeType.Rc =>
+            Session.CanShowField ? Texts.Get("GuidanceCollimatedRc") : Texts.Get("GuidanceCollimatedRcNoField"),
         GuidancePanel.Collimated => CollimatedHint(Guidance.Mode),
+        GuidancePanel.SeeingTooPoor when Session.IsSecondaryStep => Texts.Get("GuidanceSeeingTooPoorField"),
         GuidancePanel.SeeingTooPoor => Guidance.Mode == AnalysisMode.Coarse
             ? Texts.Get("GuidanceSeeingTooPoorCoarse")
             : Texts.Get("GuidanceSeeingTooPoorFine"),
@@ -223,9 +231,11 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Comparison => ComparisonHint,
         GuidancePanel.Instructions when Guidance.StarRoom == StarRoom.None => Texts.Get("GuidanceHintNoRoom"),
         GuidancePanel.Instructions when Guidance.StarRoom == StarRoom.Limited => Texts.Get("GuidanceAdviceInParts"),
-        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Obstacle ?? Texts.Get("LargeDetailWait") : Advice(Guidance.Instructions),
+        GuidancePanel.Instructions => Guidance.Instructions.Count == 0 ? Obstacle ?? FieldWait ?? Texts.Get("LargeDetailWait")
+            : Session.IsSecondaryStep ? FieldAdvice(Guidance.Instructions[0]) : Advice(Guidance.Instructions),
         _ when Session.Replay is not null => Texts.Get("GuidanceHintReplay"),
         _ when Obstacle is { } obstacle => obstacle,
+        _ when Session.IsSecondaryStep => Texts.Get("GuidanceHintField"),
         _ => Guidance.Mode == AnalysisMode.Coarse
             ? Texts.Get("GuidanceHintArrowCoarse")
             : Texts.Get("GuidanceHintArrowFine"),
@@ -324,7 +334,13 @@ public sealed class GuidanceViewModel : PanelViewModel
     /// <summary>Lets the focuser give the star the right size, on the side that is still to be compared or that the screw calibration needs, when there is one.</summary>
     public IRelayCommand DefocusCommand { get; }
 
-    /// <summary>The user has turned the screw.</summary>
+    /// <summary>The text of the button for <see cref="SwitchStepCommand"/>.</summary>
+    public string SwitchStepLabel => Session.IsSecondaryStep ? Texts.Get("GuidancePrimaryStep") : Texts.Get("GuidanceSecondaryStep");
+
+    /// <summary>Goes on to the secondary step of an RC once the primary step is done, or back to the primary step.</summary>
+    public IRelayCommand SwitchStepCommand { get; }
+
+    /// <summary>The user has turned the screw, in the wizard or in the secondary step: only pictures from now on count.</summary>
     public IRelayCommand DoneCommand { get; }
 
     /// <summary>Ends the wizard.</summary>
@@ -344,7 +360,11 @@ public sealed class GuidanceViewModel : PanelViewModel
 
     /// <summary>What keeps the star from being measured, or null; not for a few bad frames among good ones.</summary>
     private string? Obstacle => Session.LatestResult is null ? Texts.Get("GuidanceTitleCamera")
+        : Session.IsSecondaryStep ? Session.IsMeasured ? null : StatusViewModel.FieldObstacle(Session)
         : Session is { Estimate: null or { SampleCount: < ScopeSession.InstructionSamples }, LatestResult: { IsUsable: false } result } ? StatusViewModel.WarningFor(StatusViewModel.FirstProblem(result)) : null;
+
+    /// <summary>In the secondary step: that the measurement takes a while and the app says when it is ready. Null otherwise.</summary>
+    private string? FieldWait => Session.IsSecondaryStep ? Texts.Get("GuidanceHintFieldWait") : null;
 
     /// <summary>What the comparison of the two sides of focus is waiting for.</summary>
     private string ComparisonHint => Session.Replay is not null ? Texts.Get("GuidanceHintComparingReplay")
@@ -398,6 +418,12 @@ public sealed class GuidanceViewModel : PanelViewModel
         FocusNeed.TooFar => Texts.Get("FocusTitleTooFar"),
         _ => Texts.Get("FocusTitleSide"),
     };
+
+    /// <summary>How to go about an instruction of the secondary step, so that the app knows from when on pictures count.</summary>
+    /// <param name="first">The largest turn.</param>
+    /// <returns>The advice.</returns>
+    private string FieldAdvice(ScrewInstruction first) => CanApply ? Texts.Get("GuidanceAdviceFieldSimulated")
+        : AdviceForBig(first) is not null ? Texts.Get("GuidanceAdviceFieldBig") : Texts.Get("GuidanceAdviceField");
 
     /// <summary>How to go about the instructions.</summary>
     /// <param name="instructions">The instructions, the largest first; not empty.</param>

@@ -49,7 +49,8 @@
             <StackPanel Spacing="8" Margin="0,8,0,0" Visibility="{x:Bind Camera.ShowsFieldChoice, Mode=OneWay}">
                 <TextBlock Text="{local:ResourceText Key=CameraFieldStars}" Style="{StaticResource SectionTitle}" />
                 <StackPanel Style="{StaticResource Card}">
-                    <CheckBox Content="{local:ResourceText Key=CameraMeasureField}" IsChecked="{x:Bind Camera.ShowsField, Mode=TwoWay}" />
+                    <CheckBox Content="{local:ResourceText Key=CameraMeasureField}" IsChecked="{x:Bind Camera.ShowsField, Mode=TwoWay}"
+                              IsEnabled="{x:Bind Camera.CanChangeShowsField, Mode=OneWay}" />
                     <StackPanel Spacing="8" Visibility="{x:Bind Camera.ShowsFieldExposure, Mode=OneWay}">
                         <CheckBox Content="{local:ResourceText Key=CameraFieldAuto}" IsChecked="{x:Bind Camera.AutoFieldExposure, Mode=TwoWay}" />
                         <TextBlock Text="{x:Bind Camera.FieldExposureText, Mode=OneWay}" Style="{StaticResource BodyText}" />

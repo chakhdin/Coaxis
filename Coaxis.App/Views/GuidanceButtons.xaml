@@ -20,6 +20,7 @@
         <Button x:Name="Calibrate" Content="{x:Bind Guidance.CalibrateLabel, Mode=OneWay}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.CalibrateCommand}" />
         <Button x:Name="Keep" Content="{x:Bind Guidance.KeepLabel, Mode=OneWay}" Command="{x:Bind Guidance.KeepCommand}" />
         <Button x:Name="Done" Content="{local:ResourceText Key=GuidanceDone}" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Guidance.DoneCommand}" />
+        <Button x:Name="SwitchStep" Content="{x:Bind Guidance.SwitchStepLabel, Mode=OneWay}" Command="{x:Bind Guidance.SwitchStepCommand}" />
         <Button x:Name="Fine" Content="{local:ResourceText Key=GuidanceSwitchToFine}" Command="{x:Bind Guidance.SwitchToFineCommand}" />
         <Button x:Name="Cancel" Content="{local:ResourceText Key=GuidanceCancel}" Command="{x:Bind Guidance.CancelCommand}" />
     </StackPanel>

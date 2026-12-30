@@ -26,6 +26,12 @@ public enum AnalysisMode
 
     /// <summary>Near focus: Airy core plus a few diffraction rings.</summary>
     Fine,
+
+    /// <summary>
+    /// The field stars of an RC, for the secondary step. Never the mode of a single star: only of what is made from
+    /// <see cref="FieldBalanceMeter"/>, such as the screw calibration of the secondary.
+    /// </summary>
+    Field,
 }
 
 /// <summary>Quality flags of an analysis; serialised as the integer raw value, like the Swift OptionSet.</summary>

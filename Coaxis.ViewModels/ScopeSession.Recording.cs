@@ -166,9 +166,9 @@ public sealed partial class ScopeSession
         }
     }
 
-    /// <summary>The screw calibration that instructions are made with; null while the user has not said that it still fits.</summary>
+    /// <summary>The screw calibration that instructions are made with; null while the user has not said that it still fits, and in the secondary step, whose pictures of the field are not recorded.</summary>
     private ScrewCalibration? CalibrationInUse =>
-        ActiveScrewCalibration is { Side: not null } c && calibrationMonitor.Doubt(c.Mode) != CalibrationDoubt.MayHaveMoved ? c : null;
+        !IsSecondaryStep && ActiveScrewCalibration is { Side: not null } c && calibrationMonitor.Doubt(c.Mode) != CalibrationDoubt.MayHaveMoved ? c : null;
 
     /// <summary>Saves a frame if recording, and ends a full recording.</summary>
     /// <param name="image">The picture on screen.</param>

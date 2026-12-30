@@ -30,7 +30,8 @@ public sealed class StatusViewModel : PanelViewModel
             nameof(ScopeSession.FramesPerSecond), nameof(ScopeSession.StatusMessage), nameof(ScopeSession.RecordedFrames),
             nameof(ScopeSession.Seeing), nameof(ScopeSession.Guidance), nameof(ScopeSession.Focus),
             nameof(ScopeSession.Mount), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Focuser), nameof(ScopeSession.Replay),
-            nameof(ScopeSession.ShowsField), nameof(ScopeSession.Field), nameof(ScopeSession.FieldProblem)) =>
+            nameof(ScopeSession.ShowsField), nameof(ScopeSession.Field), nameof(ScopeSession.FieldProblem),
+            nameof(ScopeSession.IsSecondaryStep)) =>
         ResetFocusCommand = Command(session.ResetFocus);
 
     /// <summary>True when there is a measurement for the mode on screen; otherwise <see cref="WaitingText"/> is shown.</summary>
@@ -39,10 +40,11 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>Shown while there is no measurement.</summary>
     public string WaitingText => Session.LatestResult is null ? Texts.Get("StatusWaitingForFrames")
         : Session.Guidance.FocusNeed is FocusNeed.TooClose or FocusNeed.TooFar ? GuidanceViewModel.FocusTitle(Session.Guidance.FocusNeed)
+        : Session.IsSecondaryStep ? Texts.Get("StatusFieldMeasuring")
         : Texts.Get("StatusLookingForStar");
 
     /// <summary>What is measured.</summary>
-    public string ReadingTitle => Session.IsComaMeasured ? Texts.Get("StatusComa") : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Get("StatusShadowOffset") : Texts.Get("StatusRingAsymmetry");
+    public string ReadingTitle => Session.IsSecondaryStep ? Texts.Get("StatusImbalance") : Session.IsComaMeasured ? Texts.Get("StatusComa") : Session.AnalysisMode == AnalysisMode.Coarse ? Texts.Get("StatusShadowOffset") : Texts.Get("StatusRingAsymmetry");
 
     /// <summary>The measurement.</summary>
     public string Reading => CurrentEstimate is { } e ? Display.Reading(e.Mode, e.Error) : Display.None;
@@ -56,8 +58,9 @@ public sealed class StatusViewModel : PanelViewModel
     /// <summary>True when the error is too small to measure (shown in green).</summary>
     public bool IsWithinUncertainty => HasReading && Session.IsWithinUncertainty;
 
-    /// <summary>"Collimated", or "Almost there…" until it has held; null when the error can be measured or the seeing is too poor.</summary>
-    public string? ReadingState => !IsWithinUncertainty ? null : Session.Guidance.IsCollimated ? Texts.Get("StatusCollimated") : Texts.Get("StatusAlmost");
+    /// <summary>"Collimated" ("Balanced" in the secondary step), or "Almost there…" until it has held; null when the error can be measured or the seeing is too poor.</summary>
+    public string? ReadingState => !IsWithinUncertainty ? null : !Session.Guidance.IsCollimated ? Texts.Get("StatusAlmost")
+        : Session.IsSecondaryStep ? Texts.Get("StatusBalanced") : Texts.Get("StatusCollimated");
 
     /// <summary>How far the measurements agree, 0 to 1.</summary>
     public double Steadiness => CurrentEstimate is { Confidence: var c } && double.IsFinite(c) ? Math.Clamp(c, 0, 1) : 0;
@@ -92,12 +95,11 @@ public sealed class StatusViewModel : PanelViewModel
 
     /// <summary>What the field stars show, what they need or what they wait for; null while they are not measured.</summary>
     public string? FieldStars => !Session.ShowsField || !Session.CanShowField || Session.LatestResult is null ? null
-        : Session.IsFieldWaiting ? Texts.Get("StatusFieldWaiting")
-        : Session.Field is not { } f ? Session.FieldProblem is { } problem ? Texts.Format("StatusFieldProblem", problem) : Texts.Get("StatusFieldMeasuring")
+        : Session.IsFieldWaiting ? Session is { IsSecondaryStep: true, Guidance.IsPaused: false } ? Texts.Get("StatusFieldWaitingTurn") : Texts.Get("StatusFieldWaiting")
+        : FieldObstacle(Session) is { } obstacle ? obstacle
+        : Session.Field is not { } f ? Texts.Get("StatusFieldMeasuring")
         : f.Reading.Verdict == FieldVerdict.Usable ? Texts.Format("StatusFieldUsable", f.Reading.FieldStars.Count, OverlayScene.FieldGain)
-        : !f.IsExposureFound ? Texts.Get("StatusFieldExposing")
-        : f.Reading.Verdict == FieldVerdict.OneSided ? Texts.Get("StatusFieldOneSided")
-        : Texts.Format("StatusFieldTooFew", f.Reading.FieldStars.Count, FieldReading.FewestStars);
+        : Texts.Get("StatusFieldExposing");
 
     /// <summary>What is wrong with the picture.</summary>
     public IReadOnlyList<string> Warnings => Keep(ref warnings, WarningsFor(Session.LatestResult?.Quality ?? AnalysisQuality.None));
@@ -124,13 +126,22 @@ public sealed class StatusViewModel : PanelViewModel
     public IRelayCommand ResetFocusCommand { get; }
 
     /// <summary>The measurement for the mode on screen.</summary>
-    private RollingEstimator.Estimate? CurrentEstimate => Session.Estimate is { } e && e.Mode == Session.AnalysisMode ? e : null;
+    private RollingEstimator.Estimate? CurrentEstimate => Session.Estimate is { } e && e.Mode == Session.GuidedMode ? e : null;
 
     /// <summary>The seeing for the mode on screen.</summary>
     private SeeingReading? CurrentSeeing => SeeingFor(Session.AnalysisMode, Session.Seeing);
 
     /// <summary>The focus, shown only in Fine mode.</summary>
     private FocusReading? CurrentFocus => Session.AnalysisMode == AnalysisMode.Fine ? Session.Focus : null;
+
+    /// <summary>What keeps the field stars from being measured, and what to do about it.</summary>
+    /// <param name="session">The session.</param>
+    /// <returns>The text, or null when there is nothing for the user to do.</returns>
+    internal static string? FieldObstacle(ScopeSession session) => session.Field is not { } f
+        ? session.FieldProblem is { } problem ? Texts.Format("StatusFieldProblem", problem) : null
+        : f.Reading.Verdict == FieldVerdict.Usable || !f.IsExposureFound ? null
+        : f.Reading.Verdict == FieldVerdict.OneSided ? Texts.Get("StatusFieldOneSided")
+        : Texts.Format("StatusFieldTooFew", f.Reading.FieldStars.Count, FieldReading.FewestStars);
 
     /// <summary>The text for the mount's state.</summary>
     /// <param name="mount">The state.</param>

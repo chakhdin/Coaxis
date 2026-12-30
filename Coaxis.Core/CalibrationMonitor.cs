@@ -105,7 +105,7 @@ public sealed class CalibrationMonitor
     /// <summary>How far apart two readings are that differ by more than noise.</summary>
     /// <param name="mode">The analysis mode.</param>
     /// <returns>The distance, in the units of the mode's error.</returns>
-    private static double Noise(AnalysisMode mode) => mode == AnalysisMode.Coarse ? 0.004 : 0.02;
+    private static double Noise(AnalysisMode mode) => mode == AnalysisMode.Fine ? 0.02 : 0.004;
 
     /// <summary>Why the calibration of a mode may not fit.</summary>
     /// <param name="mode">The mode; it must have a calibration.</param>

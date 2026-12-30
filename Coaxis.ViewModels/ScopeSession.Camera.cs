@@ -248,6 +248,7 @@ public sealed partial class ScopeSession
         Stop();
         // A driver that hangs may keep the old source from ever stopping; the new one does not wait for that.
         sourceCalls = Task.WhenAny(sourceCalls, Task.Delay(TimeSpan.FromSeconds(SourceReleaseSeconds), services.Time));
+        SetSecondaryStep(false); // another star has its own field
         choose();
         CameraCapabilities = null;
         source = MakeSource();
@@ -538,6 +539,7 @@ public sealed partial class ScopeSession
     private void ResetEstimate()
     {
         estimator.Reset();
+        balance.Reset();
         seeingMonitor.Interrupt();
         Estimate = null;
     }

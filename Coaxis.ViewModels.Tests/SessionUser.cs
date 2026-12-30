@@ -17,8 +17,8 @@ namespace Coaxis.ViewModels.Tests;
 /// </summary>
 internal sealed class SessionUser : IDisposable
 {
-    /// <summary>Frames between two turns of the user: 4 seconds, to find the next screw.</summary>
-    private const int FramesPerTurn = 40;
+    /// <summary>Seconds between two turns of the user, to find the next screw.</summary>
+    private const double SecondsPerTurn = 4;
 
     /// <summary>Frames after which a session counts as endless: 10 minutes.</summary>
     private const int FrameLimit = 6000;
@@ -126,6 +126,78 @@ internal sealed class SessionUser : IDisposable
         user.Session.Stop();
     });
 
+    /// <summary>
+    /// With an RC whose coma is removed, following the app calibrates the screws of the secondary and balances the astigmatism of the field stars. The
+    /// astigmatism that is the same everywhere stays, and does not keep the app from ending.
+    /// </summary>
+    /// <param name="tilt">The secondary's tilt at the start, pixels of shadow movement. The primary makes up for its coma.</param>
+    /// <param name="everywhere">The astigmatism that is the same over the whole field, pixels at zoom 1.</param>
+    /// <param name="mostTurns">The most turns that this may take.</param>
+    /// <param name="hasMount">Whether there is a mount.</param>
+    /// <returns>The running test.</returns>
+    public static Task BalancesTheField(Point2 tilt, Point2 everywhere, int mostTurns, bool hasMount = false) => Run(async f =>
+    {
+        RcTelescope rc = Balanceable(tilt) with { ConstantAstigmatism = everywhere };
+        SyntheticFrameSource star = FieldStar(rc);
+        using var user = new SessionUser(f, star);
+        await user.OpenSecondaryStep(hasMount);
+        await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
+
+        double left = OffBalance(star), uncertainty = user.Session.Uncertainty!.Value;
+        Assert.True(left < Math.Min(0.015, 2 * uncertainty), $"left with {left} ± {uncertainty} after {user.Turns} turns");
+        Assert.True(user.Turns <= mostTurns, $"{user.Turns} turns");
+        Assert.Equal(rc.Primary, star.Scene.Rc!.Primary);
+        Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);
+        await user.Session.FlushAsync();
+        ScrewCalibration made = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
+        Assert.Equal((Mirror.Secondary, AnalysisMode.Field), (made.Mirror, made.Mode));
+        int turns = user.Turns, frames = user.Frames;
+        await user.Follow(() => user.Frames == frames + 100); // nothing more to do for 50 seconds
+        Assert.Equal(turns, user.Turns);
+        user.Session.Stop();
+    });
+
+    /// <summary>A telescope whose secondary is tilted, with the primary tilted against it so that there is no coma.</summary>
+    /// <param name="tilt">The secondary's tilt, pixels of shadow movement.</param>
+    /// <returns>The telescope.</returns>
+    public static RcTelescope Balanceable(Point2 tilt) => new()
+    {
+        Primary = RcMirror.DefaultPrimary with { Tilt = tilt * -1 }, Secondary = RcMirror.DefaultSecondary with { Tilt = tilt },
+    };
+
+    /// <summary>An RC with its field stars, seen through seeing and noise.</summary>
+    /// <param name="rc">The telescope.</param>
+    /// <returns>The star.</returns>
+    public static SyntheticFrameSource FieldStar(RcTelescope rc) => new(SyntheticFrameSource.SceneSettings.DefaultRc with
+    {
+        Width = 480, Height = 327, OuterRadius = 30, InnerRadius = 13.5, Rc = rc,
+    });
+
+    /// <summary>How far the astigmatism of a simulated RC really is from balance, as a share of the stars' radius.</summary>
+    /// <param name="star">The star.</param>
+    /// <returns>The error that the app should show.</returns>
+    public static double OffBalance(SyntheticFrameSource star) =>
+        2 * star.Scene.Rc!.AstigmatismCenter.Length * star.Scene.Rc.DesignAstigmatism / star.Scene.OuterRadius;
+
+    /// <summary>Opens the app with an RC whose centre star is done, and goes to the secondary step.</summary>
+    /// <param name="hasMount">Whether a mount is connected.</param>
+    /// <returns>A task that completes in the secondary step.</returns>
+    public async Task OpenSecondaryStep(bool hasMount = false)
+    {
+        f.Camera.Field = settings =>
+        {
+            Task<LumaImage> picture = Task.Run(() => Star.RenderField(settings));
+            fieldPicture = picture;
+            return picture;
+        };
+        await Open(hasMount);
+        if (Session.Telescope.Type != TelescopeType.Rc) Session.CreateProfile("RC10", new Telescope(TelescopeType.Rc, Answer.No, Answer.No));
+        await WaitFor(() => Session.CameraCapabilities is not null, "the camera");
+        Session.SetFocusSide(FocusSide.Outside);
+        Session.SetSecondaryStep(true);
+        Assert.True(Session.IsSecondaryStep);
+    }
+
     /// <summary>What is left at the end, as shares of the ring's radius.</summary>
     /// <param name="Coma">The real coma.</param>
     /// <param name="Uncertainty">What the app says can be measured.</param>
@@ -156,6 +228,9 @@ internal sealed class SessionUser : IDisposable
 
     /// <summary>Whether the user is taking the star through focus by hand, as the comparison asks.</summary>
     private bool isCrossing;
+
+    /// <summary>The picture of the field that was asked for last.</summary>
+    private volatile Task fieldPicture = Task.CompletedTask;
 
     /// <summary>Frames until the user makes the next turn.</summary>
     private int rest;
@@ -229,11 +304,15 @@ internal sealed class SessionUser : IDisposable
         await WaitFor(() => Session.Focuser.IsConnected, "the focuser");
     }
 
-    /// <summary>Lets a frame pass, 0.1 seconds.</summary>
+    /// <summary>Seconds from frame to frame. In the secondary step the live star matters little, and a slow camera saves the test drawing it.</summary>
+    private double FrameSeconds => Session.IsSecondaryStep ? 0.5 : 0.1;
+
+    /// <summary>Lets a frame pass.</summary>
     /// <returns>A task that completes when the app has handled it.</returns>
     public async Task Frame()
     {
-        f.Time.Advance(TimeSpan.FromSeconds(0.1));
+        f.Time.Advance(TimeSpan.FromSeconds(FrameSeconds));
+        await fieldPicture; // drawing one takes longer than a frame
         await Star.ApplyAsync(f.Camera.Applied!);
         await f.FeedOne(Session, Star.RenderFrame()!.Value.Frame.Image);
         Frames++;
@@ -310,9 +389,10 @@ internal sealed class SessionUser : IDisposable
                 double amount = Math.Abs(turn.Turns) < GuidanceSolver.TinyTurn ? Math.CopySign(1.0 / 64, turn.Turns) // "a tiny amount"
                     : Math.Abs(turn.Turns) > 0.5 ? turn.Turns / 2 : turn.Turns; // "do about half"
                 Turn(turn.Screw, amount);
+                if (Session.IsSecondaryStep) Panel.DoneCommand.Execute(null);
                 made.Push((turn.Screw, amount));
                 Turns++;
-                rest = FramesPerTurn;
+                rest = (int)(SecondsPerTurn / FrameSeconds);
                 break;
         }
     }
@@ -323,7 +403,7 @@ internal sealed class SessionUser : IDisposable
     private void Turn(ScrewID screw, double turns)
     {
         double done = turns * (1 + 0.05 * Math.Clamp(hand.NextGaussian(), -2, 2));
-        Star.TurnScrew(screw, done, Star.Scene.Rc is null ? Mirror.Secondary : Mirror.Primary);
+        Star.TurnScrew(screw, done, Star.Scene.Rc is null || Session.IsSecondaryStep ? Mirror.Secondary : Mirror.Primary);
         if (Star.Scene.Rc is null) Star.MoveStar(Star.Scene.ScrewResponses[screw] * (done * StarShift));
     }
 

@@ -53,7 +53,7 @@
     <value>During calibration the app measures the pattern, then asks you to tighten each screw by a small amount (1/8 turn in Coarse, 1/16 in Fine). Turn it, keep your hand clear of the light path, tap **Done**, and wait while it measures. Recenter the star if it moved.</value>
   </data>
   <data name="HelpCalibratingTheScrewsOrder" xml:space="preserve">
-    <value>Pick any screw as A; B and C follow clockwise. On an SCT, look at the secondary screws from the front. On an RC, look at the primary screws from behind. The drawing beside the instruction shows the screws as you see them there, and Settings shows them under Telescope.</value>
+    <value>Pick any screw as A; B and C follow clockwise. On an SCT, look at the secondary screws from the front. On an RC, look at the primary screws from behind and at the secondary screws from the front. The drawing beside the instruction shows the screws as you see them there, and Settings shows them under Telescope.</value>
   </data>
   <data name="HelpCalibratingTheScrewsRotate" xml:space="preserve">
     <value>If the drawing does not match your telescope, tap **Rotate** under it in Settings until it does. Each tap turns it clockwise by one hour on a clock, and 12 taps bring it back. The app remembers this for each telescope and each mirror. Only the drawings turn: the letters of the screws, the screw calibration and the instructions stay the same.</value>
@@ -80,7 +80,7 @@
     <value>Under Telescope in Settings you can change the type later. If the telescope has screw calibrations, the app asks first, because those that do not fit the other type are deleted. A profile made before there was a choice is an SCT.</value>
   </data>
   <data name="HelpTelescopeProfilesRc" xml:space="preserve">
-    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. For now, the app guides only the primary screws of an RC, by the star in the center. That alone does not prove that the telescope is collimated. With an RC profile, **Simulated Star** shows an RC: turn it on in Settings to try this indoors.</value>
+    <value>For an RC (Ritchey-Chrétien) the app also asks whether the focuser moves with the primary screws, and whether a reducer or flattener is fitted. Choose **I don't know** if you are not sure. With a reducer or flattener, results are less certain, and the app says so. An RC has two steps: the **primary step** removes the coma of the star in the center with the primary screws, and the **secondary step** balances the astigmatism of the stars around it with the secondary screws. The star in the center alone does not prove that the telescope is collimated. With an RC profile, **Simulated Star** shows an RC: turn it on in Settings to try this indoors.</value>
   </data>
   <data name="HelpTelescopeProfiles3" xml:space="preserve">
     <value>To go back to a telescope, choose it in **Profile**. Everything you set up for it comes back.</value>
@@ -360,7 +360,7 @@
     <value>Pick any primary screw as A. B and C follow clockwise as you look at the back of the scope.</value>
   </data>
   <data name="GuidanceCollimatedRc" xml:space="preserve">
-    <value>The star in the center looks right. That alone does not prove that an RC is collimated: the app cannot check the stars away from the center yet.</value>
+    <value>The star in the center looks right. That alone does not prove that an RC is collimated: go on to the secondary step, which uses the stars away from the center.</value>
   </data>
   <data name="GuidanceCautionReducer" xml:space="preserve">
     <value>A reducer or flattener is fitted, so the results are less certain.</value>
@@ -1061,7 +1061,7 @@
     <value>The app takes higher positions of a motor focuser as further out. If yours counts the other way, inside and outside are exchanged in the app. That does no harm as long as you always use the focuser; if you also name the side by hand, use the names that the app gives with the focuser.</value>
   </data>
   <data name="HelpCalibratingTheScrewsSide" xml:space="preserve">
-    <value>A screw calibration belongs to the side of focus on which it was made. When the star is on the other side, the app gives no instructions: go back to the first side, or tap **Recalibrate**. In Coarse mode, that of an RC's primary fits both sides. A calibration made before the app asked for the side is taken for the present side when you tap **It Hasn't Moved**.</value>
+    <value>A screw calibration belongs to the side of focus on which it was made. When the star is on the other side, the app gives no instructions: go back to the first side, or tap **Recalibrate**. In Coarse mode, those of an RC's primary and secondary fit both sides. A calibration made before the app asked for the side is taken for the present side when you tap **It Hasn't Moved**.</value>
   </data>
   <data name="GuidanceHintSideNotSaved" xml:space="preserve">
     <value>The screws were calibrated before the app asked for the side of focus. If the camera has been taken off or turned since then, or the star was on the other side of focus, recalibrate.</value>
@@ -1242,6 +1242,65 @@
     <value>**Field stars**, away from the center, show what the star in the center cannot. Turn on **Measure field stars** under Camera. Every few seconds the app then takes a picture of the whole sensor, shows it in place of the live star, and draws a line across each field star in the direction in which it is stretched by astigmatism. This works with ZWO cameras, ASCOM and Alpaca cameras and the simulated star, not with other USB cameras.</value>
   </data>
   <data name="HelpTelescopeProfilesRcField2" xml:space="preserve">
-    <value>Remove the coma first: with the shadow close to the rim, the stars cannot be measured. The app uses up to eight field stars and needs at least five that surround the center: fewer always seem to agree, and stars on one side don't show what is balanced. Stars that overlap, are cut off, too bright or too faint are left out and have a dashed ring. The app chooses the exposure and gain for these pictures. If there are too few stars, tap **Longer** to double the exposure, or choose a field with more bright stars, such as one in the Milky Way. For now the app only shows the astigmatism; it gives no instructions for the secondary screws.</value>
+    <value>Remove the coma first: with the shadow close to the rim, the stars cannot be measured. The app uses up to eight field stars and needs at least five that surround the center: fewer always seem to agree, and stars on one side don't show what is balanced. Stars that overlap, are cut off, too bright or too faint are left out and have a dashed ring. The app chooses the exposure and gain for these pictures. If there are too few stars, tap **Longer** to double the exposure, or choose a field with more bright stars, such as one in the Milky Way.</value>
+  </data>
+  <data name="GuidanceTitleBalanced" xml:space="preserve">
+    <value>The field stars are balanced</value>
+    <comment>The astigmatism of the stars around the center is balanced.</comment>
+  </data>
+  <data name="GuidanceBalanced" xml:space="preserve">
+    <value>The secondary step is done. Turning the secondary can bring back coma, so go back to the primary step and check the star in the center.</value>
+  </data>
+  <data name="GuidanceSeeingTooPoorField" xml:space="preserve">
+    <value>What is left is hidden by the wobble of the air. Wait for steadier air; the app keeps measuring.</value>
+  </data>
+  <data name="GuidanceCollimatedRcNoField" xml:space="preserve">
+    <value>The star in the center looks right. That alone does not prove that an RC is collimated: the stars away from the center must be checked too. For that, use Coarse mode and a camera that gives pictures of the whole sensor.</value>
+  </data>
+  <data name="GuidanceHintField" xml:space="preserve">
+    <value>The secondary is adjusted by the field stars. Remove the coma in the primary step first. Then calibrate the secondary screws to get screw-by-screw instructions.</value>
+  </data>
+  <data name="GuidanceHintFieldWait" xml:space="preserve">
+    <value>Don't turn a screw now. The app takes several pictures of the field stars and says when the next measurement is ready.</value>
+  </data>
+  <data name="GuidanceAdviceField" xml:space="preserve">
+    <value>The measurement is ready. Make only the first adjustment, recenter the star if needed, then tap Done.</value>
+  </data>
+  <data name="GuidanceAdviceFieldBig" xml:space="preserve">
+    <value>The measurement is ready. That is a big correction: do about half, recenter the star if needed, then tap Done.</value>
+  </data>
+  <data name="GuidanceAdviceFieldSimulated" xml:space="preserve">
+    <value>The measurement is ready. Apply turns the simulated screw.</value>
+  </data>
+  <data name="GuidancePrimaryStep" xml:space="preserve">
+    <value>Primary Step</value>
+  </data>
+  <data name="GuidanceSecondaryStep" xml:space="preserve">
+    <value>Secondary Step</value>
+  </data>
+  <data name="StatusImbalance" xml:space="preserve">
+    <value>Off balance</value>
+  </data>
+  <data name="StatusBalanced" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="StatusFieldWaitingTurn" xml:space="preserve">
+    <value>The field stars are measured again once you have turned the screw.</value>
+  </data>
+  <data name="LargeBalanced" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="LargeFieldProblem" xml:space="preserve">
+    <value>Field not measured</value>
+  </data>
+  <data name="LargeImbalance" xml:space="preserve">
+    <value>Off balance: {0}</value>
+    <comment>{0} is a percentage with its uncertainty, such as 3.4% ± 0.5%.</comment>
+  </data>
+  <data name="HelpTelescopeProfilesRcSecondary" xml:space="preserve">
+    <value>When the primary step is done, tap **Secondary Step**. The app then measures the field stars and guides the secondary screws, which need a screw calibration of their own. **Off balance** says how far the astigmatism is from being even around the center. The lines need not vanish: they must balance on opposite sides. Astigmatism that is the same over the whole field does not count, because the secondary screws cannot remove it.</value>
+  </data>
+  <data name="HelpTelescopeProfilesRcSecondary2" xml:space="preserve">
+    <value>A measurement takes at least two pictures. Turn a screw only when the app says that the measurement is ready, one screw at a time, and tap **Done** after each turn: only pictures taken after that count. Turning the secondary can bring back coma, so tap **Primary Step** afterwards and check the star in the center again.</value>
   </data>
 </root>

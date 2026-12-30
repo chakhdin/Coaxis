@@ -20,11 +20,11 @@ public static class Display
     /// <returns>The text.</returns>
     public static string Percent(double error) => Number(error * 100, 1, Texts.Get("Percent"));
 
-    /// <summary>The measurement as the readout shows it: a percentage in Coarse, a plain number in Fine.</summary>
+    /// <summary>The measurement as the readout shows it: a plain number in Fine, or else a percentage.</summary>
     /// <param name="mode">The mode it was measured in.</param>
     /// <param name="error">The error.</param>
     /// <returns>The text.</returns>
-    public static string Reading(AnalysisMode mode, double error) => mode == AnalysisMode.Coarse ? Percent(error) : Number(error, 3);
+    public static string Reading(AnalysisMode mode, double error) => mode == AnalysisMode.Fine ? Number(error, 3) : Percent(error);
 
     /// <summary>A value and how far it can be from the truth.</summary>
     /// <param name="value">The value, as text.</param>

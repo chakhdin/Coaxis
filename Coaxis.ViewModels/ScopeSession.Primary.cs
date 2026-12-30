@@ -71,10 +71,10 @@ public sealed partial class ScopeSession
     /// <returns>The opposite one.</returns>
     private static FocusSide Opposite(FocusSide side) => side == Core.FocusSide.Inside ? Core.FocusSide.Outside : Core.FocusSide.Inside;
 
-    /// <summary>What <see cref="Estimate"/> becomes: the coma where it is known, or else the smoothed measurement.</summary>
+    /// <summary>What <see cref="Estimate"/> becomes: the imbalance in the secondary step, the coma where it is known, or else the smoothed measurement.</summary>
     /// <returns>The estimate, or null without one.</returns>
-    private RollingEstimator.Estimate? CurrentEstimate() =>
-        estimator.Current is { } e && IsComaMeasured ? ActiveScrewCalibration!.SecondaryOffset!.ComaOf(e, FocusSide!.Value) : estimator.Current;
+    private RollingEstimator.Estimate? CurrentEstimate() => IsSecondaryStep ? balance.Current
+        : estimator.Current is { } e && IsComaMeasured ? ActiveScrewCalibration!.SecondaryOffset!.ComaOf(e, FocusSide!.Value) : estimator.Current;
 
     /// <summary>
     /// Compares the two sides of focus when the coma is not known. The first side is measured once; when the star has come to the

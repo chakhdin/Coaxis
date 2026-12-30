@@ -33,7 +33,8 @@ public sealed class CameraViewModel : PanelViewModel
         : base(session, nameof(ScopeSession.CameraSettings), nameof(ScopeSession.CameraCapabilities), nameof(ScopeSession.AutoExposure),
             nameof(ScopeSession.CameraChoice), nameof(ScopeSession.UsesSimulatedStar), nameof(ScopeSession.Mount),
             nameof(ScopeSession.IsPickingDevice), nameof(ScopeSession.Replay), nameof(ScopeSession.Telescope), nameof(ScopeSession.AnalysisMode),
-            nameof(ScopeSession.ShowsField), nameof(ScopeSession.FieldSettings), nameof(ScopeSession.AutoFieldExposure))
+            nameof(ScopeSession.ShowsField), nameof(ScopeSession.FieldSettings), nameof(ScopeSession.AutoFieldExposure),
+            nameof(ScopeSession.IsSecondaryStep))
     {
         PickAscomCommand = Add(new AsyncRelayCommand(PickAscomAsync, () => CanChoose));
         FindAlpacaCommand = Add(new AsyncRelayCommand(FindAlpacaAsync, () => CanChoose));
@@ -197,6 +198,9 @@ public sealed class CameraViewModel : PanelViewModel
         get => Session.ShowsField;
         set => Session.SetShowsField(value);
     }
+
+    /// <summary>Whether the user can turn the field stars on and off: not in the secondary step, which needs them.</summary>
+    public bool CanChangeShowsField => !Session.IsSecondaryStep;
 
     /// <summary>Whether the exposure of the field stars is shown.</summary>
     public bool ShowsFieldExposure => ShowsField && ShowsExposure && Session.FieldSettings is not null;

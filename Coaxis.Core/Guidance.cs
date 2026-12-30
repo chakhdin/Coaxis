@@ -77,11 +77,13 @@ public static class Point2CrossExtensions
 
 /// <summary>
 /// Learned effect of each screw on the measured error vector. The error vector is the shadow offset
-/// divided by the ring radius (coarse mode) or the ring asymmetry vector (fine mode). Both are
+/// divided by the ring radius (coarse mode), the ring asymmetry vector (fine mode) or the imbalance of the astigmatism divided by the
+/// stars' radius (field stars). All are
 /// independent of zoom, so the calibration stays valid until the camera is turned in the telescope or the star is taken to
 /// the other side of focus. Tilt moves the shadow the same way on both sides, but a mechanically offset secondary the
 /// opposite way, and one picture does not tell them apart: so a calibration is not converted to the other side. Only for the
-/// primary of an RC does the app compare the sides, which gives <see cref="SecondaryOffset"/>; that calibration fits both.
+/// primary of an RC does the app compare the sides, which gives <see cref="SecondaryOffset"/>; that calibration fits both, as does
+/// one made with the field stars.
 /// Immutable: the responses and the star's shifts are copied on construction, so no two calibrations share a dictionary.
 /// JSON has the Swift shape: <c>responses</c> is a flat array <c>[screw, point, screw, point]</c>
 /// (written in screw order here; Swift writes hash order).
@@ -156,10 +158,11 @@ public sealed record ScrewCalibration
 
     /// <summary>
     /// Whether it holds on both sides of focus: a tilt of the primary moves the shadow the same way on both, and
-    /// <see cref="SecondaryOffset"/> accounts for the rest. A Fine measurement is not compared between the sides.
+    /// <see cref="SecondaryOffset"/> accounts for the rest. The astigmatism of the field stars is given for the side that it
+    /// is measured on. A Fine measurement is not compared between the sides.
     /// </summary>
     [JsonIgnore]
-    public bool FitsBothSides => Mirror == Mirror.Primary && Mode == AnalysisMode.Coarse;
+    public bool FitsBothSides => Mode == AnalysisMode.Field || (Mirror == Mirror.Primary && Mode == AnalysisMode.Coarse);
 
     /// <summary>The analysis mode the calibration was measured in.</summary>
     [JsonRequired]
@@ -482,7 +485,7 @@ public sealed class ScrewCalibrator
         Mirror = mirror;
         Mode = mode;
         Step = StepFor(mode);
-        MinimumChange = mode == AnalysisMode.Coarse ? 0.004 : 0.02;
+        MinimumChange = mode == AnalysisMode.Fine ? 0.02 : 0.004;
         Phase = CalibrationPhase.MeasuringBaseline(ScrewID.A);
     }
 
@@ -495,10 +498,10 @@ public sealed class ScrewCalibrator
     /// <summary>The analysis mode being calibrated.</summary>
     public AnalysisMode Mode { get; }
 
-    /// <summary>Turn used per screw, in turns: 1/8 (coarse) or 1/16 (fine).</summary>
+    /// <summary>Turn used per screw, in turns: 1/8, or 1/16 in fine.</summary>
     public double Step { get; }
 
-    /// <summary>Smallest error-vector change a step must produce to count as a real response: 0.004 (coarse) or 0.02 (fine).</summary>
+    /// <summary>Smallest error-vector change a step must produce to count as a real response: 0.004, or 0.02 in fine.</summary>
     public double MinimumChange { get; }
 
     /// <summary>Where the wizard is.</summary>
@@ -515,8 +518,8 @@ public sealed class ScrewCalibrator
 
     /// <summary>The calibration turn for a mode (Swift's static <c>step(for:)</c>; renamed because C# cannot share the name with <see cref="Step"/>).</summary>
     /// <param name="mode">The analysis mode.</param>
-    /// <returns>1/8 turn for coarse, 1/16 for fine.</returns>
-    public static double StepFor(AnalysisMode mode) => mode == AnalysisMode.Coarse ? 1.0 / 8 : 1.0 / 16;
+    /// <returns>1/16 turn for fine, 1/8 for the others.</returns>
+    public static double StepFor(AnalysisMode mode) => mode == AnalysisMode.Fine ? 1.0 / 16 : 1.0 / 8;
 
     /// <summary>
     /// Records a stable measurement of the error vector. Ignored unless measuring. A response smaller than
@@ -654,9 +657,9 @@ public static class GuidanceSolver
 
     /// <summary>The error vector a guidance solver works on, from a smoothed estimate.</summary>
     /// <param name="e">The estimate.</param>
-    /// <returns>Coarse: the vector divided by the radius (at least 1e-9); fine: the vector itself.</returns>
+    /// <returns>Coarse and field stars: the vector divided by the radius (at least 1e-9); fine: the vector itself.</returns>
     public static Point2 ErrorVector(RollingEstimator.Estimate e) =>
-        e.Mode == AnalysisMode.Coarse ? e.Vector / SwiftMath.Max(e.Radius, 1e-9) : e.Vector;
+        e.Mode == AnalysisMode.Fine ? e.Vector : e.Vector / SwiftMath.Max(e.Radius, 1e-9);
 }
 
 /// <summary>What can be said about a telescope whose error is too small to measure.</summary>
@@ -684,7 +687,7 @@ public sealed class CollimationDetector
     /// back, and how many times smaller before one of too poor seeing is. The uncertainty itself varies by about 15 % from one
     /// few seconds to the next in the same air.
     /// </summary>
-    internal const double LimitMargin = 1.4;
+    public const double LimitMargin = 1.4;
 
     /// <summary>When the error first went under the uncertainty, seconds; null when it is not under or there is a verdict.</summary>
     private double? belowSince;

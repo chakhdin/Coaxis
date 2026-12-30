@@ -57,7 +57,8 @@ public sealed partial class ScopeSession
     public SeeingReading? Seeing { get => seeing; private set => SetProperty(ref seeing, value); }
 
     /// <summary>The uncertainty of <see cref="Estimate"/>, in the units of its error; null until measured. Changes with <see cref="Estimate"/> and <see cref="Seeing"/>.</summary>
-    public double? Uncertainty => MeasurementUncertainty.Of(Estimate, Seeing) is not { } u ? null
+    public double? Uncertainty => IsSecondaryStep ? balance.Uncertainty
+        : MeasurementUncertainty.Of(Estimate, Seeing) is not { } u ? null
         : IsComaMeasured ? ActiveScrewCalibration!.SecondaryOffset!.UncertaintyOfComa(u) : u;
 
     /// <summary>
@@ -68,11 +69,11 @@ public sealed partial class ScopeSession
     {
         CollimationVerdict.Collimated => true,
         CollimationVerdict.SeeingTooPoor => false,
-        _ => !IsComaUnknown && IsErrorHidden && Uncertainty <= MeasurementUncertainty.Limit(AnalysisMode),
+        _ => !IsComaUnknown && IsErrorHidden && Uncertainty <= MeasurementUncertainty.Limit(GuidedMode),
     };
 
     /// <summary>Whether the error is smaller than its uncertainty at this moment.</summary>
-    private bool IsErrorHidden => Estimate is { } e && e.Error < Uncertainty;
+    private bool IsErrorHidden => Estimate is { } e && e.Error < JudgedUncertainty;
 
     /// <summary>Play a sound when the scope becomes collimated.</summary>
     public bool SoundCues => preferences.SoundCues;
@@ -84,10 +85,10 @@ public sealed partial class ScopeSession
     public bool CompensatesBacklash => preferences.CompensatesBacklash;
 
     /// <summary>The mirror whose screws are calibrated and turned now, or were when the replayed frame was recorded.</summary>
-    private Mirror Mirror => recordedMirror ?? Telescope.CenterStarMirror;
+    private Mirror Mirror => recordedMirror ?? (IsSecondaryStep ? Mirror.Secondary : Telescope.CenterStarMirror);
 
-    /// <summary>The screw calibration for the mirror and the mode in use, or null.</summary>
-    private ScrewCalibration? ActiveScrewCalibration => calibrations.GetValueOrDefault((Mirror, AnalysisMode));
+    /// <summary>The screw calibration for the mirror and the measurement in use, or null.</summary>
+    private ScrewCalibration? ActiveScrewCalibration => calibrations.GetValueOrDefault((Mirror, GuidedMode));
 
     /// <summary>True when the wizard has enough samples, but they differ too much to be used.</summary>
     internal bool IsCalibrationUnsteady => calibrator is { Phase.IsMeasuring: true }
@@ -99,6 +100,7 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (mode == AnalysisMode) return;
+        SetSecondaryStep(false);
         AnalysisMode = mode;
         calibrator = null; // calibrations are per mode
         calibrationMonitor.Restart();
@@ -121,7 +123,7 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         if (!CanCalibrateScrews || FocusSide is not { } side) return;
-        calibrator = new ScrewCalibrator(AnalysisMode, Mirror, side);
+        calibrator = new ScrewCalibrator(GuidedMode, Mirror, side);
         starShifts.Clear();
         shiftMeter.Restart();
         ForgetFirstSide(); // the turns to come change the coma
@@ -132,15 +134,20 @@ public sealed partial class ScopeSession
         RecenterForScrewStep(); // measure the baseline with the star centred
     }
 
-    /// <summary>The user finished turning the screw the wizard asked for; ignored at any other time and while guidance is paused.</summary>
+    /// <summary>
+    /// The user finished turning the screw that the wizard asked for, or in the secondary step the one of an instruction; ignored at any other
+    /// time and while guidance is paused.
+    /// </summary>
     public void ConfirmScrewTurned()
     {
         services.Ui.VerifyAccess();
         if (Guidance.IsPaused) return;
+        if (calibrator is null) ConfirmSecondaryTurn();
         if (calibrator is not { Phase: { Kind: CalibrationPhaseKind.AwaitingTurn, Screw: { } screw } } wizard) return;
         (source as SyntheticFrameSource)?.TurnScrew(screw, wizard.Step, Mirror);
         wizard.ConfirmTurn();
         ResetEstimate(); // measure only frames taken after the turn
+        ForgetField();
         RefreshGuidance();
         if (wizard.Mirror == Mirror.Primary) framesToRecenter = FreshFrames; // first see how far the turn moved the star
         else RecenterForScrewStep(); // a turn moves the star
@@ -153,6 +160,7 @@ public sealed partial class ScopeSession
         if (calibrator is not { UnfeltScrew: not null } wizard) return;
         wizard.RepeatTurn();
         ResetEstimate();
+        ForgetField();
         RefreshGuidance();
         RecenterForScrewStep(); // measure with the star centred
     }
@@ -162,7 +170,8 @@ public sealed partial class ScopeSession
     {
         services.Ui.VerifyAccess();
         calibrator = null;
-        RefreshGuidance();
+        if (IsSecondaryStep) SecondaryTurned(); // perhaps, without saying so
+        else RefreshGuidance();
     }
 
     /// <summary>
@@ -178,7 +187,7 @@ public sealed partial class ScopeSession
             calibrations[(kept.Mirror, kept.Mode)] = kept with { Side = side };
             PersistCalibrations();
         }
-        calibrationMonitor.Keep(AnalysisMode, calibrations.Values.Where(c => c.Mirror == Mirror));
+        calibrationMonitor.Keep(GuidedMode, calibrations.Values.Where(c => c.Mirror == Mirror));
         RefreshGuidance();
     }
 
@@ -186,7 +195,7 @@ public sealed partial class ScopeSession
     public void ClearScrewCalibration()
     {
         services.Ui.VerifyAccess();
-        calibrations.Remove((Mirror, AnalysisMode));
+        calibrations.Remove((Mirror, GuidedMode));
         ForgetFirstSide(); // the comparison was for that screw calibration
         PersistCalibrations();
         RefreshGuidance();
@@ -201,6 +210,7 @@ public sealed partial class ScopeSession
         star.TurnScrew(instruction.Screw, instruction.Turns, Mirror);
         ResetEstimate(); // the pattern just changed
         ForgetField();
+        if (IsSecondaryStep) RefreshGuidance(); // the frames that go on do not renew it
     }
 
     /// <summary>Turns the collimated sound on or off.</summary>
@@ -280,22 +290,13 @@ public sealed partial class ScopeSession
     /// <param name="measured">Whether the frame could be measured (its star was found).</param>
     private void UpdateGuidance(bool measured)
     {
-        if (calibrator is { Phase.IsMeasuring: true } wizard
-            && Estimate is { SampleCount: >= CalibrationSamples, Confidence: >= CalibrationConfidence } e)
+        if (IsSecondaryStep) // its measurements come with the pictures of the field
         {
-            if (wizard.Mirror == Mirror.Primary) TakeStarShift(wizard);
-            wizard.Record(GuidanceSolver.ErrorVector(e), Uncertainty ?? Seeing?.Scatter ?? 0);
-            ResetEstimate();
-            if (wizard.Result is { } result)
-            {
-                calibrations[(result.Mirror, result.Mode)] = result.FitsBothSides ? result with { StarShifts = starShifts } : result;
-                PersistCalibrations();
-                calibrator = null;
-                calibrationMonitor.Calibrated(result.Mode);
-                services.Feedback.CalibrationFinished();
-            }
-            else services.Feedback.Step();
+            RefreshGuidance();
+            return;
         }
+        if (calibrator is { Phase.IsMeasuring: true } wizard
+            && Estimate is { SampleCount: >= CalibrationSamples, Confidence: >= CalibrationConfidence } e) RecordScrewStep(wizard, e);
         if (calibrator is null)
         {
             CompareSides(measured);
@@ -307,16 +308,35 @@ public sealed partial class ScopeSession
         RefreshGuidance();
     }
 
+    /// <summary>Gives the wizard a measurement, and keeps the screw calibration when that was the last one.</summary>
+    /// <param name="wizard">The wizard, while it measures.</param>
+    /// <param name="measurement">The measurement.</param>
+    private void RecordScrewStep(ScrewCalibrator wizard, RollingEstimator.Estimate measurement)
+    {
+        if (wizard.Mirror == Mirror.Primary) TakeStarShift(wizard);
+        wizard.Record(GuidanceSolver.ErrorVector(measurement), Uncertainty ?? Seeing?.Scatter ?? 0);
+        ResetEstimate();
+        if (wizard.Result is { } result)
+        {
+            calibrations[(result.Mirror, result.Mode)] = result is { Mirror: Mirror.Primary, FitsBothSides: true } ? result with { StarShifts = starShifts } : result;
+            PersistCalibrations();
+            calibrator = null;
+            calibrationMonitor.Calibrated(result.Mode);
+            services.Feedback.CalibrationFinished();
+        }
+        else services.Feedback.Step();
+    }
+
     /// <summary>Rebuilds <see cref="Guidance"/> from the state behind it.</summary>
     private void RefreshGuidance()
     {
         ScrewCalibration? calibration = ActiveScrewCalibration;
         var g = new GuidanceState
         {
-            Mode = AnalysisMode,
+            Mode = GuidedMode,
             Mirror = Mirror,
             IsCalibrated = calibration is not null,
-            CalibrationStep = ScrewCalibrator.StepFor(AnalysisMode),
+            CalibrationStep = ScrewCalibrator.StepFor(GuidedMode),
             FocusNeed = SizeNeed != FocusNeed.None ? SizeNeed : FocusSide is null ? FocusNeed.Side : FocusNeed.None,
             // A moving focuser changes what is asked about the focus. While the mount moves, there is nothing to pause with
             // neither a wizard that goes on nor a calibration.
@@ -343,10 +363,11 @@ public sealed partial class ScopeSession
         if (IsComaUnknown && calibration is not null && g.CalibrationDoubt is null) g = g with { Comparison = ComparisonStep() };
         // An error that cannot be told from none gives no direction to turn in.
         if (!hasVerdict && !IsErrorHidden && g.Comparison is null && g.FocusNeed == FocusNeed.None && g.CalibrationDoubt is null && calibration is not null
-            && Estimate is { SampleCount: >= InstructionSamples } e && e.Mode == AnalysisMode)
+            && IsMeasured && Estimate is { } e)
         {
             IReadOnlyList<ScrewInstruction> turns = Uncertainty is null
                 ? GuidanceSolver.Solve(GuidanceSolver.ErrorVector(e), calibration) : GuidanceSolver.SolveFully(GuidanceSolver.ErrorVector(e), calibration);
+            if (IsSecondaryStep) turns = WithoutOvershoot(turns);
             StarRoom room = StarRoom.Enough;
             if (LatestResult is { } star) (turns, room) = StarShift.Limit(turns, calibration, star);
             g = g with { Instructions = turns, StarRoom = room };
@@ -360,7 +381,7 @@ public sealed partial class ScopeSession
     private CalibrationDoubt? DoubtAbout(ScrewCalibration calibration) =>
         !calibration.FitsBothSides && calibration.Side is { } made && FocusSide is { } now && made != now ? CalibrationDoubt.OtherSide
         : calibration.Side is null ? CalibrationDoubt.MayHaveMoved // also when one for another mode is trusted
-        : calibrationMonitor.Doubt(AnalysisMode);
+        : calibrationMonitor.Doubt(GuidedMode);
 
     /// <summary>Forgets everything measured from frames: the estimate, the verdict, focus and seeing.</summary>
     private void ResetMeasurements()

@@ -55,10 +55,11 @@ public readonly record struct Telescope(TelescopeType Type, Answer FocuserMovesW
     public Mirror CenterStarMirror => Type == TelescopeType.Rc ? Mirror.Primary : Mirror.Secondary;
 
     /// <summary>
-    /// Whether the app can guide this telescope with a screw calibration. Every <see cref="AnalysisMode"/> measures the star
-    /// in the centre of the field, so only calibrations of the mirror adjusted by that star are of use.
+    /// Whether the app can guide this telescope with a screw calibration: one of the mirror adjusted by the star in the centre
+    /// of the field, or for an RC also one of the secondary, made with the field stars.
     /// </summary>
     /// <param name="calibration">The screw calibration.</param>
     /// <returns>False when it no longer applies.</returns>
-    public bool CanUse(ScrewCalibration calibration) => calibration.Mirror == CenterStarMirror;
+    public bool CanUse(ScrewCalibration calibration) =>
+        calibration.Mode == AnalysisMode.Field ? Type == TelescopeType.Rc && calibration.Mirror == Mirror.Secondary : calibration.Mirror == CenterStarMirror;
 }
