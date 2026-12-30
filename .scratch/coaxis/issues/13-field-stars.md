@@ -55,3 +55,20 @@ The app measures the astigmatism of the field stars of an RC and draws it over t
 - The time for a full frame in Windows: run `AFullFrameTakesLessThanThreeSeconds` with detailed output.
 - The tests stay within the 180 seconds of the Windows gate.
 - The two new paragraphs in the help on telescope profiles.
+
+30/12/2026, comment:
+Review:
+Checked against the acceptance criteria, spec stories 37, 39, 41 and 42, and every rule in the coding standards.
+
+**Fixed**
+- The automatic exposure for the field stars could stay longer than its limit of 2 s. The first picture takes the exposure of the live star, and the user can choose up to 5 s before turning the automatic exposure on again. When the stars were bright enough, or no exposure showed enough stars, the long exposure stayed. It is now shortened first. New test: `ATooLongExposureIsShortened`; it failed before the fix.
+- Comments that did not match the code: a picture of the field is not always finer than a frame at zoom 1 (a ZWO sensor 8288 pixels wide gives the same scale), and the example of the exposure text had a word too many.
+- The error of the balance with a gap of 210 degrees is 2.3 times that of evenly spread stars, not 2.2; corrected in `FieldReading`. The figures for 180 and 240 degrees were calculated again and are right.
+
+**Not fixed**
+- Star sizes that the live star allows but the field does not. On rendered fields of 2072 x 1411, stars with a radius of 25 pixels were not found and those of 30 were; field stars of 200 pixels were measured and those of 240 were not. At 2x the live star is accepted from a radius of 20 pixels, which is the same size in the picture of the field. The app then says that there are too few field stars and suggests a longer exposure, although the distance from focus is the reason. The size that the app aims for when it defocuses is well inside the range.
+
+**Tests**: the solution builds without warnings, and the full run passed (140 camera, 1092 core, 413 view model tests), including `SctSavedCalibrationTests.AWrongCalibrationIsNoticed`. `Coaxis.App` was only read, not built.
+
+**Needs manual verification** (in addition to the list above)
+- The message on too few field stars with a star close to focus at 2x: whether it misleads in practice.

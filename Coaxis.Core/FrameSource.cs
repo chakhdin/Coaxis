@@ -47,7 +47,7 @@ public interface IFrameSource
     bool HasField => false;
 
     /// <summary>
-    /// Takes one picture of the whole sensor, about twice as fine as a frame at zoom 1, for the stars away from the centre. A
+    /// Takes one picture of the whole sensor, at least as fine as a frame at zoom 1, for the stars away from the centre. A
     /// pixel is saturated in it when any of the sensor's pixels in it is. The stream pauses for it, and goes on with the settings it had.
     /// </summary>
     /// <param name="settings">Exposure and sensitivity for this picture; the zoom is not looked at.</param>

@@ -37,7 +37,7 @@ public readonly record struct ZwoRegion(int X, int Y, int Width, int Height, int
         return new ZwoRegion((sensorWidth - w) / 2 / 2 * 2, (sensorHeight - h) / 2 / 2 * 2, w, h, 4 / z);
     }
 
-    /// <summary>The region for a picture of the whole field: all of the sensor, finer than at zoom 1.</summary>
+    /// <summary>The region for a picture of the whole field: all of the sensor, at least as fine as at zoom 1.</summary>
     /// <param name="sensorWidth">The sensor's width.</param>
     /// <param name="sensorHeight">The sensor's height.</param>
     /// <returns>The region.</returns>

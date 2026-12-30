@@ -60,7 +60,7 @@ public enum FieldVerdict
 /// unknown vectors. So three field stars would always seem to fit. A fourth can contradict them, and only a fifth shows
 /// which one is wrong; so five are the least. The stars must surround the centre, because the point of balance is
 /// found by comparing opposite sides. For five stars on a ring, the error of the term with <c>c</c> is 1.5 times that of evenly spread ones when half
-/// of the ring is empty, and grows quickly from there: 2.2 times with a gap of 210 degrees, and 3.7 times with 240.
+/// of the ring is empty, and grows quickly from there: 2.3 times with a gap of 210 degrees, and 3.7 times with 240.
 /// </summary>
 public sealed class FieldReading
 {

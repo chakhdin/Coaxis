@@ -201,7 +201,7 @@ public sealed class CameraViewModel : PanelViewModel
     /// <summary>Whether the exposure of the field stars is shown.</summary>
     public bool ShowsFieldExposure => ShowsField && ShowsExposure && Session.FieldSettings is not null;
 
-    /// <summary>"Exposure 0.5 s, gain 120", for the field stars.</summary>
+    /// <summary>"0.5 s, gain 120", for the field stars.</summary>
     public string FieldExposureText => Session.FieldSettings is not { } s ? Display.None
         : UsesGain ? Texts.Format("CameraFieldGain", Display.Exposure(s.ExposureDuration), TextOf(s.Iso))
         : Texts.Format("CameraFieldIso", Display.Exposure(s.ExposureDuration), TextOf(s.Iso));

@@ -69,6 +69,8 @@ public sealed class FieldExposureAssistant
         ArgumentNullException.ThrowIfNull(caps);
         ArgumentNullException.ThrowIfNull(reading);
         if (!caps.ManualExposure) return null;
+        // The first picture has the exposure of the live star, and the user may have chosen a longer one before.
+        if (used.ExposureDuration > LongestExposure && ExposureAssistant.Scaled(used, caps, 1, Weights) is var shorter && shorter != used) return shorter;
         if (resting > 0)
         {
             resting--;

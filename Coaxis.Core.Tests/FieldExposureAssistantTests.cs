@@ -82,6 +82,24 @@ public class FieldExposureAssistantTests
         Assert.Contains(Enumerable.Range(0, 12), _ => assistant.Suggest(used, Camera, empty) is not null);
     }
 
+    /// <summary>
+    /// An exposure longer than the longest is shortened, also when the stars are bright enough or a search has just ended: the
+    /// first picture has the exposure of the live star, and the user may have chosen a longer one before.
+    /// </summary>
+    /// <param name="stars">The number of field stars.</param>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(0)]
+    public void ATooLongExposureIsShortened(int stars)
+    {
+        var assistant = new FieldExposureAssistant();
+        var reading = new FieldReading(2000, 1500, Enumerable.Range(0, stars).Select(i => new FieldStar(
+            new Point2(999.5, 749.5) + new Point2(Math.Cos(i * Math.PI / 4), Math.Sin(i * Math.PI / 4)) * 700, 60, default, 180, FieldStarProblem.None)).ToArray());
+        CameraSettings used = CameraSettings.Default with { ExposureDuration = 5 };
+        for (int i = 0; i < 20 && assistant.Suggest(used, Camera, reading) is { } next; i++) used = next;
+        Assert.InRange(used.ExposureDuration, 0, FieldExposureAssistant.LongestExposure);
+    }
+
     /// <summary>A camera that sets its own exposure is left alone.</summary>
     [Fact]
     public void AnAutomaticCameraIsLeftAlone() => Assert.Null(new FieldExposureAssistant().Suggest(CameraSettings.Default,
