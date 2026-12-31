@@ -485,7 +485,7 @@
     <value>No central shadow. Defocus further, or use Fine mode near focus.</value>
   </data>
   <data name="WarningImplausible" xml:space="preserve">
-    <value>This doesn't look like a defocused SCT star.</value>
+    <value>This doesn't look like a defocused star.</value>
   </data>
   <data name="WarningPoorFit" xml:space="preserve">
     <value>Unsteady image (seeing or clouds).</value>

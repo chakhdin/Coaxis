@@ -156,7 +156,7 @@ public class PanelTests
             "Overexposed. Lower the exposure or ISO.",
             "Star is near the edge. Recenter it.",
             "No central shadow. Defocus further, or use Fine mode near focus.",
-            "This doesn't look like a defocused SCT star.",
+            "This doesn't look like a defocused star.",
             "Unsteady image (seeing or clouds).",
         }, vm.Warnings);
         IReadOnlyList<string> before = vm.Warnings;

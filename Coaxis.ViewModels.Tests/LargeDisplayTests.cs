@@ -24,7 +24,7 @@ public class LargeDisplayTests
         { AnalysisQuality.Saturated | AnalysisQuality.PoorFit, "Star too bright", "Overexposed. Lower the exposure or ISO." },
         { AnalysisQuality.NearEdge | AnalysisQuality.PoorFit, "Star at the edge", "Star is near the edge. Recenter it." },
         { AnalysisQuality.NoShadow, "Star has no shadow", "No central shadow. Defocus further, or use Fine mode near focus." },
-        { AnalysisQuality.RatioImplausible, "Not a defocused star", "This doesn't look like a defocused SCT star." },
+        { AnalysisQuality.RatioImplausible, "Not a defocused star", "This doesn't look like a defocused star." },
         { AnalysisQuality.PoorFit, "Image not steady", "Unsteady image (seeing or clouds)." },
     };
 
