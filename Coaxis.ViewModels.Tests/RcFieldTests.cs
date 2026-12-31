@@ -66,6 +66,36 @@ public class RcFieldTests
         return false;
     }, what);
 
+    /// <summary>The motor focuser gives the stars a size at which those of the field stay apart, on both sides of focus.</summary>
+    /// <param name="side">The side of focus.</param>
+    [Theory]
+    [InlineData(FocusSide.Inside)]
+    [InlineData(FocusSide.Outside)]
+    public Task DefocusingKeepsTheFieldStarsApart(FocusSide side) => PanelTests.Run(async f =>
+    {
+        var star = new SyntheticFrameSource(SyntheticFrameSource.SceneSettings.DefaultRc with
+        {
+            Width = 490, Height = 327, OuterRadius = 30, InnerRadius = 13.5, FramesPerSecond = 100, SeeingJitter = 0.1, // half the usual size, to be quick
+            Defocus = side == FocusSide.Outside ? 1.4 : -1.4, // the size for a single star
+        });
+        f.MakeStar = _ => star;
+        ScopeSession s = await f.CreateAsync(simulated: true);
+        s.SetTelescope(Rc);
+        s.Activate();
+        await WaitFor(() => s.LatestResult is not null, "a frame");
+        s.ConnectFocuser();
+        await WaitFor(() => s.Focuser.IsConnected, "the focuser");
+        s.Defocus(side);
+        Assert.True(s.Focuser.IsBusy);
+        await WaitFor(() => !s.Focuser.IsBusy, "the star to be defocused");
+        Assert.Equal((null, side), (s.Focuser.Message, s.FocusSide));
+
+        s.SetShowsField(true);
+        await Pass(f, () => s.Field is { IsExposureFound: true }, "the field stars");
+        Assert.Equal((8, FieldVerdict.Usable), (s.Field!.Reading.FieldStars.Count, s.Field.Reading.Verdict));
+        s.Stop();
+    });
+
     /// <summary>
     /// The user sees the whole field with the astigmatism of eight stars, again and again and after a turn of a screw, while
     /// the live star goes on with its own exposure. Turned off, the live star is shown again.

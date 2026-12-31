@@ -229,8 +229,9 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
     /// shows whether the star grows, and two sizes give the distance. Ignored while the focuser is busy.
     /// </summary>
     /// <param name="wanted">The side; null for the one the star is on.</param>
+    /// <param name="usesField">Whether the stars of the whole field are measured too, as with an RC.</param>
     /// <returns>A task that completes when the star has the size, or the attempt failed or was stopped.</returns>
-    public Task DefocusAsync(FocusSide? wanted) => RunAsync(FocuserActivity.Defocusing, async (f, token) =>
+    public Task DefocusAsync(FocusSide? wanted, bool usesField = false) => RunAsync(FocuserActivity.Defocusing, async (f, token) =>
     {
         StarSize? now = await measure(token);
         if (now is null && lastAim > 0 && focus is { } seen && Math.Abs(Position - seen.Position) * seen.Growth > lastAim)
@@ -242,7 +243,7 @@ public sealed class FocuserCoordinator(Func<CancellationToken, Task<StarSize?>> 
         bool isKnown = focus is { } k && now is { } n && Math.Abs(Math.Abs(Position - k.Position) * k.Growth - n.Radius) <= 0.25 * n.Radius;
         StarSize star = isKnown ? now!.Value : await LearnAsync(f, now, token);
         int side = Sign(State.Side ?? FocusSide.Outside), want = wanted is { } w ? Sign(w) : side;
-        double aim = lastAim = DefocusMonitor.WantedRadius(star.ShorterSide);
+        double aim = lastAim = DefocusMonitor.WantedRadius(star.ShorterSide, usesField);
         if (want != side) star = await CrossAsync(f, want, aim, token);
         for (int i = 0; i < MostCorrections && Math.Abs(star.Radius - aim) > Tolerance * aim; i++)
         {

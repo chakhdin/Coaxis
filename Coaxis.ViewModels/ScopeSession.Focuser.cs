@@ -157,7 +157,7 @@ public sealed partial class ScopeSession
     public void Defocus(FocusSide? side = null)
     {
         services.Ui.VerifyAccess();
-        if (CanDefocus) _ = focusing.DefocusAsync(side ?? (MeasuredSide is { } measured ? Opposite(measured) : NeededSide));
+        if (CanDefocus) _ = focusing.DefocusAsync(side ?? (MeasuredSide is { } measured ? Opposite(measured) : NeededSide), Telescope.Type == TelescopeType.Rc);
     }
 
     /// <summary>The focuser's state changed. Called on the UI thread.</summary>

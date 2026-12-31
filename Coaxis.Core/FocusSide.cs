@@ -61,6 +61,9 @@ public sealed class DefocusMonitor
     /// <summary>The radius to aim for, as a share of the shorter side: a ring a quarter of the picture high.</summary>
     public const double WantedShare = 0.125;
 
+    /// <summary>The same for an RC: smaller, so that the stars around the one in the middle do not touch each other or the edge.</summary>
+    public const double WantedFieldShare = 0.1;
+
     /// <summary>How far beyond a limit, as a share of it, the star must be before it counts as good again.</summary>
     private const double Margin = 0.1;
 
@@ -78,8 +81,10 @@ public sealed class DefocusMonitor
 
     /// <summary>The radius to aim for in a picture.</summary>
     /// <param name="shorterSide">The picture's shorter side, pixels.</param>
+    /// <param name="usesField">Whether the stars of the whole field are measured too, as with an RC.</param>
     /// <returns>The radius, pixels; well above <see cref="SmallestRadius"/> also in a small picture.</returns>
-    public static double WantedRadius(double shorterSide) => Math.Max(WantedShare * shorterSide, 1.5 * SmallestRadius);
+    public static double WantedRadius(double shorterSide, bool usesField = false) =>
+        Math.Max((usesField ? WantedFieldShare : WantedShare) * shorterSide, 1.5 * SmallestRadius);
 
     /// <summary>The star's size in a frame.</summary>
     /// <param name="result">The analysis of the frame.</param>
