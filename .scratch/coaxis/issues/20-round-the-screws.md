@@ -22,3 +22,6 @@ Spec: `.scratch/coaxis/spec.md`.
 - [ ] Needs manual verification: the last turns of a simulated session in the app, and on a real star.
 
 ## Comments
+
+31/12/2026, comment:
+- More data: with e8cd22f the motor focuser gives an RC a smaller star (a radius of 65 instead of 82 pixels in the simulation), so 1/16 turn is a larger share of it. Primary step, 12 simulated starts: 61 turns in all and 8 at most before, 90 in all and 32 at most after. All ended with less than 0.4% coma. In the app window: 15 and 24 turns.

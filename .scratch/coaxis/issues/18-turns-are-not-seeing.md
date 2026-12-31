@@ -71,3 +71,8 @@ Checked: the solution builds without warnings, and all 1552 tests that run on Li
 
 **Needs manual verification** (besides the list above)
 - On a real star with long exposures or in a replay: turn a screw slowly several times with pauses under 2 seconds. "Seeing too poor to judge" appears at most briefly and goes away after the last turn.
+
+31/12/2026, comment:
+Checked in the app window: build of e8cd22f, simulated star, Windows 10.
+- Works: a recorded SCT session and its replay both reach "Collimated", in two runs, with "Seeing: Good" during the turns of the replay.
+- Not checked: a recording of a real star.

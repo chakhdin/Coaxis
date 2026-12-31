@@ -64,3 +64,8 @@ The build has no warnings. The last two full runs passed (1681 tests each, witho
 - With a real camera: Done stays while a turn is noticed, the new hint fits in the guidance panel and on the large display, and the title in Settings changes with the step.
 - On a real RC: whether 0.9 % is a good point to stop, and whether the longer measurement of small errors is not too slow.
 - `SctSession*` tests on the Windows gate: whether the "Doubtful" panel appears there too.
+
+31/12/2026, comment:
+Checked in the app window: build of e8cd22f, simulated star, Windows 10.
+- Works: the calibration of the secondary screws, the instructions and "The field stars are balanced". Before e8cd22f the step never ended with the motor focuser; see ticket 13.
+- Not checked: a real star.

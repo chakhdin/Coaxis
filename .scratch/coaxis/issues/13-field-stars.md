@@ -72,3 +72,11 @@ Checked against the acceptance criteria, spec stories 37, 39, 41 and 42, and eve
 
 **Needs manual verification** (in addition to the list above)
 - The message on too few field stars with a star close to focus at 2x: whether it misleads in practice.
+
+31/12/2026, comment:
+Checked in the app window: build of e8cd22f, simulated star, Windows 10.
+- Works: eight field stars measured with their lines, also at night and in a window of 900 x 700, and the Field Stars card in the Camera panel. The card is hidden for an SCT.
+- Fixed in e8cd22f: the motor focuser made the star so large that the stars in the corners overlapped, and only four of the five needed were left.
+- Open: the texts still ask for a ring "about a quarter of the picture high" when the user focuses an RC by hand, which is the size that failed.
+- Seen: the status panel covers four of the nine stars at 900 x 700, dimmed but visible. At 1366 x 768 the Stop button covers part of one.
+- Not checked: a real camera.

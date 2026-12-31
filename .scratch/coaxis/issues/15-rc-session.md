@@ -73,3 +73,9 @@ Not fixed:
 - The Windows test run stays within its 180 s, with little to spare.
 - The line about locking screws below "Has the camera moved?" fits the panel, for an RC with a saved calibration and no answer to the question.
 - Everything on the list in the comment above; `Coaxis.App` could not be built here, and its changes were only read.
+
+31/12/2026, comment:
+Checked in the app window: build of e8cd22f, simulated star, Windows 10.
+- Works: a complete session with the motor focuser, "Collimated" in round 4 in one run and in round 3 in another. Loosening the locking screws, cancelling, tightening them and measuring again; the answer "I don't know"; the note about a reducer or flattener; "Has the camera moved?" after a restart.
+- Cannot be checked with the simulated star: "No further progress", because locking never moves the simulated mirror, and the entry in the history, because simulated sessions are not recorded.
+- Not checked: a real star.

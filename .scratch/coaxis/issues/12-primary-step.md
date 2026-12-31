@@ -63,3 +63,10 @@ Review: the criteria that can be checked without Windows and the cited behaviour
 **Not fixed, needs manual verification**
 - Run time on the Windows gate: the view model tests took between 39 and 101 s here from run to run, more than the 74 to 84 s noted above. Check that the gate stays within its 180 seconds.
 - `Coaxis.App` was only read, not built. The list above still applies.
+
+31/12/2026, comment:
+Checked in the app window: build of e8cd22f, simulated star, Windows 10.
+- Works: the questions about the telescope in Settings, the warning about the central screw, the screw calibration, the comparison of both sides of focus with the motor focuser, the instructions and the large display. The primary step ended with a coma of 0.2% ± 0.4%.
+- It took 15 and 24 turns in two runs with the motor focuser; see ticket 20.
+- Works without a motor focuser, with "Yes" for a focuser that moves with the primary screws and the simulated mount calibrated. Automatic recentering was not seen, because the simulated star did not move.
+- Not checked: a real star, and the Telescope Profiles topic of the help.
