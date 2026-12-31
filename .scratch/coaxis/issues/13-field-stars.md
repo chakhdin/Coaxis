@@ -77,6 +77,6 @@ Checked against the acceptance criteria, spec stories 37, 39, 41 and 42, and eve
 Checked in the app window: build of e8cd22f, simulated star, Windows 10.
 - Works: eight field stars measured with their lines, also at night and in a window of 900 x 700, and the Field Stars card in the Camera panel. The card is hidden for an SCT.
 - Fixed in e8cd22f: the motor focuser made the star so large that the stars in the corners overlapped, and only four of the five needed were left.
-- Fixed afterwards: the texts asked for a ring "about a quarter of the picture high" when the user focuses an RC by hand, which is the size that failed. They now say "about a fifth" for an RC. Tested with the view model tests, not yet read in the window.
+- Fixed afterwards: the texts asked for a ring "about a quarter of the picture high" when the user focuses an RC by hand, which is the size that failed. They now say "about a fifth" for an RC. Tested with the view model tests, and all nine read in the window with a fake Alpaca camera (build of d3b89c3).
 - Seen: the status panel covers four of the nine stars at 900 x 700, dimmed but visible. At 1366 x 768 the Stop button covers part of one.
 - Not checked: a real camera.
