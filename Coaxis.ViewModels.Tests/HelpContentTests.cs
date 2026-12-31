@@ -70,6 +70,11 @@ public class HelpContentTests
         });
     });
 
+    /// <summary>The help is the same for both types of telescope, so it names both sizes of the ring.</summary>
+    [Fact]
+    public void BothSizesOfTheRingAreNamed() =>
+        Assert.Contains(HelpContent.Topics[0].Paragraphs, p => p.Contains("about a quarter of the picture high (about a fifth for an RC)"));
+
     /// <summary>The camera panel sends people here about cameras that expose by themselves.</summary>
     [Fact]
     public void AutoOnlyCamerasAreExplained() =>

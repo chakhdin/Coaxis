@@ -209,7 +209,7 @@ public sealed class GuidanceViewModel : PanelViewModel
         GuidancePanel.Focus => FocusHint,
         GuidancePanel.Camera => Session.Replay is not null ? null
             : Session.UsesSimulatedStar ? Texts.Get("GuidanceHintCameraSimulated") : Texts.Get("GuidanceHintCamera"),
-        GuidancePanel.Star => Texts.Get("GuidanceHintStar"),
+        GuidancePanel.Star => Texts.Format("GuidanceHintStar", FocusSize),
         GuidancePanel.MountCalibration => IsMountCalibrating ? Texts.Get("GuidanceHintMountCalibrating") : Texts.Get("GuidanceHintMount"),
         GuidancePanel.Calibrating => Phase!.Kind switch
         {
@@ -415,6 +415,9 @@ public sealed class GuidanceViewModel : PanelViewModel
         : Obstacle ?? (Session.Uncertainty > MeasurementUncertainty.Limit(Guidance.Mode)
             ? Texts.Get("GuidanceHintComparingUnsteady") : Texts.Get("GuidanceHintComparing"));
 
+    /// <summary>The size of the ring to aim for by hand, as a share of the picture's height; see <see cref="DefocusMonitor.WantedRadius"/>.</summary>
+    private string FocusSize => Session.Telescope.Type == TelescopeType.Rc ? Texts.Get("FocusSizeRc") : Texts.Get("FocusSizeSct");
+
     /// <summary>What to do about the focus.</summary>
     private string FocusHint
     {
@@ -426,12 +429,12 @@ public sealed class GuidanceViewModel : PanelViewModel
                 (FocusNeed.TooClose, _) when Session.MeasuredSide is not null => Texts.Get("FocusHintCloseComparing"),
                 (FocusNeed.Side, _) when Session is { Replay: null, MeasuredSide: { } measured } =>
                     measured == FocusSide.Inside ? Texts.Get("FocusHintSideWasInside") : Texts.Get("FocusHintSideWasOutside"),
-                (FocusNeed.TooClose, FocusSide.Inside) => Texts.Get("FocusHintCloseInside"),
-                (FocusNeed.TooClose, FocusSide.Outside) => Texts.Get("FocusHintCloseOutside"),
-                (FocusNeed.TooClose, _) => Texts.Get("FocusHintClose"),
-                (FocusNeed.TooFar, FocusSide.Inside) => Texts.Get("FocusHintFarInside"),
-                (FocusNeed.TooFar, FocusSide.Outside) => Texts.Get("FocusHintFarOutside"),
-                (FocusNeed.TooFar, _) => Texts.Get("FocusHintFar"),
+                (FocusNeed.TooClose, FocusSide.Inside) => Texts.Format("FocusHintCloseInside", FocusSize),
+                (FocusNeed.TooClose, FocusSide.Outside) => Texts.Format("FocusHintCloseOutside", FocusSize),
+                (FocusNeed.TooClose, _) => Texts.Format("FocusHintClose", FocusSize),
+                (FocusNeed.TooFar, FocusSide.Inside) => Texts.Format("FocusHintFarInside", FocusSize),
+                (FocusNeed.TooFar, FocusSide.Outside) => Texts.Format("FocusHintFarOutside", FocusSize),
+                (FocusNeed.TooFar, _) => Texts.Format("FocusHintFar", FocusSize),
                 _ when Session.Replay is not null => Texts.Get("FocusHintSideReplay"),
                 _ when Session.SimulatedSide is { } side =>
                     side == FocusSide.Inside ? Texts.Get("FocusHintSimulatedInside") : Texts.Get("FocusHintSimulatedOutside"),

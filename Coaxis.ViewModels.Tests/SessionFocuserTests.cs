@@ -242,6 +242,38 @@ public class SessionFocuserTests
         Assert.Null(s.FocusSide); // it may have grown on the other side
     });
 
+    /// <summary>The size to aim for by hand is smaller for an RC, whose field stars must stay apart.</summary>
+    /// <param name="type">The type of telescope.</param>
+    /// <param name="share">The size of the ring in the texts.</param>
+    [Theory]
+    [InlineData(TelescopeType.Sct, "a quarter")]
+    [InlineData(TelescopeType.Rc, "a fifth")]
+    public Task TheWantedSizeDependsOnTheTelescope(TelescopeType type, string share) => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        s.SetTelescope(new Telescope(type));
+        using var vm = new GuidanceViewModel(s);
+        await f.FeedOne(s, SessionFixture.Dark());
+        Assert.Equal($"Point the telescope at a bright star high in the sky and bring it to the center. Then turn the focuser until the star is a donut about {share} of the picture high.", vm.Hint);
+
+        await f.Feed(s, 6);
+        for (int i = 0; i < 6; i++) await f.FeedOne(s, Star(16));
+        Expect("Turn the focuser either way");
+        s.SetFocusSide(FocusSide.Inside);
+        Expect("Turn the focuser further in");
+        s.SetFocusSide(FocusSide.Outside);
+        Expect("Turn the focuser further out");
+
+        for (int i = 0; i < 6; i++) await f.FeedOne(s, Star(105));
+        Expect("Turn the focuser so that the star shrinks");
+        s.SetFocusSide(FocusSide.Inside);
+        Expect("Turn the focuser out");
+        s.SetFocusSide(FocusSide.Outside);
+        Expect("Turn the focuser in");
+
+        void Expect(string start) => Assert.Equal($"{start}, until the ring is about {share} of the picture high.", vm.Hint);
+    });
+
     /// <summary>Stop, meant for the mount, does not end the screw calibration when the focuser stands still.</summary>
     [Fact]
     public Task StoppingTheMountKeepsTheWizard() => Run(async f =>

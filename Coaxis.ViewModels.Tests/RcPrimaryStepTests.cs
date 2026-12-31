@@ -178,9 +178,10 @@ public class SideComparisonTests
         using var vm = new GuidanceViewModel(s);
         await f.Feed(s, 60);
         Assert.Equal("Go to the other side of focus", vm.Title);
+        Assert.Contains("until the ring is about a fifth of the picture high again.", vm.Hint);
         radius = 10;
         await f.Feed(s, 5);
-        Assert.Equal(("Too close to focus", "Keep turning the focuser the same way, through focus, until the ring is about a quarter of the picture high again."), (vm.Title, vm.Hint));
+        Assert.Equal(("Too close to focus", "Keep turning the focuser the same way, through focus, until the ring is about a fifth of the picture high again."), (vm.Title, vm.Hint));
         radius = 50;
         await f.Feed(s, 5);
         Assert.Equal("Which side of focus is the star on?", vm.Title);
