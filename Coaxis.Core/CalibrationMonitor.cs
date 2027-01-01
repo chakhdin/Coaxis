@@ -265,7 +265,7 @@ public sealed class CalibrationMonitor
     /// <returns>True when all turns, and the change, are that small.</returns>
     private static bool IsSmallestTurn(Point2 change, Point2 before, ScrewCalibration calibration) =>
         change.Length <= calibration.Responses.Values.Select(r => r.Length).Append(0).Max() * 2 / 16
-        && GuidanceSolver.SolveFully(before, calibration).All(i => Math.Abs(i.Turns) < 1.5 / 16);
+        && GuidanceSolver.SolveFully(before, calibration).All(i => Math.Abs(i.Turns) < GuidanceSolver.SmallTurn);
 
     /// <summary>
     /// The turns that the user may have been told to make. The instructions can come from a reading that differed by the noise, which
@@ -279,7 +279,7 @@ public sealed class CalibrationMonitor
     private static (ScrewInstruction Needed, ScrewInstruction Told)[] PossibleTurns(Point2 before, ScrewCalibration calibration, double noise)
     {
         IReadOnlyList<ScrewInstruction> named = GuidanceSolver.SolveFully(before, calibration);
-        return GuidanceSolver.Solve(before, calibration, minimumTurn: 1e-6)
+        return GuidanceSolver.SolveExactly(before, calibration)
             .Select(i => (Needed: i, Most: i with { Turns = i.Turns + Math.CopySign(noise / calibration.Responses[i.Screw].Length, i.Turns) }))
             .Where(t => named.Contains(t.Needed) || Math.Abs(t.Most.Turns) >= GuidanceSolver.TinyTurn)
             .Select(t => (t.Needed, t.Most.Named())).ToArray();

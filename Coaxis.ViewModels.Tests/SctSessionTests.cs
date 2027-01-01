@@ -26,6 +26,8 @@ public class SctSessionTests
     [InlineData(0, 11, 200)]
     [InlineData(-9, -7, 90)]
     [InlineData(2, 1, 300)]
+    [InlineData(-4.15, 3.8, 50)] // this and the next took the user round the screws again and again
+    [InlineData(-0.36, 7.87, 230)]
     public Task FollowingTheAppCollimates(double x, double y, double angle) =>
         Collimates(x, y, angle, hasMount: false, hasFocuser: false);
 

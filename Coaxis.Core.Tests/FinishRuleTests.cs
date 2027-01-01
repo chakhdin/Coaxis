@@ -371,4 +371,76 @@ public class FinishRuleTests
         Assert.Equal((ScrewID.A, true, "a tiny amount"), (turn.Screw, turn.Tighten, turn.AmountText));
         Assert.Equal(GuidanceSolver.Solve(new Point2(-0.1, 0.01), calibration), GuidanceSolver.SolveFully(new Point2(-0.1, 0.01), calibration));
     }
+
+    /// <summary>
+    /// Near the end, turns made as they are named lead to an error that cannot be measured, and not round the three screws again and again:
+    /// tightening each of them by 1/16 turn changes nothing.
+    /// </summary>
+    /// <param name="response">How far a full turn moves the shadow, in ring radii.</param>
+    /// <param name="uncertainty">The uncertainty of a measurement, in ring radii.</param>
+    /// <param name="mirror">The mirror.</param>
+    [Theory]
+    [InlineData(0.23, 0.005, Mirror.Secondary)]
+    [InlineData(0.27, 0.005, Mirror.Primary)]
+    [InlineData(0.4, 0.005, Mirror.Primary)]
+    [InlineData(1.2, 0.015, Mirror.Primary)]
+    public void SmallTurnsDoNotGoRoundTheScrews(double response, double uncertainty, Mirror mirror)
+    {
+        var random = new SplitMix64(7);
+        ScrewCalibration calibration = new(AnalysisMode.Coarse, ScrewIDs.AllCases.ToDictionary(s => s, s => Along((int)s * 2 * Math.PI / 3) * response), mirror);
+        int twice = 0, mostRounds = 0, mostTurns = 0;
+        for (int start = 0; start < 500; start++)
+        {
+            Point2 error = Along(start * 2.4) * (response * (0.05 + 0.1 * start / 500));
+            var round = new HashSet<ScrewID>();
+            int rounds = 0, turns = 0;
+            while (turns < 50)
+            {
+                Point2 measured = error + new Point2(random.NextGaussian(), random.NextGaussian()) * (uncertainty / 2.45);
+                if (measured.Length < uncertainty) break;
+                ScrewInstruction told = GuidanceSolver.SolveFully(measured, calibration)[0].Named();
+                double turned = Math.Abs(told.Turns) < GuidanceSolver.TinyTurn ? Math.CopySign(1.0 / 64, told.Turns) : told.Turns;
+                error += calibration.Responses[told.Screw] * (turned * (1 + 0.05 * random.NextGaussian()));
+                turns++;
+                if (Math.Abs(told.Turns) > 1.0 / 16) continue;
+                round.Add(told.Screw);
+                if (round.Count < 3) continue;
+                rounds++;
+                round.Clear();
+            }
+            if (rounds > 1) twice++;
+            mostRounds = Math.Max(mostRounds, rounds);
+            mostTurns = Math.Max(mostTurns, turns);
+        }
+        // The seeing can lead a few of the many starts round a second time.
+        Assert.True(mostRounds <= 2 && twice <= 5, $"{twice} starts more than once round the screws, at most {mostRounds} times and {mostTurns} turns");
+
+        static Point2 Along(double angle) => new(Math.Cos(angle), Math.Sin(angle));
+    }
+
+    /// <summary>
+    /// A screw turned a little too far is loosened near the end, where that takes the least turning. While the error is large, and in the
+    /// secondary step, the two others are tightened instead.
+    /// </summary>
+    /// <param name="mode">What is measured.</param>
+    /// <param name="response">How far a full turn moves the pattern.</param>
+    /// <param name="error">How far the pattern is off in the direction of A.</param>
+    /// <param name="loosens">Whether A is loosened.</param>
+    [Theory]
+    [InlineData(AnalysisMode.Coarse, 0.25, 0.015, true)]
+    [InlineData(AnalysisMode.Coarse, 0.25, 0.002, true)] // a tiny amount
+    [InlineData(AnalysisMode.Coarse, 0.25, 0.03, false)] // 1/8 turn
+    [InlineData(AnalysisMode.Coarse, 1.4, 0.1, false)] // little turning, but a large error
+    [InlineData(AnalysisMode.Fine, 1, 0.06, true)]
+    [InlineData(AnalysisMode.Field, 0.8, 0.012, false)]
+    public void OnlySmallTurnsLoosen(AnalysisMode mode, double response, double error, bool loosens)
+    {
+        var calibration = new ScrewCalibration(mode, new Dictionary<ScrewID, Point2>
+        {
+            [ScrewID.A] = new Point2(1, 0) * response, [ScrewID.B] = new Point2(-0.5, 0.8) * response, [ScrewID.C] = new Point2(-0.5, -0.9) * response,
+        });
+        IReadOnlyList<ScrewInstruction> turns = GuidanceSolver.SolveFully(new Point2(error, 0), calibration);
+        if (loosens) Assert.Equal((ScrewID.A, false), (turns[0].Screw, turns[0].Tighten));
+        else Assert.Equal(new[] { ScrewID.B, ScrewID.C }, turns.Where(t => t.Tighten).Select(t => t.Screw).Order());
+    }
 }

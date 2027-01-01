@@ -44,6 +44,8 @@ public class RcPrimaryStepWithOneDeviceTests
     /// <param name="hasFocuser">Whether there is a motor focuser.</param>
     [Theory]
     [InlineData(3, 9, -5, 2, 0, false, true)]
+    [InlineData(0.72, -8.22, 0, -1, 0, false, true)] // this and the next took the user round the screws again and again
+    [InlineData(-5.54, 3.86, 0, -2, 0, false, true)]
     [InlineData(2, -3, 0, 6, 5, true, false)] // no coma, because the secondary's tilt makes up for it: only the secondary's place shows
     public Task FollowingTheAppRemovesComa(double x, double y, double offsetX, double offsetY, double starShift, bool hasMount, bool hasFocuser) =>
         RemovesComa(new Point2(x, y), new Point2(offsetX, offsetY), starShift, hasMount, hasFocuser);

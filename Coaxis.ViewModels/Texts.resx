@@ -107,7 +107,7 @@
     <value>Following the Instructions</value>
   </data>
   <data name="HelpFollowingTheInstructions1" xml:space="preserve">
-    <value>After calibration the app names one or two screws and how far to turn them, for example "Screw B: tighten 1/4 turn". It prefers tightening, as Celestron recommends keeping the screws snug.</value>
+    <value>After calibration the app names one or two screws and how far to turn them, for example "Screw B: tighten 1/4 turn". It prefers tightening, as Celestron recommends keeping the screws snug. Near the end, with turns of 1/16 or less, it also asks you to loosen a screw when that takes the least turning.</value>
   </data>
   <data name="HelpFollowingTheInstructions2" xml:space="preserve">
     <value>Make the first adjustment, recenter the star if needed (the instructions pause while the mount moves), and wait for the reading to settle (the steadiness bar). Then follow the next instruction. Turns shrink as you get close.</value>

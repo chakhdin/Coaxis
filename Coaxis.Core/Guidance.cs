@@ -639,6 +639,21 @@ public static class GuidanceSolver
     public const double TinyTurn = 1.0 / 32;
 
     /// <summary>
+    /// Turns below this are named as 1/16 or "a tiny amount". Turns.
+    /// </summary>
+    internal const double SmallTurn = 1.5 / 16;
+
+    /// <summary>
+    /// How many times <see cref="MeasurementUncertainty.Limit"/> an error can be and still count as near the end. A screw calibration that
+    /// no longer fits can make the turns for a large error small, so their size alone does not tell. 1/32 turn, what rounding can leave,
+    /// stays under this as long as a full turn moves the shadow by less than 1.6 ring radii.
+    /// </summary>
+    private const double NearLimits = 2;
+
+    /// <summary>What a loosened turn costs more than a tightened one when the screws are chosen.</summary>
+    private const double LooseningCost = 2;
+
+    /// <summary>
     /// Screw turns for an error that can be measured. When all of them are smaller than <see cref="TinyTurn"/>, they are given
     /// all the same: in good seeing the error can still be measured then, and without an instruction the user could not go on.
     /// </summary>
@@ -647,8 +662,26 @@ public static class GuidanceSolver
     /// <returns>Zero to two instructions, largest turn first.</returns>
     public static IReadOnlyList<ScrewInstruction> SolveFully(Point2 error, ScrewCalibration calibration)
     {
-        IReadOnlyList<ScrewInstruction> turns = Solve(error, calibration);
-        return turns.Count > 0 ? turns : Solve(error, calibration, minimumTurn: 1e-6);
+        IReadOnlyList<ScrewInstruction> all = SolveExactly(error, calibration);
+        ScrewInstruction[] turns = all.Where(t => Math.Abs(t.Turns) >= TinyTurn).ToArray();
+        return turns.Length > 0 ? turns : all;
+    }
+
+    /// <summary>
+    /// The turns behind <see cref="SolveFully"/>, also those too small to be named. Near the end, with a small error (<see cref="NearLimits"/>)
+    /// and only small turns (<see cref="SmallTurn"/>), the screws that need the least turning are chosen, also when one must be loosened.
+    /// With tightening preferred, a screw turned a little too far would be made up for by tightening the two others, each rounded up to 1/16.
+    /// Tightening all three screws by the same amount changes nothing, so that would go round them without end. The secondary step of an RC
+    /// keeps the preference.
+    /// </summary>
+    /// <param name="error">The error vector to cancel.</param>
+    /// <param name="calibration">The screw calibration.</param>
+    /// <returns>Zero to two instructions, largest turn first.</returns>
+    internal static IReadOnlyList<ScrewInstruction> SolveExactly(Point2 error, ScrewCalibration calibration)
+    {
+        IReadOnlyList<ScrewInstruction> turns = Solve(error, calibration, minimumTurn: 1e-6);
+        return calibration.Mode != AnalysisMode.Field && error.Length < NearLimits * MeasurementUncertainty.Limit(calibration.Mode) && turns.All(t => Math.Abs(t.Turns) < SmallTurn)
+            ? Solve(error, calibration, minimumTurn: 1e-6, looseningCost: 0) : turns;
     }
 
     /// <summary>
@@ -659,8 +692,9 @@ public static class GuidanceSolver
     /// <param name="error">The error vector to cancel.</param>
     /// <param name="calibration">The screw calibration; screws without a response are not used.</param>
     /// <param name="minimumTurn">Turns smaller than this (in absolute value) are dropped; NaN turns always are. Default <see cref="TinyTurn"/>.</param>
+    /// <param name="looseningCost">What a loosened turn costs more than a tightened one; 0 for no preference.</param>
     /// <returns>Zero to two instructions, largest turn first.</returns>
-    public static IReadOnlyList<ScrewInstruction> Solve(Point2 error, ScrewCalibration calibration, double minimumTurn = TinyTurn)
+    public static IReadOnlyList<ScrewInstruction> Solve(Point2 error, ScrewCalibration calibration, double minimumTurn = TinyTurn, double looseningCost = LooseningCost)
     {
         var target = error * -1;
         (double Cost, (ScrewID, double)[] Turns)? best = null;
@@ -675,7 +709,7 @@ public static class GuidanceSolver
                 double ti = target.Cross(rj) / det;
                 double tj = ri.Cross(target) / det;
                 double loosening = Math.Max(0, -ti) + Math.Max(0, -tj);
-                double cost = Math.Abs(ti) + Math.Abs(tj) + 2 * loosening;
+                double cost = Math.Abs(ti) + Math.Abs(tj) + looseningCost * loosening;
                 // As in Swift, a NaN cost on the first pair is never beaten (NaN compares false).
                 if (best is null || cost < best.Value.Cost) best = (cost, new[] { (ids[i], ti), (ids[j], tj) });
             }
