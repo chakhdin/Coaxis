@@ -85,3 +85,9 @@ Work:
 - Settings: one drawing for an SCT, two for an RC, by day and at night.
 
 Not checked: a profile file from an earlier version, Settings in a narrow window, the help topics.
+
+31/12/2026, comment:
+Checked in the app window: build of 9a542ec, Windows 10, 100% scaling, simulated star.
+- Works: a profile file written with the Core library of 876e446, the first version. Both profiles are there, and the screw calibration is kept. After the side of focus is chosen, the app asks whether the camera has moved and says that the screws were calibrated before it asked for the side. After "It Hasn't Moved" it guides with that calibration.
+- Works: Settings in a window 884 wide, scrolled from top to bottom. Nothing is cut off or overlaps.
+- Works: all ten help topics show every paragraph.

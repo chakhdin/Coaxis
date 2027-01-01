@@ -80,3 +80,8 @@ Checked in the app window: build of e8cd22f, simulated star, Windows 10.
 - Fixed afterwards: the texts asked for a ring "about a quarter of the picture high" when the user focuses an RC by hand, which is the size that failed. They now say "about a fifth" for an RC. Tested with the view model tests, and all nine read in the window with a fake Alpaca camera (build of d3b89c3).
 - Seen: the status panel covers four of the nine stars at 900 x 700, dimmed but visible. At 1366 x 768 the Stop button covers part of one.
 - Not checked: a real camera.
+
+31/12/2026, comment:
+Checked in the app window: build of 9a542ec, Windows 10, 100% scaling, fake Alpaca camera.
+- Works: the warning about a wrong star now says "This doesn't look like a defocused star." for an SCT and for an RC.
+- Seen, not changed: on an RC with uncalibrated screws the warning shows twice, in the status panel and in the guidance. On an SCT it shows once.

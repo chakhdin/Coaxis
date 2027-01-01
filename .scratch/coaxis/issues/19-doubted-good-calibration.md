@@ -26,3 +26,8 @@ Spec: `.scratch/coaxis/spec.md`.
 - [ ] The tests in which a wrong calibration is doubted pass unchanged.
 
 ## Comments
+
+31/12/2026, comment:
+- Seen on Windows too, in four full runs that took 131 to 234 seconds instead of about 70. Each had one failure, not always the same: `FollowingTheAppCollimates` (8, 7, 130, a mount only; the message was not kept); `RcFieldTests.DefocusingKeepsTheFieldStarsApart(Inside)` in two runs, a timeout waiting for the star to be defocused; `RcPrimaryStepWithOneDeviceTests.FollowingTheAppRemovesComa` (3, 9, -5, 2, a focuser only), which ended with 1.3% coma after 5 turns.
+- In runs of only the RC tests on the busy PC, `RcSecondaryStepWithMountTests.FollowingTheAppBalancesTheField` (0.3, -2.5) and `RcSimulationTests.GuidanceTurnsThePrimary` (true) failed too; the messages were not kept.
+- In the last of the four runs other programs were keeping all processors busy. With the same code, all 1722 tests passed in 73 seconds once the PC was quiet.

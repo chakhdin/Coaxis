@@ -88,3 +88,9 @@ Work:
 Found and fixed: after a change of the window size, the drawing of the screws kept its old size, for more than 5 seconds in one test. In a smaller window it covered the star. The drawing relied on its own SizeChanged event; it is now drawn again as soon as the display sets its size. Checked in the window with the old and the new build. The app project has no tests, so none covers this.
 
 Not checked: 150% scaling (so that checkbox stays open), reading from 3 metres in a dark room, a covered or unplugged camera, a moving mount, long mount messages.
+
+31/12/2026, comment:
+Checked in the app window: build of 9a542ec, Windows 10, 100% scaling, fake Alpaca camera.
+- Works: a covered camera gives "No star found", and the reading goes on when the star is back.
+- Works: a camera server that stops answering gives "Could not connect to the camera". It was measuring again 12 seconds after the server came back, without a restart.
+- Both were seen with the panels, not with the large display. A USB camera was not unplugged.

@@ -90,3 +90,8 @@ Work:
 - The Focus panel by day and at night.
 
 Not checked: the simulator closed during a move, Defocus the Star with a focuser that does not change the star, Space during a move, the Alpaca simulator in the window, the advice for a star too close to or too far from focus, the help texts, a real focuser and star. The known limit about the size of the star is still open.
+
+31/12/2026, comment:
+Checked in the app window: build of 9a542ec, Windows 10, 100% scaling, fake Alpaca camera.
+- Works: "Find a star" for an SCT asks for a donut about a quarter of the picture high. The advice for a star too close to or too far from focus was read earlier the same day (build of d3b89c3).
+- Works: all help topics show every paragraph.
