@@ -638,9 +638,7 @@ public static class GuidanceSolver
     /// <summary>Turns below this are too small to be named in sixteenths: "a tiny amount". Turns.</summary>
     public const double TinyTurn = 1.0 / 32;
 
-    /// <summary>
-    /// Turns below this are named as 1/16 or "a tiny amount". Turns.
-    /// </summary>
+    /// <summary>Turns below this are named as 1/16 or "a tiny amount". Turns.</summary>
     internal const double SmallTurn = 1.5 / 16;
 
     /// <summary>
@@ -680,9 +678,34 @@ public static class GuidanceSolver
     internal static IReadOnlyList<ScrewInstruction> SolveExactly(Point2 error, ScrewCalibration calibration)
     {
         IReadOnlyList<ScrewInstruction> turns = Solve(error, calibration, minimumTurn: 1e-6);
-        return calibration.Mode != AnalysisMode.Field && error.Length < NearLimits * MeasurementUncertainty.Limit(calibration.Mode) && turns.All(t => Math.Abs(t.Turns) < SmallTurn)
-            ? Solve(error, calibration, minimumTurn: 1e-6, looseningCost: 0) : turns;
+        return IsNearEnd(error, calibration, turns) ? Solve(error, calibration, minimumTurn: 1e-6, looseningCost: 0) : turns;
     }
+
+    /// <summary>
+    /// The turns that <see cref="SolveExactly"/> can give for readings that differ from this one by the noise. Where that decides whether the
+    /// error counts as near the end, these are the turns of both choices of screws.
+    /// </summary>
+    /// <param name="error">The error vector to cancel.</param>
+    /// <param name="calibration">The screw calibration.</param>
+    /// <param name="noise">How far apart two readings are that differ by more than noise.</param>
+    /// <returns>Zero to four instructions, each with the turn that this reading needs.</returns>
+    internal static IReadOnlyList<ScrewInstruction> SolveWithin(Point2 error, ScrewCalibration calibration, double noise)
+    {
+        IReadOnlyList<ScrewInstruction> turns = Solve(error, calibration, minimumTurn: 1e-6);
+        if (!IsNearEnd(error, calibration, turns, noise)) return turns;
+        IReadOnlyList<ScrewInstruction> least = Solve(error, calibration, minimumTurn: 1e-6, looseningCost: 0);
+        return IsNearEnd(error, calibration, turns, -noise) ? least : turns.Union(least).ToArray();
+    }
+
+    /// <summary>Whether an error is near the end: it is small (<see cref="NearLimits"/>), and so are all its turns (<see cref="SmallTurn"/>).</summary>
+    /// <param name="error">The error vector.</param>
+    /// <param name="calibration">The screw calibration.</param>
+    /// <param name="turns">The turns that cancel the error, with tightening preferred.</param>
+    /// <param name="margin">How much larger the error may be, in its own units; negative for how much smaller it must be.</param>
+    /// <returns>True near the end; never in the secondary step.</returns>
+    private static bool IsNearEnd(Point2 error, ScrewCalibration calibration, IReadOnlyList<ScrewInstruction> turns, double margin = 0) =>
+        calibration.Mode != AnalysisMode.Field && error.Length < NearLimits * MeasurementUncertainty.Limit(calibration.Mode) + margin
+        && turns.All(t => Math.Abs(t.Turns) < SmallTurn + margin / calibration.Responses[t.Screw].Length);
 
     /// <summary>
     /// Screw turns that move the error vector to zero, using the two screws that need the least turning

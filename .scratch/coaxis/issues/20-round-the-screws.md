@@ -59,3 +59,13 @@ Near the end the guidance no longer goes round the three screws. In the simulate
 - In the app with the simulated star, SCT and RC primary step: the last turns lead to "Collimated" without going round the screws, and "Loosen" with 1/16 turn or "a tiny amount" reads well in the guidance panel and on the large display.
 - The changed paragraph in the help on the instructions.
 - On a real star: the last turns, and that no screw ends up loose.
+
+01/01/2027, comment:
+Review of 35687d0. The acceptance criteria that can be checked here are met; spec stories 31, 35, 46 and 47 and the coding standards were checked. The counts of turns in the closing comment were not measured again; the session tests for SCT and RC pass.
+
+**Fixed**
+- A good screw calibration could be doubted near the end. Where a small error begins to count as near the end, the noise decides whether the app says to loosen one screw or to tighten the two others. The check of the screw calibration (`CalibrationMonitor`) knew only the choice for its own reading, so it could take a turn made as told for an unexpected one. In 240000 simulated single turns with a right screw calibration there were 174 such doubts, against 13 before ticket 20. It now accepts both choices there, and there are 13 again. The instructions themselves do not change. New test: `ATurnOfTheOtherChoiceOfScrewsIsNormal`; two of its four cases fail without the fix.
+- `SessionUser`: two comments said "since the last screw calibration", but the turns are not forgotten then.
+- "Round" has its own meaning in the glossary, so the tests now count laps of the screws (`SmallLaps`).
+
+**Not fixed:** nothing. The list under "Needs manual verification" above stays as it is.

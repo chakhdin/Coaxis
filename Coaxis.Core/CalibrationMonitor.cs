@@ -269,7 +269,7 @@ public sealed class CalibrationMonitor
 
     /// <summary>
     /// The turns that the user may have been told to make. The instructions can come from a reading that differed by the noise, which
-    /// makes an amount larger, and names a turn that is now too small to be named. Turns are made as they are named, in whole
+    /// makes an amount larger, names a turn that is now too small to be named, and near the end can choose other screws. Turns are made as they are named, in whole
     /// sixteenths, which can be more than is needed.
     /// </summary>
     /// <param name="before">The reading.</param>
@@ -279,7 +279,7 @@ public sealed class CalibrationMonitor
     private static (ScrewInstruction Needed, ScrewInstruction Told)[] PossibleTurns(Point2 before, ScrewCalibration calibration, double noise)
     {
         IReadOnlyList<ScrewInstruction> named = GuidanceSolver.SolveFully(before, calibration);
-        return GuidanceSolver.SolveExactly(before, calibration)
+        return GuidanceSolver.SolveWithin(before, calibration, noise)
             .Select(i => (Needed: i, Most: i with { Turns = i.Turns + Math.CopySign(noise / calibration.Responses[i.Screw].Length, i.Turns) }))
             .Where(t => named.Contains(t.Needed) || Math.Abs(t.Most.Turns) >= GuidanceSolver.TinyTurn)
             .Select(t => (t.Needed, t.Most.Named())).ToArray();

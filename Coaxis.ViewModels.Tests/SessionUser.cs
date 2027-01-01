@@ -80,7 +80,7 @@ internal sealed class SessionUser : IDisposable
 
         await user.Follow(() => user.Panel.Panel == GuidancePanel.Collimated);
         Assert.True(star.Scene.ShadowOffset.Length / star.Scene.OuterRadius < 0.015, $"left with {star.Scene.ShadowOffset}");
-        Assert.True(user.SmallRounds <= 1, $"{user.SmallRounds} times round the screws: {user.Made}");
+        Assert.True(user.SmallLaps <= 1, $"{user.SmallLaps} times round the screws: {user.Made}");
         Assert.Contains("collimated with sound", f.Feedback);
         Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);
         GuidancePanel[] steps = user.Seen.Where(p => p is not (GuidancePanel.Paused or GuidancePanel.Star)).Distinct().ToArray();
@@ -119,7 +119,7 @@ internal sealed class SessionUser : IDisposable
 
         var left = new Rest(star.Scene.Rc!.Coma.Length / (star.Scene.OuterRadius * Math.Abs(star.Scene.Defocus)), user.Session.Uncertainty!.Value);
         Assert.True(left.Coma < Math.Min(0.02, 1.5 * left.Uncertainty), $"left with {left} after {user.Turns} turns");
-        Assert.True(user.SmallRounds <= 1, $"{user.SmallRounds} times round the screws: {user.Made}");
+        Assert.True(user.SmallLaps <= 1, $"{user.SmallLaps} times round the screws: {user.Made}");
         Assert.Equal(rc.Secondary, star.Scene.Rc.Secondary);
         Assert.DoesNotContain(GuidancePanel.Doubtful, user.Seen);
         GuidancePanel[] steps = user.Seen.Where(p => p is not (GuidancePanel.Paused or GuidancePanel.Focus or GuidancePanel.Camera)).Distinct().ToArray();
@@ -232,7 +232,7 @@ internal sealed class SessionUser : IDisposable
     /// <summary>How exactly the user turns.</summary>
     private readonly SplitMix64 hand = new(5);
 
-    /// <summary>The turns made since the last screw calibration, for turning back.</summary>
+    /// <summary>The turns made for an instruction, for turning back.</summary>
     private readonly Stack<(ScrewID Screw, double Turns)> made = new();
 
     /// <summary>
@@ -289,28 +289,26 @@ internal sealed class SessionUser : IDisposable
     /// <summary>The turns made for an instruction.</summary>
     public int Turns { get; private set; }
 
-    /// <summary>
-    /// How often the user has gone round all three screws with turns of 1/16 or less since the last screw calibration.
-    /// </summary>
-    public int SmallRounds
+    /// <summary>How often the user has gone round all three screws with turns of 1/16 or less.</summary>
+    public int SmallLaps
     {
         get
         {
-            var round = new HashSet<ScrewID>();
-            int rounds = 0;
+            var lap = new HashSet<ScrewID>();
+            int laps = 0;
             foreach ((ScrewID screw, double turns) in made.Reverse())
             {
                 if (Math.Abs(turns) > 1.0 / 16) continue;
-                round.Add(screw);
-                if (round.Count < ScrewIDs.AllCases.Count) continue;
-                rounds++;
-                round.Clear();
+                lap.Add(screw);
+                if (lap.Count < ScrewIDs.AllCases.Count) continue;
+                laps++;
+                lap.Clear();
             }
-            return rounds;
+            return laps;
         }
     }
 
-    /// <summary>The turns made since the last screw calibration, in 64ths of a turn, for the message of a failed test.</summary>
+    /// <summary>The turns made for an instruction and not turned back, in 64ths of a turn, for the message of a failed test.</summary>
     public string Made => string.Join(" ", made.Reverse().Select(t => $"{t.Screw}{t.Turns * 64:+0;-0}"));
 
     /// <summary>How often the user brought the star back by hand during guidance.</summary>

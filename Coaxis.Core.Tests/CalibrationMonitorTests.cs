@@ -343,6 +343,34 @@ public class CalibrationMonitorTests
     }
 
     /// <summary>
+    /// Where a small error begins to count as near the end, the noise decides whether the app tells the user to loosen one screw or to tighten
+    /// the two others. Either is what the screw calibration predicts.
+    /// </summary>
+    /// <param name="x">The horizontal error before the turn.</param>
+    /// <param name="y">The vertical error before it.</param>
+    /// <param name="needsLoosening">Whether the instructions for this reading loosen a screw.</param>
+    /// <param name="screw">The screw that is turned.</param>
+    /// <param name="turns">How far it is turned.</param>
+    /// <param name="doubt">What is doubted then.</param>
+    [Theory]
+    [InlineData(0.0038, -0.0359, false, ScrewID.B, -1.1 / 16, null)] // told for a reading a little smaller
+    [InlineData(0.0038, -0.0359, false, ScrewID.B, 2.2 / 16, CalibrationDoubt.GotWorse)] // no reading within the noise names that
+    [InlineData(-0.0165, -0.0353, true, ScrewID.C, 2.2 / 16, null)] // told for a reading a little larger
+    [InlineData(-0.0165, -0.0353, true, ScrewID.C, -2.2 / 16, CalibrationDoubt.GotWorse)]
+    public void ATurnOfTheOtherChoiceOfScrewsIsNormal(double x, double y, bool needsLoosening, ScrewID screw, double turns, CalibrationDoubt? doubt)
+    {
+        inUse = new(AnalysisMode.Coarse, new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(-0.245, 0.375), [ScrewID.B] = new(-0.245, -0.306), [ScrewID.C] = new(0.444, 0.005) }, Made);
+        uncertainty = 0.005;
+        var error = new Point2(x, y);
+        Assert.Equal(needsLoosening, GuidanceSolver.SolveFully(error, inUse).Any(i => !i.Tighten));
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(error.X, error.Y);
+        Point2 after = error + inUse.Responses[screw] * turns;
+        Feed(after.X, after.Y);
+        Assert.Equal(doubt, Doubt);
+    }
+
+    /// <summary>
     /// Near the end 1/16 turn can be too much, again and again, which is not the calibration's fault; larger turns that are
     /// always too much are.
     /// </summary>

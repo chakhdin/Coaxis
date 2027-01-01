@@ -388,12 +388,12 @@ public class FinishRuleTests
     {
         var random = new SplitMix64(7);
         ScrewCalibration calibration = new(AnalysisMode.Coarse, ScrewIDs.AllCases.ToDictionary(s => s, s => Along((int)s * 2 * Math.PI / 3) * response), mirror);
-        int twice = 0, mostRounds = 0, mostTurns = 0;
+        int twice = 0, mostLaps = 0, mostTurns = 0;
         for (int start = 0; start < 500; start++)
         {
             Point2 error = Along(start * 2.4) * (response * (0.05 + 0.1 * start / 500));
-            var round = new HashSet<ScrewID>();
-            int rounds = 0, turns = 0;
+            var lap = new HashSet<ScrewID>();
+            int laps = 0, turns = 0;
             while (turns < 50)
             {
                 Point2 measured = error + new Point2(random.NextGaussian(), random.NextGaussian()) * (uncertainty / 2.45);
@@ -403,17 +403,17 @@ public class FinishRuleTests
                 error += calibration.Responses[told.Screw] * (turned * (1 + 0.05 * random.NextGaussian()));
                 turns++;
                 if (Math.Abs(told.Turns) > 1.0 / 16) continue;
-                round.Add(told.Screw);
-                if (round.Count < 3) continue;
-                rounds++;
-                round.Clear();
+                lap.Add(told.Screw);
+                if (lap.Count < 3) continue;
+                laps++;
+                lap.Clear();
             }
-            if (rounds > 1) twice++;
-            mostRounds = Math.Max(mostRounds, rounds);
+            if (laps > 1) twice++;
+            mostLaps = Math.Max(mostLaps, laps);
             mostTurns = Math.Max(mostTurns, turns);
         }
         // The seeing can lead a few of the many starts round a second time.
-        Assert.True(mostRounds <= 2 && twice <= 5, $"{twice} starts more than once round the screws, at most {mostRounds} times and {mostTurns} turns");
+        Assert.True(mostLaps <= 2 && twice <= 5, $"{twice} starts more than once round the screws, at most {mostLaps} times and {mostTurns} turns");
 
         static Point2 Along(double angle) => new(Math.Cos(angle), Math.Sin(angle));
     }
