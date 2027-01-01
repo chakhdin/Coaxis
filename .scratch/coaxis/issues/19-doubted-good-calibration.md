@@ -60,3 +60,25 @@ The "Doubtful" panel came from two faults in the app, not from the test. No test
 **Needs manual verification** (`Coaxis.App` was not changed)
 - On Windows: a few full test runs, also on a busy PC. `FollowingTheAppCollimates` of an SCT does not fail.
 - With a real star and no motor focuser: start the screw calibration with the ring small and the shadow far off, and defocus further when the app asks for it after a turn. The guidance afterwards leads to "Collimated" without "Doubtful".
+
+01/01/2027, comment:
+Review of 151e101. All criteria, the cited spec and every rule in `CODING_STANDARDS.md` were checked against the diff.
+
+**Checked**
+- With the old monitor, three cases of `ATurnRoundedUpIsNormal` and `ATurnNamedForAnotherReadingIsNormal` fail. Without the correction for the ring's size, `DefocusingInTheWizardDoesNotSpoilIt` fails.
+- All 12 cases of `FollowingTheAppCollimates` of an SCT, the three of this ticket among them, passed 20 times each in 144 seconds, 10 runs at once on 16 processors (load 26).
+- No earlier test was changed.
+
+**Fixed**
+- No test failed when the session did not tell the wizard about a change of zoom, or when it gave the wizard the radius of a star in Fine, whose error is no share of it. `AnotherSizeWithTheSameErrorDoesNotSpoilTheWizard` covers both; each case fails without its part of the code.
+- `ScrewInstruction.Named()` had its own rounding to sixteenths next to `Sixteenths()`, which the texts use. It now uses that one.
+- Three new comments in the tests said "calibration" where the glossary asks for "screw calibration".
+
+**Not fixed: a test that now fails more often**
+- `RcPrimaryStepWithOneDeviceTests.FollowingTheAppRemovesComa` (3, 9, -5, 2) failed in both full runs after the fixes, and passed in the one before them. All other tests passed: 1734 of 1735. By itself, 8 runs at once, it failed in 4 of 40 runs with this branch and in 0 of 40 with the code from before it. So the Windows gate can fail on it.
+- The code does not leave more coma, only this test's one kind of noise comes out worse. With 64 other kinds of noise the coma left was over the test's limit in 9 sessions with this branch and in 13 with the old code; the mean was 0.79% and 0.80%, and no session showed "Doubtful".
+- The misses are small: 1.05% and 1.11% coma, with limits of 1.04% and 0.98%. The limit is 1.5 times the uncertainty that the app gives, which seems too small for an RC. Correcting that changes when an RC counts as collimated, which this issue did not ask for. Another seed or a wider limit would only hide it.
+
+**Needs manual verification** (besides the list above)
+- On the Windows gate: if only `FollowingTheAppRemovesComa` (3, 9, -5, 2) fails, with "left with Rest" and about 1% coma, it is this known fault.
+- Decide on a ticket for the uncertainty of an RC's coma; none has been made yet.

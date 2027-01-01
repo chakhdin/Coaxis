@@ -280,7 +280,7 @@ public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
     /// A method, because a record writes its properties in <see cref="object.ToString"/>, and this one has no end.</summary>
     /// <returns>The rounded turn.</returns>
     public ScrewInstruction Named() => Math.Abs(Turns) < GuidanceSolver.TinyTurn ? this
-        : this with { Turns = Math.CopySign(Math.Max(1, Math.Round(Math.Abs(Turns) * 16, MidpointRounding.AwayFromZero)) / 16, Turns) };
+        : this with { Turns = Math.CopySign(Sixteenths(Math.Abs(Turns)) / 16.0, Turns) };
 
     /// <summary>
     /// Formats an amount: "1/8 turn", "3/16 turn", "1 1/4 turns"; rounded to the nearest 1/16 (halves away from zero).

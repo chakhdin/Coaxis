@@ -94,7 +94,7 @@ public class SessionGuidanceTests
     });
 
     /// <summary>
-    /// The user who defocuses further after a turn, as the app asks when the shadow is out of reach, still gets the right calibration:
+    /// The user who defocuses further after a turn, as the app asks when the shadow is out of reach, still gets the right screw calibration:
     /// the smaller share that the shadow's offset then has of the ring is not the effect of the screw.
     /// </summary>
     [Fact]
@@ -123,6 +123,44 @@ public class SessionGuidanceTests
         ScrewCalibration saved = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
         foreach ((ScrewID screw, Point2 pixels) in Responses)
             Assert.True((saved.Responses[screw] - pixels / radius).Length < 0.05 * pixels.Length / radius, $"{screw}: {saved.Responses[screw]} instead of {pixels / radius}");
+    });
+
+    /// <summary>
+    /// A change of zoom in the wizard, and in Fine a star of another size, are not taken for the effect of a screw: they do not change the error.
+    /// </summary>
+    /// <param name="mode">The mode; in Coarse the zoom changes, in Fine the size of the star.</param>
+    [Theory]
+    [InlineData(AnalysisMode.Coarse)]
+    [InlineData(AnalysisMode.Fine)]
+    public Task AnotherSizeWithTheSameErrorDoesNotSpoilTheWizard(AnalysisMode mode) => Run(async f =>
+    {
+        var error = new Point2(-0.3, 0.2);
+        double radius = 30;
+        var center = new Point2(159.5, 119.5);
+        f.Analyze = (image, _, _) => (image, new AnalysisResult(mode, AnalysisQuality.None, 320, 240, 10, 200, center, radius, 0,
+            mode == AnalysisMode.Fine ? null : new CoarseMeasurement(new Circle(center, radius), new Circle(center + error * radius, 0.35 * radius), error * radius, error.Length, error.Angle, 0.2, 0.2),
+            mode == AnalysisMode.Fine ? new FineMeasurement(center, radius, 2 * radius, 3 * radius, error.Length, error.Angle, new double[] { 1 }) : null, null));
+        ScopeSession s = await f.StartAsync();
+        s.SetAnalysisMode(mode);
+        s.SetFocusSide(FocusSide.Outside);
+        s.StartScrewCalibration();
+        for (int i = 0; i < 100 && s.Guidance.CalibrationPhase is { } phase; i++)
+        {
+            if (phase.Kind == CalibrationPhaseKind.AwaitingTurn)
+            {
+                error += Responses[phase.Screw!.Value] / 60 * s.Guidance.CalibrationStep;
+                s.ConfirmScrewTurned();
+                if (mode == AnalysisMode.Coarse && phase.Screw == ScrewID.A) s.SetCameraSettings(s.CameraSettings with { Zoom = s.CameraSettings.Zoom + 1 });
+                radius = 60;
+            }
+            f.Time.Advance(TimeSpan.FromSeconds(0.1));
+            await f.FeedOne(s, new LumaImage(320, 240, 12));
+        }
+        Assert.True(s.Guidance.IsCalibrated);
+        await s.FlushAsync();
+        ScrewCalibration saved = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
+        foreach ((ScrewID screw, Point2 pixels) in Responses)
+            Assert.True((saved.Responses[screw] - pixels / 60).Length < 1e-6, $"{screw}: {saved.Responses[screw]} instead of {pixels / 60}");
     });
 
     /// <summary>A turn that changed nothing fails the wizard with an explanation.</summary>

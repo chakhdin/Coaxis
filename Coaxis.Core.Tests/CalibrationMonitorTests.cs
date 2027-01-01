@@ -293,7 +293,7 @@ public class CalibrationMonitorTests
     }
 
     /// <summary>
-    /// Instructions name whole sixteenths, so a turn can be a third larger than needed when it is made as told. The calibration is right all the
+    /// Instructions name whole sixteenths, so a turn can be a third larger than needed when it is made as told. The screw calibration is right all the
     /// same. The readings are those of a simulated session that doubted one.
     /// </summary>
     /// <param name="screw">The screw that is turned. C needs 0.094 turns, which are named 1/8; A needs 0.092, and is named 1/8 when the reading differs a little.</param>
@@ -321,7 +321,7 @@ public class CalibrationMonitorTests
 
     /// <summary>
     /// The app told the user to turn A by 1/16. The next reading differs by less than the noise, but needs so little of A that the instruction for it
-    /// would leave it out. The turn is what the calibration predicts all the same. The readings are those of a simulated session.
+    /// would leave it out. The turn is what the screw calibration predicts all the same. The readings are those of a simulated session.
     /// </summary>
     /// <param name="x">The horizontal error before the turn.</param>
     /// <param name="y">The vertical error before it.</param>
