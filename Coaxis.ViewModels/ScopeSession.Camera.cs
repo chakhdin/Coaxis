@@ -529,6 +529,7 @@ public sealed partial class ScopeSession
     private void OpticsChanged()
     {
         ForgetFirstSide();
+        calibrator?.ScaleChanged();
         ResetEstimate();
         ResetFocusAndSeeing();
         defocus.Reset();

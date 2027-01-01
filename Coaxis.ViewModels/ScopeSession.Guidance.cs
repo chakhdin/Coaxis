@@ -331,7 +331,8 @@ public sealed partial class ScopeSession
     private void RecordScrewStep(ScrewCalibrator wizard, RollingEstimator.Estimate measurement)
     {
         if (wizard.Mirror == Mirror.Primary) TakeStarShift(wizard);
-        wizard.Record(GuidanceSolver.ErrorVector(measurement), Uncertainty ?? Seeing?.Scatter ?? 0);
+        wizard.Record(GuidanceSolver.ErrorVector(measurement), Uncertainty ?? Seeing?.Scatter ?? 0,
+            measurement.Mode == AnalysisMode.Fine ? null : measurement.Radius); // an asymmetry is not a share of a radius
         ResetEstimate();
         if (wizard.Result is { } result)
         {

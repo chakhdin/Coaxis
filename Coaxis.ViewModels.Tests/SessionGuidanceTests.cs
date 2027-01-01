@@ -93,6 +93,38 @@ public class SessionGuidanceTests
         Assert.Equal(35 / 60.0, saved.Responses[ScrewID.B].Y, 1);
     });
 
+    /// <summary>
+    /// The user who defocuses further after a turn, as the app asks when the shadow is out of reach, still gets the right calibration:
+    /// the smaller share that the shadow's offset then has of the ring is not the effect of the screw.
+    /// </summary>
+    [Fact]
+    public Task DefocusingInTheWizardDoesNotSpoilIt() => Run(async f =>
+    {
+        ScopeSession s = await f.StartAsync();
+        var shadow = new Point2(-14, 8);
+        double radius = 50;
+        s.StartScrewCalibration();
+        for (int i = 0; i < 100 && s.Guidance.CalibrationPhase is { } phase; i++)
+        {
+            if (phase.Kind == CalibrationPhaseKind.AwaitingTurn)
+            {
+                shadow += Responses[phase.Screw!.Value] * s.Guidance.CalibrationStep;
+                s.ConfirmScrewTurned();
+                radius = 60;
+            }
+            f.Time.Advance(TimeSpan.FromSeconds(0.1));
+            await f.FeedOne(s, StarRenderer.Render(new StarRenderer.Defocused
+            {
+                Width = 320, Height = 240, Center = new Point2(159.5, 119.5), OuterRadius = radius, InnerRadius = 0.35 * radius, ShadowOffset = shadow, Noise = 0,
+            }));
+        }
+        Assert.True(s.Guidance.IsCalibrated);
+        await s.FlushAsync();
+        ScrewCalibration saved = Assert.Single(ProfileLoader.Load(f.Store).Profiles.Active.Calibrations);
+        foreach ((ScrewID screw, Point2 pixels) in Responses)
+            Assert.True((saved.Responses[screw] - pixels / radius).Length < 0.05 * pixels.Length / radius, $"{screw}: {saved.Responses[screw]} instead of {pixels / radius}");
+    });
+
     /// <summary>A turn that changed nothing fails the wizard with an explanation.</summary>
     [Fact]
     public Task WizardNoticesAnUnturnedScrew() => Run(async f =>

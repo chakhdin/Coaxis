@@ -293,6 +293,56 @@ public class CalibrationMonitorTests
     }
 
     /// <summary>
+    /// Instructions name whole sixteenths, so a turn can be a third larger than needed when it is made as told. The calibration is right all the
+    /// same. The readings are those of a simulated session that doubted one.
+    /// </summary>
+    /// <param name="screw">The screw that is turned. C needs 0.094 turns, which are named 1/8; A needs 0.092, and is named 1/8 when the reading differs a little.</param>
+    /// <param name="turns">How far it is turned.</param>
+    /// <param name="doubt">What is doubted then.</param>
+    [Theory]
+    [InlineData(ScrewID.C, 0.125, null)]
+    [InlineData(ScrewID.C, 0.14, null)] // not turned exactly
+    [InlineData(ScrewID.C, 0.2, CalibrationDoubt.GotWorse)]
+    [InlineData(ScrewID.A, 0.14, null)]
+    [InlineData(ScrewID.A, 0.2, CalibrationDoubt.GotWorse)]
+    public void ATurnRoundedUpIsNormal(ScrewID screw, double turns, CalibrationDoubt? doubt)
+    {
+        inUse = new(AnalysisMode.Coarse, new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(-0.358, -0.076), [ScrewID.B] = new(0.247, -0.27), [ScrewID.C] = new(0.118, 0.334) }, Made);
+        uncertainty = 0.0052;
+        var error = new Point2(0.0218, -0.0245);
+        Assert.Equal(new[] { (ScrewID.C, 0.094, 0.125), (ScrewID.A, 0.092, 0.0625) },
+            GuidanceSolver.SolveFully(error, inUse).Select(i => (i.Screw, Math.Round(i.Turns, 3), i.Named().Turns)));
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(error.X, error.Y);
+        Point2 after = error + inUse.Responses[screw] * turns;
+        Feed(after.X, after.Y);
+        Assert.Equal(doubt, Doubt);
+    }
+
+    /// <summary>
+    /// The app told the user to turn A by 1/16. The next reading differs by less than the noise, but needs so little of A that the instruction for it
+    /// would leave it out. The turn is what the calibration predicts all the same. The readings are those of a simulated session.
+    /// </summary>
+    /// <param name="x">The horizontal error before the turn.</param>
+    /// <param name="y">The vertical error before it.</param>
+    /// <param name="doubt">What is doubted then.</param>
+    [Theory]
+    [InlineData(0.0275, -0.0357, null)]
+    [InlineData(0.0223, -0.0422, CalibrationDoubt.GotWorse)] // 0.01 turns of A: no reading within the noise names that
+    public void ATurnNamedForAnotherReadingIsNormal(double x, double y, CalibrationDoubt? doubt)
+    {
+        inUse = new(AnalysisMode.Coarse, new Dictionary<ScrewID, Point2> { [ScrewID.A] = new(-0.337, -0.374), [ScrewID.B] = new(0.461, -0.074), [ScrewID.C] = new(-0.18, 0.437) }, Made);
+        uncertainty = 0.005;
+        var error = new Point2(x, y);
+        Assert.Equal(ScrewID.C, Assert.Single(GuidanceSolver.SolveFully(error, inUse)).Screw);
+        monitor.Calibrated(AnalysisMode.Coarse);
+        Feed(error.X, error.Y);
+        Point2 after = error + inUse.Responses[ScrewID.A] * (1.1 / 16);
+        Feed(after.X, after.Y);
+        Assert.Equal(doubt, Doubt);
+    }
+
+    /// <summary>
     /// Near the end 1/16 turn can be too much, again and again, which is not the calibration's fault; larger turns that are
     /// always too much are.
     /// </summary>

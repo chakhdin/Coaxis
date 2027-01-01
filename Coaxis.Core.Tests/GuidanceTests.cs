@@ -186,6 +186,21 @@ public class GuidanceTests
         Assert.Equal(cal, Parse<ScrewCalibration>(Json(cal)));
     }
 
+    /// <summary>A turn is named in whole sixteenths, at least one, and a tiny one as it is. An instruction can be written as text.</summary>
+    /// <param name="turns">The turns needed.</param>
+    /// <param name="named">The turns named.</param>
+    [Theory]
+    [InlineData(0.094, 0.125)]
+    [InlineData(-0.092, -0.0625)]
+    [InlineData(0.0313, 0.0625)]
+    [InlineData(-0.03, -0.03)]
+    public void ATurnIsNamedInSixteenths(double turns, double named)
+    {
+        var instruction = new ScrewInstruction(ScrewID.B, turns);
+        Assert.Equal(instruction with { Turns = named }, instruction.Named());
+        Assert.Contains("Screw = B", instruction.ToString(), StringComparison.Ordinal);
+    }
+
     // MARK: - ScrewCalibratorTests
 
     /// <summary>The calibrator learns the responses from measurements.</summary>
@@ -232,6 +247,51 @@ public class GuidanceTests
         c.Record(new Point2(0, 0));
         Assert.Equal(new Point2(0.4, 0), c.Result!.Responses[ScrewID.A]);
         Assert.Equal(0.4, c.Result.Responses[ScrewID.B].Y, 9);
+    }
+
+    /// <summary>
+    /// The errors are shares of the ring's radius, so a ring that grows makes them smaller, as when the user defocuses further after a turn.
+    /// That is not taken for the effect of a screw. What is learned holds for the ring as it is at the end.
+    /// </summary>
+    [Fact]
+    public void AnotherRingSizeIsNotTheEffectOfAScrew()
+    {
+        var pixels = Calibration(rotationDeg: 75, magnitude: 16);
+        var cal = new ScrewCalibrator(AnalysisMode.Coarse);
+        var shadow = new Point2(-9, 5);
+        cal.Record(shadow / 28, radius: 28);
+        foreach (var (id, radius) in ScrewIDs.AllCases.Zip(new[] { 31.5, 31.5, 40 }))
+        {
+            cal.ConfirmTurn();
+            shadow += pixels.Responses[id] * cal.Step;
+            cal.Record(shadow / radius, radius: radius);
+        }
+        var result = Assert.IsType<ScrewCalibration>(cal.Result);
+        foreach (var id in ScrewIDs.AllCases)
+            Assert.True((result.Responses[id] - pixels.Responses[id] / 40).Length < 1e-9, $"{id}: {result.Responses[id]}");
+    }
+
+    /// <summary>A change of the size alone is no response, and a change of the zoom, which makes the whole picture larger, changes no error.</summary>
+    [Fact]
+    public void ASizeWithoutATurnIsNoResponse()
+    {
+        var c = new ScrewCalibrator(AnalysisMode.Coarse);
+        c.Record(new Point2(0.3, 0), radius: 28);
+        c.ConfirmTurn();
+        c.Record(new Point2(0.2, 0), radius: 42);
+        Assert.Equal(ScrewID.A, c.UnfeltScrew);
+
+        c = new ScrewCalibrator(AnalysisMode.Coarse);
+        c.Record(new Point2(0.3, 0), radius: 28);
+        c.ScaleChanged();
+        c.ConfirmTurn();
+        c.Record(new Point2(0.3, 0.05), radius: 56);
+        Assert.Null(c.UnfeltScrew);
+        c.ConfirmTurn();
+        c.Record(new Point2(0.35, 0.05), radius: 56);
+        c.ConfirmTurn();
+        c.Record(new Point2(0.3, 0), radius: 56);
+        Assert.Equal(0.4, c.Result!.Responses[ScrewID.A].Y, 9);
     }
 
     /// <summary>In poor seeing a change must be larger to count.</summary>

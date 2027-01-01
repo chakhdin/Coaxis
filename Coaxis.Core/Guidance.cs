@@ -276,6 +276,12 @@ public readonly record struct ScrewInstruction(ScrewID Screw, double Turns)
     [JsonIgnore]
     public string AmountText => FormatTurns(Math.Abs(Turns));
 
+    /// <summary>The turn as it is named: in whole sixteenths, at least one. A turn under <see cref="GuidanceSolver.TinyTurn"/>, "a tiny amount", stays as it is.
+    /// A method, because a record writes its properties in <see cref="object.ToString"/>, and this one has no end.</summary>
+    /// <returns>The rounded turn.</returns>
+    public ScrewInstruction Named() => Math.Abs(Turns) < GuidanceSolver.TinyTurn ? this
+        : this with { Turns = Math.CopySign(Math.Max(1, Math.Round(Math.Abs(Turns) * 16, MidpointRounding.AwayFromZero)) / 16, Turns) };
+
     /// <summary>
     /// Formats an amount: "1/8 turn", "3/16 turn", "1 1/4 turns"; rounded to the nearest 1/16 (halves away from zero).
     /// </summary>
@@ -466,6 +472,9 @@ public sealed class ScrewCalibrator
     /// <summary>The error vector at the last measurement; null before the baseline.</summary>
     private Point2? current;
 
+    /// <summary>The ring's radius at the last measurement, pixels; null when it is not known.</summary>
+    private double? currentRadius;
+
     /// <summary>Responses learned so far, per screw (change of the error vector per full turn).</summary>
     private Dictionary<ScrewID, Point2> responses = new();
 
@@ -528,8 +537,10 @@ public sealed class ScrewCalibrator
     /// </summary>
     /// <param name="v">The measured error vector.</param>
     /// <param name="uncertainty">Its uncertainty in the current seeing; 0 when it is not known.</param>
-    public void Record(Point2 v, double uncertainty = 0)
+    /// <param name="radius">The radius that the error is a share of, pixels; null when it is no such share, or the radius is not known.</param>
+    public void Record(Point2 v, double uncertainty = 0, double? radius = null)
     {
+        if (Phase.IsMeasuring) FollowSize(radius);
         switch (Phase.Kind)
         {
             case CalibrationPhaseKind.MeasuringBaseline:
@@ -553,6 +564,27 @@ public sealed class ScrewCalibrator
                 break;
         }
     }
+
+    /// <summary>
+    /// Brings what was measured before to the ring's size now. The user may defocus further after a turn that pushed the shadow out of
+    /// reach. A tilted mirror moves the shadow by as many pixels at any distance from focus, and a larger ring makes that a smaller
+    /// share; without this the difference would count as the effect of the screw. The part of the shadow's offset that an RC's
+    /// secondary off the axis adds does grow with the ring, but how large it is, is not known here.
+    /// </summary>
+    /// <param name="radius">The radius now, pixels; null when it is not known.</param>
+    private void FollowSize(double? radius)
+    {
+        if (radius is > 0 && currentRadius is { } before)
+        {
+            double factor = before / radius.Value;
+            current *= factor;
+            foreach (ScrewID screw in responses.Keys.ToArray()) responses[screw] *= factor;
+        }
+        currentRadius = radius is > 0 ? radius : null;
+    }
+
+    /// <summary>The picture is now shown at another scale, which changes the ring's radius in pixels but no error.</summary>
+    public void ScaleChanged() => currentRadius = null;
 
     /// <summary>The user has turned the screw. Ignored unless awaiting a turn.</summary>
     public void ConfirmTurn()

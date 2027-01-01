@@ -130,7 +130,7 @@ internal sealed class SteadyDisplay
             or LargeDisplayKind.StepDone or LargeDisplayKind.LoosenLocks or LargeDisplayKind.TightenLocks or LargeDisplayKind.Stalled
             || (Shown is { Step: var before } && (before.Mode != next.Step.Mode || before.Mirror != next.Step.Mirror))) begun = null;
         if (next.Kind == LargeDisplayKind.Turn && next.Turn is null)
-            next = next with { Turn = Rounded(turns.FirstOrDefault(t => t.Screw == begun?.Screw && t.Tighten == begun?.Tighten, turns[0])) };
+            next = next with { Turn = turns.FirstOrDefault(t => t.Screw == begun?.Screw && t.Tighten == begun?.Tighten, turns[0]).Named() };
         if (Shown is not { } shown || shown.Step != next.Step) return Show(next);
         if (shown is { Kind: LargeDisplayKind.Turn, Turn: { } current } && next.Step.Phase is null)
         {
@@ -139,7 +139,7 @@ internal sealed class SteadyDisplay
                 if (turn.Screw != current.Screw || turn.Tighten != current.Tighten) continue;
                 if (IsTiny(turn) && !IsTiny(current)) continue; // done, as far as it was named; the rest is a turn of its own
                 bool isSame = Math.Abs(turn.Turns - current.Turns) * 16 <= AmountMargin;
-                return Show(isSame ? shown : shown with { Turn = Rounded(turn) });
+                return Show(isSame ? shown : shown with { Turn = turn.Named() });
             }
             bool isMeasured = next.Kind is LargeDisplayKind.Turn or LargeDisplayKind.Settling or LargeDisplayKind.Recenter;
             if (isMeasured && Math.Abs(current.Turns) <= NearlyDone)
@@ -197,14 +197,4 @@ internal sealed class SteadyDisplay
     /// <param name="turn">The turn.</param>
     /// <returns>True for "a tiny amount".</returns>
     private static bool IsTiny(ScrewInstruction turn) => Math.Abs(turn.Turns) < GuidanceSolver.TinyTurn;
-
-    /// <summary>A turn in whole sixteenths, at least one; a tiny turn stays as it is.</summary>
-    /// <param name="turn">The turn.</param>
-    /// <returns>The rounded turn.</returns>
-    private static ScrewInstruction Rounded(ScrewInstruction turn)
-    {
-        if (IsTiny(turn)) return turn;
-        double sixteenths = Math.Max(1, Math.Round(Math.Abs(turn.Turns) * 16, MidpointRounding.AwayFromZero));
-        return turn with { Turns = Math.CopySign(sixteenths / 16, turn.Turns) };
-    }
 }

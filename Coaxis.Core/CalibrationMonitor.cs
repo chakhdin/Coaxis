@@ -222,8 +222,8 @@ public sealed class CalibrationMonitor
     {
         Point2 change = reading - before;
         if (reading.Length - before.Length < 2 * noise || reading.Length <= WorseFactor * before.Length || IsSmallestTurn(change, before, calibration)) return false;
-        if (!IsPredicted(change, before, calibration)) return true;
-        double onTheWay = GuidanceSolver.SolveFully(before, calibration)
+        if (!IsPredicted(change, before, calibration, noise)) return true;
+        double onTheWay = PossibleTurns(before, calibration, noise).SelectMany(t => new[] { t.Needed, t.Told })
             .Select(i => (before + calibration.Responses[i.Screw] * i.Turns).Length).Append(before.Length).Max();
         return reading.Length > WorseFactor * onTheWay;
     }
@@ -246,7 +246,7 @@ public sealed class CalibrationMonitor
         settled = reading;
         bool isSmallest = IsSmallestTurn(change, before, calibration);
         if (change.Length < before.Length / 2 || !isSmallest) changes++;
-        if (!isSmallest && change.Length >= SmallestShare * before.Length && !IsPredicted(change, before, calibration)) isUnexpected = true;
+        if (!isSmallest && change.Length >= SmallestShare * before.Length && !IsPredicted(change, before, calibration, noise)) isUnexpected = true;
         if (reading.Length <= errorToHalve / 2)
         {
             errorToHalve = reading.Length;
@@ -267,14 +267,33 @@ public sealed class CalibrationMonitor
         change.Length <= calibration.Responses.Values.Select(r => r.Length).Append(0).Max() * 2 / 16
         && GuidanceSolver.SolveFully(before, calibration).All(i => Math.Abs(i.Turns) < 1.5 / 16);
 
+    /// <summary>
+    /// The turns that the user may have been told to make. The instructions can come from a reading that differed by the noise, which
+    /// makes an amount larger, and names a turn that is now too small to be named. Turns are made as they are named, in whole
+    /// sixteenths, which can be more than is needed.
+    /// </summary>
+    /// <param name="before">The reading.</param>
+    /// <param name="calibration">The calibration.</param>
+    /// <param name="noise">How far apart two readings are that differ by more than noise.</param>
+    /// <returns>The turns as this reading needs them, and the most that can have been named for each.</returns>
+    private static (ScrewInstruction Needed, ScrewInstruction Told)[] PossibleTurns(Point2 before, ScrewCalibration calibration, double noise)
+    {
+        IReadOnlyList<ScrewInstruction> named = GuidanceSolver.SolveFully(before, calibration);
+        return GuidanceSolver.Solve(before, calibration, minimumTurn: 1e-6)
+            .Select(i => (Needed: i, Most: i with { Turns = i.Turns + Math.CopySign(noise / calibration.Responses[i.Screw].Length, i.Turns) }))
+            .Where(t => named.Contains(t.Needed) || Math.Abs(t.Most.Turns) >= GuidanceSolver.TinyTurn)
+            .Select(t => (t.Needed, t.Most.Named())).ToArray();
+    }
+
     /// <summary>Whether a change goes the way of the instructions: of the first turn, of the second, or of both.</summary>
     /// <param name="change">The change of the reading.</param>
     /// <param name="before">The reading that the instructions were for.</param>
     /// <param name="calibration">The calibration.</param>
+    /// <param name="noise">How far apart two readings are that differ by more than noise.</param>
     /// <returns>False when the change goes another way.</returns>
-    private static bool IsPredicted(Point2 change, Point2 before, ScrewCalibration calibration)
+    private static bool IsPredicted(Point2 change, Point2 before, ScrewCalibration calibration, double noise)
     {
-        Point2[] ways = GuidanceSolver.SolveFully(before, calibration).Select(i => calibration.Responses[i.Screw] * i.Turns).Append(before * -1).ToArray();
+        Point2[] ways = PossibleTurns(before, calibration, noise).Select(t => calibration.Responses[t.Needed.Screw] * t.Needed.Turns).Append(before * -1).ToArray();
         return ways.Any(way => way.X * change.X + way.Y * change.Y > 0
             && Math.Abs(way.Cross(change)) <= DirectionTolerance * change.Length * way.Length);
     }
